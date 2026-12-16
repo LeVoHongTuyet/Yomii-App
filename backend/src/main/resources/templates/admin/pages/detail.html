@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="modal" class="modal fade" th:each="chapterPage : ${pages}" th:id="|viewChapterPage${chapterPage.id}|"
+     tabindex="-1" th:attr="aria-labelledby=|viewChapterPageTitle${chapterPage.id}|" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" th:id="|viewChapterPageTitle${chapterPage.id}|">Chi tiết trang truyện</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <dl class="row small mb-0">
+                    <dt class="col-4">Chương truyện</dt><dd class="col-8" th:text="${chapterPage.chapter != null ? chapterPage.chapter.title : '—'}"></dd>
+                    <dt class="col-4">Ảnh trang truyện</dt><dd class="col-8"><img th:if="${not #strings.isEmpty(chapterPage.imageUrl)}" th:src="@{${chapterPage.imageUrl}}" alt="Ảnh trang truyện" loading="lazy" style="max-width:100%;max-height:320px;"><span th:if="${#strings.isEmpty(chapterPage.imageUrl)}">Chưa có ảnh</span></dd>
+                    <dt class="col-4">Số trang</dt><dd class="col-8" th:text="${chapterPage.pageNumber}"></dd>
+                </dl>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="modal" class="modal fade" th:each="chapter : ${chapters}" th:id="|editChapter${chapter.id}|"
+     th:with="failed=${editId != null and editId == chapter.id}, form=${failed ? editForm : chapter}"
+     tabindex="-1" th:attr="aria-labelledby=|editChapterTitle${chapter.id}|" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" data-chapter-content method="post" th:action="@{/admin/chapters/{id}/update(id=${chapter.id})}">
+            <input type="hidden" name="returnStoryId" th:value="${returnStoryId}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" th:id="|editChapterTitle${chapter.id}|">Sửa chương truyện</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-danger" role="alert" th:if="${failed and formError != null}" th:text="${formError}"></div>
+                    <div class="mb-3">
+                        <label class="form-label" th:for="|editChapterstoryId${chapter.id}|">Truyện</label>
+                        <select class="form-select" th:id="|editChapterstoryId${chapter.id}|" name="storyId" required>
+                            <option value="" disabled th:selected="${failed ? editForm.storyId == null : chapter.story == null}">Chọn truyện</option>
+                            <option th:if="${not failed and chapter.story != null and chapter.story.deletedAt != null}" th:value="${chapter.story.id}" th:attr="data-story-type=${chapter.story.type}" selected th:text="${chapter.story.title + ' (trong thùng rác)' }"></option>
+                            <option th:each="choice : ${stories}" th:value="${choice.id}" th:attr="data-story-type=${choice.type}" th:text="${choice.title}" th:selected="${failed ? (editForm.storyId != null and choice.id == editForm.storyId) : (chapter.story != null and choice.id == chapter.story.id)}"></option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" th:for="|editChaptertitle${chapter.id}|">Tên chương</label>
+                        <input class="form-control" th:id="|editChaptertitle${chapter.id}|" name="title" required type="text" maxlength="200" pattern=".*\S.*" th:value="${form.title}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" th:for="|editChapterchapterNumber${chapter.id}|">Số chương</label>
+                        <input class="form-control" th:id="|editChapterchapterNumber${chapter.id}|" name="chapterNumber" required type="number" min="1" step="1" th:value="${failed ? editChapterNumber : chapter.chapterNumber}">
+                    </div>
+                    <div class="mb-3" data-novel-content hidden>
+                        <label class="form-label" th:for="|editChapterContent${chapter.id}|">Nội dung chương</label>
+                        <textarea class="form-control" th:id="|editChapterContent${chapter.id}|" name="content" rows="14" disabled th:text="${form.content}"></textarea>
+                        <div class="form-text">Nhập nội dung chữ cho chương tiểu thuyết. Bản nháp có thể để trống.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" th:for="|editChapterpublished${chapter.id}|">Xuất bản</label>
+                        <select class="form-select" th:id="|editChapterpublished${chapter.id}|" name="published" required>
+                            <option value="" disabled th:selected="${form.published == null}">Chọn trạng thái</option>
+                            <option value="true" th:selected="${form.published == true}">Đã đăng</option>
+                            <option value="false" th:selected="${form.published == false}">Bản nháp</option>
+                        </select>
+                    </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>

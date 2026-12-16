@@ -18,6 +18,15 @@ public class Category {
     private String description;
     private String slug;
     private Boolean status;
+    private LocalDateTime deletedAt;
+
+    public LocalDateTime getDeletedAt() {
+        return deletedAt;
+    }
+
+    public void setDeletedAt(LocalDateTime deletedAt) {
+        this.deletedAt = deletedAt;
+    }
 
     @CreationTimestamp
     private LocalDateTime createAt;

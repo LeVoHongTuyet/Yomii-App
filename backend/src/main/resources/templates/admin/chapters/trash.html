@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Thùng rác chương truyện')}"></head>
+<body th:attr="data-open-modal=${openModal}">
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+  <aside th:replace="~{fragments/sidebar :: sidebar('chapters')}"></aside>
+  <div class="workspace">
+    <header th:replace="~{fragments/header :: header('Thùng rác chương truyện', 'Chương truyện', '/admin/chapters')}"></header>
+    <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+            <a class="small text-decoration-none d-inline-block mb-3" th:href="@{/admin/chapters}">Quay lại danh sách chương truyện</a>
+            <h1 class="h4 page-heading fw-bold mb-4">Thùng rác chương truyện</h1>
+            <div th:if="${formError}" class="alert alert-danger" role="alert" th:text="${formError}"></div>
+            <section class="card" aria-label="chương truyện đã xóa">
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <caption class="visually-hidden">chương truyện đã xóa</caption>
+                        <thead><tr><th scope="col">chương truyện</th><th scope="col">Ngày xóa</th><th scope="col" class="text-end">Thao tác</th></tr></thead>
+                        <tbody>
+                        <tr th:each="chapter : ${chapters}">
+                            <td th:text="${chapter.title}"></td>
+                            <td class="text-secondary text-nowrap" th:text="${#temporals.format(chapter.deletedAt, 'dd/MM/yyyy HH:mm')}"></td>
+                            <td class="actions text-end"><div class="d-inline-flex gap-2">
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" th:attr="data-bs-target=|#restoreChapter${chapter.id}|">Khôi phục</button>
+                                <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" th:attr="data-bs-target=|#forceChapter${chapter.id}|">Xóa vĩnh viễn</button>
+                            </div></td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(chapters)}"><td colspan="3" class="text-center text-secondary py-4">Thùng rác trống.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="px-3 py-3 border-top small text-secondary" th:text="|${#lists.size(chapters)} chương truyện đã xóa|"></div>
+            </section>
+            <footer th:replace="~{fragments/footer :: footer}"></footer>
+        </main>
+    </div>
+</div>
+
+<div class="modal fade" th:each="chapter : ${chapters}" th:id="|restoreChapter${chapter.id}|"
+     tabindex="-1" th:attr="aria-labelledby=|restoreChapterTitle${chapter.id}|" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" method="post" th:action="@{/admin/chapters/{id}/restore(id=${chapter.id})}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" th:id="|restoreChapterTitle${chapter.id}|">Khôi phục chương truyện</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p>Khôi phục <strong th:text="${chapter.title}"></strong> về danh sách?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-primary">Khôi phục</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" th:each="chapter : ${chapters}" th:id="|forceChapter${chapter.id}|"
+     tabindex="-1" th:attr="aria-labelledby=|forceChapterTitle${chapter.id}|" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" method="post" th:action="@{/admin/chapters/{id}/force(id=${chapter.id})}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" th:id="|forceChapterTitle${chapter.id}|">Xóa vĩnh viễn</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p>Xóa vĩnh viễn <strong th:text="${chapter.title}"></strong>?</p>
+                <p class="small text-danger mb-0">Không thể khôi phục sau thao tác này.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-danger">Xóa vĩnh viễn</button>
+            </div>
+        </form>
+    </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

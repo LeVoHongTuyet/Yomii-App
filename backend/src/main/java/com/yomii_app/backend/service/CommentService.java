@@ -1,6 +1,5 @@
 package com.yomii_app.backend.service;
 
-import com.yomii_app.backend.dto.request.CommentCreationRequest;
 import com.yomii_app.backend.dto.request.CommentUpdateRequest;
 import com.yomii_app.backend.entity.Comment;
 import com.yomii_app.backend.repository.CommentRepository;
@@ -8,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.time.LocalDateTime;
 
 @Service
 public class CommentService {
@@ -20,37 +20,76 @@ public class CommentService {
     @Autowired
     private StoryService storyService;
 
-    public Comment createComment(CommentCreationRequest request){
-        Comment comment = new Comment();
-
-        comment.setUser(userService.getUser(request.getUserId()));
-        comment.setStory(storyService.getStory(request.getStoryId()));
-        comment.setContent(request.getContent());
-        comment.setStatus(request.getStatus());
-
-        return commentRepository.save(comment);
-    }
-
     public List<Comment> getComments(){
-        return commentRepository.findAll();
+        return commentRepository.findByDeletedAtIsNull();
     }
 
     public Comment getComment(Long id){
-        return commentRepository.findById(id).orElseThrow(()->new RuntimeException("Comment not found"));
+        return commentRepository.findById(id).orElseThrow(()->new IllegalArgumentException("Không tìm thấy dữ liệu đã chọn."));
     }
 
     public Comment updateComment(Long commentId, CommentUpdateRequest request){
+        validateComment(request.getUserId(), request.getStoryId(), request.getContent(), request.getStatus());
         Comment comment = getComment(commentId);
 
         comment.setUser(userService.getUser(request.getUserId()));
         comment.setStory(storyService.getStory(request.getStoryId()));
-        comment.setContent(request.getContent());
+        comment.setContent(request.getContent().strip());
         comment.setStatus(request.getStatus());
 
         return commentRepository.save(comment);
     }
 
     public void deleteComment(Long commentId){
-        commentRepository.deleteById(commentId);
+        Comment comment = getComment(commentId);
+        comment.setDeletedAt(LocalDateTime.now());
+        commentRepository.save(comment);
+    }
+    public List<Comment> getDeletedComments() {
+        return commentRepository.findByDeletedAtIsNotNull();
+    }
+
+    public void deleteForceComment(Long commentId) {
+        Comment comment = getComment(commentId);
+
+        if (comment.getDeletedAt() == null) {
+            throw new IllegalStateException(
+                    "Cần chuyển vào thùng rác trước khi xóa vĩnh viễn"
+            );
+        }
+
+        commentRepository.delete(comment);
+    }
+
+    public void restoreComment(Long commentId) {
+        Comment comment = getComment(commentId);
+
+        comment.setDeletedAt(null);
+
+        commentRepository.save(comment);
+    }
+    // Kiểm tra dữ liệu form trước khi thay đổi bản ghi
+    public void validateComment(String userId, Long storyId, String content, Boolean status) {
+        if (userId == null || userId.isBlank()) {
+            throw new IllegalArgumentException("Vui lòng chọn người dùng.");
+        }
+        if (storyId == null || storyId < 1) {
+            throw new IllegalArgumentException("Vui lòng chọn truyện.");
+        }
+        if (content == null || content.isBlank()) {
+            throw new IllegalArgumentException("Nội dung bình luận không được để trống hoặc chỉ có khoảng trắng.");
+        }
+        if (content.length() > 255) {
+            throw new IllegalArgumentException("Bình luận tối đa 255 ký tự.");
+        }
+        if (status == null) {
+            throw new IllegalArgumentException("Vui lòng chọn trạng thái bình luận.");
+        }
+        if (userService.getUser(userId).getDeletedAt() != null) {
+            throw new IllegalArgumentException("Vui lòng chọn người dùng chưa bị xóa.");
+        }
+        if (storyService.getStory(storyId).getDeletedAt() != null) {
+            throw new IllegalArgumentException("Vui lòng chọn truyện chưa bị xóa.");
+        }
     }
 }

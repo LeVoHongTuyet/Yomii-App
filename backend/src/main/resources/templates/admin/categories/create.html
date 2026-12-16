@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="modal" class="modal fade" id="createModal" tabindex="-1" aria-labelledby="createModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" method="post" th:action="@{/admin/categories}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="createModalTitle">Thêm thể loại</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-danger" role="alert" th:if="${openModal == 'createModal' and formError != null}" th:text="${formError}"></div>
+                <div class="mb-3">
+                    <label class="form-label" for="createName">Tên thể loại</label>
+                    <input class="form-control" id="createName" name="name" type="text" required maxlength="200" pattern=".*\S.*" th:value="${createForm.name}">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="createDescription">Mô tả</label>
+                    <textarea class="form-control" id="createDescription" name="description" rows="3" maxlength="255" th:text="${createForm.description}"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="createStatus">Trạng thái</label>
+                    <select class="form-select" id="createStatus" name="status" required>
+                            <option value="" disabled th:selected="${createForm.status == null}">Chọn trạng thái</option>
+                            <option value="true" th:selected="${createForm.status == true}">Hoạt động</option>
+                            <option value="false" th:selected="${createForm.status == false}">Ẩn</option>
+                        </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-primary">Lưu</button>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>

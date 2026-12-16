@@ -1,45 +1,105 @@
 package com.yomii_app.backend.controller;
 
-import com.yomii_app.backend.dto.request.UserCreationRequest;
 import com.yomii_app.backend.dto.request.UserUpdateRequest;
 import com.yomii_app.backend.entity.User;
 import com.yomii_app.backend.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-
-@RestController
-@RequestMapping("/users")
+@Controller
 public class UserController {
     @Autowired
     private UserService userService;
 
-    @PostMapping
-    User createUser(@RequestBody UserCreationRequest request){
-       return userService.createUser(request);
+    //mở trang danh sách
+    @GetMapping({"/admin/users", "/admin/users.html"})
+    public String getUsers(Model model) {
+        model.addAttribute("today", java.time.LocalDate.now());
+        model.addAttribute("users", userService.getUsers());
 
+        return "admin/users/index";
     }
 
-    @GetMapping
-    List<User> getUsers(){
-       return userService.getUsers();
-    }
-
-    @GetMapping("/{userId}")
-    User getUser(@PathVariable("userId") String userId){
+    //trả dữ liệu 1 bản ghi
+    @GetMapping("/users/{userId}")
+    @ResponseBody
+    User getUser(@PathVariable("userId") String userId) {
         return userService.getUser(userId);
     }
 
-    @PutMapping("/{userId}")
-    User updateUser(@PathVariable String userId, @RequestBody UserUpdateRequest request){
-        return userService.updateUser(userId, request);
+    //cập nhật
+    @PostMapping("/admin/users/{userId}/update")
+    public String updateUser(
+            @PathVariable("userId") String userId,
+            @ModelAttribute("editForm") UserUpdateRequest request,
+            BindingResult result, Model model) {
+        model.addAttribute("editId", userId);
+        model.addAttribute("editDob", result.getFieldValue("dob"));
+        if (!result.hasErrors()) {
+            try {
+                userService.updateUser(userId, request);
+                return "redirect:/admin/users";
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                model.addAttribute("formError", e.getMessage());
+            }
+        } else {
+            model.addAttribute("formError", getBindingError(result));
+        }
+        model.addAttribute("passwordAgain", request.getPassword() != null && !request.getPassword().isEmpty());
+        request.setPassword(null);
+        model.addAttribute("openModal", "editUser" + userId);
+        return getUsers(model);
     }
 
-    @DeleteMapping("/{userId}")
-    String deleteUser(@PathVariable String userId){
+    //xóa mềm
+    @PostMapping("/admin/users/{userId}/delete")
+    public String deleteSoftUser(@PathVariable("userId") String userId) {
         userService.deleteUser(userId);
-        return "User has been deleted";
+        return "redirect:/admin/users";
     }
 
+    //xóa vĩnh viễn
+    @PostMapping("/admin/users/{userId}/force")
+    public String deleteForceUser(
+            @PathVariable("userId") String userId) {
+
+        userService.deleteForceUser(userId);
+
+        return "redirect:/admin/users-trash";
+    }
+
+    //khôi phục
+    @PostMapping("/admin/users/{userId}/restore")
+    public String restoreUser(
+            @PathVariable("userId") String userId) {
+
+        userService.restoreUser(userId);
+
+        return "redirect:/admin/users-trash";
+    }
+
+    //thùng rác
+    @GetMapping({"/admin/users-trash", "/admin/users-trash.html"})
+    public String getUserTrash(Model model) {
+        model.addAttribute("users", userService.getDeletedUsers());
+        return "admin/users/trash";
+    }
+    private String getBindingError(BindingResult result) {
+        if (result.hasFieldErrors("chapterNumber")) {
+            return "Số chương phải là số nguyên từ 1 trở lên.";
+        }
+        if (result.hasFieldErrors("pageNumber")) {
+            return "Số trang phải là số nguyên từ 1 trở lên.";
+        }
+        if (result.hasFieldErrors("dob")) {
+            return "Ngày sinh không hợp lệ. Vui lòng chọn ngày hợp lệ.";
+        }
+        if (result.hasFieldErrors("status") || result.hasFieldErrors("published")) {
+            return "Vui lòng chọn trạng thái hợp lệ.";
+        }
+        return "Vui lòng chọn dữ liệu hợp lệ trong danh sách.";
+    }
 }

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Danh sách chương truyện')}"></head>
+<body th:attr="data-open-modal=${openModal}">
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+  <aside th:replace="~{fragments/sidebar :: sidebar('chapters')}"></aside>
+  <div class="workspace">
+    <header th:replace="~{fragments/header :: header('Danh sách chương truyện', null, null)}"></header>
+    <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+                <div><a class="small text-decoration-none d-block mb-2" th:if="${selectedStory != null}" th:href="@{/admin/stories}">← Danh sách truyện</a><h1 class="h4 page-heading fw-bold mb-0">Danh sách chương truyện</h1><p class="small text-secondary mt-2 mb-0" th:if="${selectedStory != null}" th:text="${selectedStory.title}"></p></div>
+                <div class="d-flex gap-2">
+                    <a class="btn btn-light bg-white border" th:href="@{/admin/chapters-trash}"><i class="bi bi-trash3" aria-hidden="true"></i><span class="ms-1">Thùng rác</span></a>
+                    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#createChapter">Thêm chương truyện</button>
+                </div>
+            </div>
+            <div class="alert alert-success" role="status" th:if="${successMessage != null}" th:text="${successMessage}"></div>
+            <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
+            <section class="card" aria-label="Danh sách chương truyện">
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <caption class="visually-hidden">Danh sách chương truyện</caption>
+                        <thead><tr>
+                            <th scope="col">Truyện</th>
+                            <th scope="col">Tên chương</th>
+                            <th scope="col">Số chương</th>
+                            <th scope="col">Xuất bản</th>
+                            <th scope="col" class="text-end">Thao tác</th>
+                        </tr></thead>
+                        <tbody>
+                        <tr th:each="chapter : ${chapters}">
+                            <td th:text="${chapter.story != null ? chapter.story.title : '—'}"></td>
+                            <td th:text="${chapter.title}"></td>
+                            <td th:text="${chapter.chapterNumber}"></td>
+                            <td th:text="${chapter.published == true ? 'Đã đăng' : 'Bản nháp'}"></td>
+                            <td class="actions text-end"><div class="d-inline-flex gap-2">
+                                <a class="btn btn-sm btn-light border" th:if="${chapter.story != null and chapter.story.type == 'COMIC'}" th:href="@{/admin/pages(chapterId=${chapter.id})}">Trang ảnh</a>
+                                <button type="button" class="btn btn-sm btn-light border" data-bs-toggle="modal"
+                                        th:attr="data-bs-target=|#viewChapter${chapter.id}|">Xem</button>
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal"
+                                        th:attr="data-bs-target=|#editChapter${chapter.id}|">Sửa</button>
+                                <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal"
+                                        th:attr="data-bs-target=|#deleteChapter${chapter.id}|">Xóa</button>
+                            </div></td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(chapters)}">
+                            <td colspan="5" class="text-center text-secondary py-4">Chưa có dữ liệu.</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="px-3 py-3 border-top small text-secondary" th:text="|${#lists.size(chapters)} chương truyện|"></div>
+            </section>
+            <footer th:replace="~{fragments/footer :: footer}"></footer>
+        </main>
+    </div>
+</div>
+
+<th:block th:replace="~{admin/chapters/create :: modal}"></th:block>
+
+<th:block th:replace="~{admin/chapters/detail :: modal}"></th:block>
+
+<th:block th:replace="~{admin/chapters/update :: modal}"></th:block>
+
+<div class="modal fade" th:each="chapter : ${chapters}" th:id="|deleteChapter${chapter.id}|"
+     tabindex="-1" th:attr="aria-labelledby=|deleteChapterTitle${chapter.id}|" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" method="post" th:action="@{/admin/chapters/{id}/delete(id=${chapter.id})}">
+            <input type="hidden" name="returnStoryId" th:value="${returnStoryId}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" th:id="|deleteChapterTitle${chapter.id}|">Xóa chương truyện</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p>Chuyển <strong th:text="${chapter.title}"></strong> vào thùng rác?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-danger">Xóa</button>
+            </div>
+        </form>
+    </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+<script th:src="@{/js/novels.js}"></script>
+
+
+</body>
+</html>

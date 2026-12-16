@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="modal" class="modal fade" th:each="category : ${categories}"
+     th:id="|editCategory${category.id}|"
+     th:with="failed=${editId != null and editId == category.id}, form=${failed ? editForm : category}"
+     tabindex="-1"
+     th:attr="aria-labelledby=|editCategoryTitle${category.id}|"
+     aria-hidden="true">
+
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" method="post" th:action="@{/admin/categories/{id}/update(id=${category.id})}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" th:id="|editCategoryTitle${category.id}|">Sửa thể loại</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-danger" role="alert" th:if="${failed and formError != null}" th:text="${formError}"></div>
+                <div class="mb-3">
+                    <label class="form-label" th:for="|editName${category.id}|">Tên thể loại</label>
+                    <input class="form-control" th:id="|editName${category.id}|" name="name" type="text" required maxlength="200" pattern=".*\S.*" th:value="${form.name}">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" th:for="|editDescription${category.id}|">Mô tả</label>
+                    <textarea class="form-control" th:id="|editDescription${category.id}|" name="description" rows="3" maxlength="255" th:text="${form.description}"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" th:for="|editStatus${category.id}|">Trạng thái</label>
+                    <select class="form-select" th:id="|editStatus${category.id}|" name="status" required>
+                            <option value="" disabled th:selected="${form.status == null}">Chọn trạng thái</option>
+                            <option value="true" th:selected="${form.status == true}">Hoạt động</option>
+                            <option value="false" th:selected="${form.status == false}">Ẩn</option>
+                        </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>

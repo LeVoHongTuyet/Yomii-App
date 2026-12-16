@@ -1,50 +1,191 @@
 package com.yomii_app.backend.controller;
 
-import com.yomii_app.backend.dto.request.CategoryCreationRequest;
-import com.yomii_app.backend.dto.request.CategoryUpdateRequest;
 import com.yomii_app.backend.dto.request.StoryCreationRequest;
 import com.yomii_app.backend.dto.request.StoryUpdateRequest;
-import com.yomii_app.backend.entity.Category;
 import com.yomii_app.backend.entity.Story;
-import com.yomii_app.backend.service.CategoryService;
 import com.yomii_app.backend.service.StoryService;
+import com.yomii_app.backend.service.FileUploadService;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import java.util.Set;
 
-import java.util.List;
-
-@RestController
-@RequestMapping("/story")
+@Controller
 public class StoryController {
+    @Autowired
+    private FileUploadService fileUploadService;
+
     @Autowired
     private StoryService storyService;
 
-    @PostMapping
-    Story createStory(@RequestBody StoryCreationRequest request){
-    return storyService.createStory(request);
+    //thêm
+    @PostMapping("/admin/stories")
+    public String createStory(
+            @ModelAttribute("createForm") StoryCreationRequest request,
+            BindingResult result,
+            @RequestParam(value = "coverFile", required = false) MultipartFile coverFile,
+            Model model, RedirectAttributes redirectAttributes) {
+
+        request.setCoverImage(null);
+        model.addAttribute("createViewCount", result.getFieldValue("viewCount"));
+        if (result.hasErrors()) {
+            model.addAttribute("formError", getBindingError(result));
+            model.addAttribute("openModal", "createStory");
+            model.addAttribute("chooseCoverAgain", coverFile != null && !coverFile.isEmpty());
+            return getStories(model);
+        }
+        try {
+            storyService.validateStory(request.getTitle(), request.getAuthorName(), request.getDescription(),
+                    request.getStatus(), request.getPublished(), request.getViewCount());
+            storyService.validateStoryFormat(request.getType(), request.getHasChapters(), request.getContent(), request.getPublished());
+            storyService.validateCategories(request.getCategoryIds(), Set.of());
+            if (coverFile != null && !coverFile.isEmpty()) {
+                request.setCoverImage(fileUploadService.saveImage(coverFile, "covers"));
+            }
+            Story story = storyService.createStory(request);
+            redirectAttributes.addFlashAttribute("successMessage", "Đã tạo truyện “" + story.getTitle() + "”.");
+            if (story.getHasChapters()) {
+                redirectAttributes.addFlashAttribute("openModal", "createChapter");
+                return "redirect:/admin/chapters?storyId=" + story.getId();
+            }
+        } catch (IllegalArgumentException e) {
+            model.addAttribute("formError", e.getMessage());
+            model.addAttribute("openModal", "createStory");
+            model.addAttribute("chooseCoverAgain", coverFile != null && !coverFile.isEmpty());
+            return getStories(model);
+        }
+
+        return "redirect:/admin/stories";
     }
 
-    @GetMapping
-    List<Story> getStories(){
-        return storyService.getStories();
+    //search: nhận từ khóa từ ô tìm kiếm tên truyện.
+    @GetMapping({"/admin/stories", "/admin/stories.html"})
+    public String searchStories(@RequestParam(value = "keyword", defaultValue = "") String keyword,
+            @RequestParam(value = "page", defaultValue = "0") int page, Model model) {
+        model.addAttribute("keyword", keyword.strip());
+        var storyPage = storyService.getStoryPage(keyword.strip(), page);
+        model.addAttribute("storyPage", storyPage);
+        model.addAttribute("stories", storyPage.getContent());
+        return getStories(model);
     }
 
-    @GetMapping("/{storyId}")
-    Story getStory(@PathVariable("storyId") Long storyId){
+    public String getStories(Model model) {
+        if (!model.containsAttribute("createForm")) {
+            StoryCreationRequest form = new StoryCreationRequest();
+            form.setStatus("Đang cập nhật");
+            form.setPublished(false);
+            form.setViewCount(0L);
+            model.addAttribute("createForm", form);
+        }
+        //search: chỉ lọc khi có từ khóa; form lỗi vẫn dùng danh sách đầy đủ.
+        String keyword = (String) model.asMap().getOrDefault("keyword", "");
+        if (!model.containsAttribute("stories")) {
+            model.addAttribute("stories", keyword.isBlank() ? storyService.getStories() : storyService.searchStories(keyword));
+        }
+        model.addAttribute("categories", storyService.getSelectableCategories());
+
+        return "admin/stories/index";
+    }
+
+    //trả dữ liệu 1 bản ghi
+    @GetMapping("/story/{storyId}")
+    @ResponseBody
+    Story getStory(@PathVariable("storyId") Long storyId) {
         return storyService.getStory(storyId);
     }
 
+    //cập nhật
+    @PostMapping("/admin/stories/{storyId}/update")
+    public String updateStory(
+            @PathVariable("storyId") Long storyId,
+            @ModelAttribute("editForm") StoryUpdateRequest request,
+            BindingResult result,
+            @RequestParam(value = "coverFile", required = false) MultipartFile coverFile,
+            Model model, RedirectAttributes redirectAttributes) {
 
-    @PutMapping("/{storyId}")
-    Story updateStory(@PathVariable Long storyId, @RequestBody StoryUpdateRequest request){
-        return storyService.updateStory(storyId,request);
+        model.addAttribute("editStoryId", storyId);
+        model.addAttribute("editViewCount", result.getFieldValue("viewCount"));
+        if (result.hasErrors()) {
+            model.addAttribute("formError", getBindingError(result));
+            model.addAttribute("openModal", "editStory" + storyId);
+            model.addAttribute("chooseCoverAgain", coverFile != null && !coverFile.isEmpty());
+            return getStories(model);
+        }
+        // Không chọn ảnh mới thì giữ ảnh hiện tại
+        request.setCoverImage(storyService.getStory(storyId).getCoverImage());
+        try {
+            storyService.validateStory(request.getTitle(), request.getAuthorName(), request.getDescription(),
+                    request.getStatus(), request.getPublished(), request.getViewCount());
+            storyService.validateStoryFormat(request.getType(), request.getHasChapters(), request.getContent(), request.getPublished());
+            storyService.validateStoryFormatChange(storyId, request.getType(), request.getHasChapters());
+            storyService.validateCategories(request.getCategoryIds(), storyService.getStory(storyId).getCategoryIds());
+            if (coverFile != null && !coverFile.isEmpty()) {
+                request.setCoverImage(fileUploadService.saveImage(coverFile, "covers"));
+            }
+            storyService.updateStory(storyId, request);
+            redirectAttributes.addFlashAttribute("successMessage", "Đã lưu thay đổi truyện.");
+        } catch (IllegalArgumentException e) {
+            model.addAttribute("formError", e.getMessage());
+            model.addAttribute("openModal", "editStory" + storyId);
+            model.addAttribute("chooseCoverAgain", coverFile != null && !coverFile.isEmpty());
+            return getStories(model);
+        }
+
+        return "redirect:/admin/stories";
     }
 
+    // Lỗi chuyển kiểu dữ liệu được đưa về form thay vì hiện trang lỗi
+    private String getBindingError(BindingResult result) {
+        if (result.hasFieldErrors("categoryIds")) {
+            return "Thể loại đã chọn không hợp lệ. Vui lòng chọn lại.";
+        }
+        if (result.hasFieldErrors("viewCount")) {
+            return "Lượt xem phải là số nguyên từ 0 trở lên.";
+        }
+        if (result.hasFieldErrors("hasChapters") || result.hasFieldErrors("type")) {
+            return "Vui lòng chọn loại truyện và cách chia chương hợp lệ.";
+        }
+        if (result.hasFieldErrors("published")) {
+            return "Vui lòng chọn Đã đăng hoặc Bản nháp.";
+        }
+        return "Thông tin nhập chưa hợp lệ. Vui lòng kiểm tra lại.";
+    }
 
-    @DeleteMapping("/{storyId}")
-    String deleteStory(@PathVariable Long storyId){
+    //xóa mềm
+    @PostMapping("/admin/stories/{storyId}/delete")
+    public String deleteSoftStory(@PathVariable("storyId") Long storyId) {
         storyService.deleteStory(storyId);
-        return "Story has been deleted";
+        return "redirect:/admin/stories";
     }
 
+    //xóa vĩnh viễn
+    @PostMapping("/admin/stories/{storyId}/force")
+    public String deleteForceStory(
+            @PathVariable("storyId") Long storyId) {
+
+        storyService.deleteForceStory(storyId);
+
+        return "redirect:/admin/stories-trash";
+    }
+
+    //khôi phục
+    @PostMapping("/admin/stories/{storyId}/restore")
+    public String restoreStory(
+            @PathVariable("storyId") Long storyId) {
+
+        storyService.restoreStory(storyId);
+
+        return "redirect:/admin/stories-trash";
+    }
+
+    //thùng rác
+    @GetMapping({"/admin/stories-trash", "/admin/stories-trash.html"})
+    public String getStoryTrash(Model model) {
+        model.addAttribute("stories", storyService.getDeletedStories());
+        return "admin/stories/trash";
+    }
 }

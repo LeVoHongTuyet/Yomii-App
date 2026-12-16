@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="modal" class="modal fade" id="createChapter"
+     tabindex="-1" aria-labelledby="createChapterTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" data-chapter-content method="post" th:action="@{/admin/chapters}">
+            <input type="hidden" name="returnStoryId" th:value="${returnStoryId}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="createChapterTitle">Thêm chương truyện</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-success" role="status" th:if="${openModal == 'createChapter' and successMessage != null}" th:text="${successMessage}"></div>
+                <p class="form-text" th:if="${selectedStory != null}">Thêm chương cho truyện vừa chọn. Bạn có thể lưu bản nháp để hoàn thiện nội dung sau.</p>
+                <div class="alert alert-danger" role="alert" th:if="${openModal == 'createChapter' and formError != null}" th:text="${formError}"></div>
+                    <div class="mb-3">
+                        <label class="form-label" for="createChapterstoryId">Truyện</label>
+                        <select class="form-select" id="createChapterstoryId" name="storyId" required>
+                            <option value="" disabled th:selected="${createForm.storyId == null}">Chọn truyện</option>
+                            <option th:each="choice : ${stories}" th:value="${choice.id}" th:attr="data-story-type=${choice.type}" th:text="${choice.title}" th:selected="${createForm.storyId != null and choice.id == createForm.storyId}"></option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="createChaptertitle">Tên chương</label>
+                        <input class="form-control" id="createChaptertitle" name="title" required type="text" maxlength="200" pattern=".*\S.*" th:value="${createForm.title}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="createChapterchapterNumber">Số chương</label>
+                        <input class="form-control" id="createChapterchapterNumber" name="chapterNumber" required type="number" min="1" step="1" th:value="${createChapterNumber}">
+                    </div>
+                    <div class="mb-3" data-novel-content hidden>
+                        <label class="form-label" for="createChapterContent">Nội dung chương</label>
+                        <textarea class="form-control" id="createChapterContent" name="content" rows="14" disabled th:text="${createForm.content}"></textarea>
+                        <div class="form-text">Nhập nội dung chữ cho chương tiểu thuyết. Bản nháp có thể để trống.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="createChapterpublished">Xuất bản</label>
+                        <select class="form-select" id="createChapterpublished" name="published" required>
+                            <option value="" disabled th:selected="${createForm.published == null}">Chọn trạng thái</option>
+                            <option value="true" th:selected="${createForm.published == true}">Đã đăng</option>
+                            <option value="false" th:selected="${createForm.published == false}">Bản nháp</option>
+                        </select>
+                    </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-primary">Lưu</button>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>

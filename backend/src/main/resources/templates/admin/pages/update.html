@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="modal" class="modal fade" th:each="chapterPage : ${pages}" th:id="|editChapterPage${chapterPage.id}|"
+     tabindex="-1" th:attr="aria-labelledby=|editChapterPageTitle${chapterPage.id}|" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" method="post" enctype="multipart/form-data" th:action="@{/admin/pages/{id}/update(id=${chapterPage.id},_csrf=${_csrf != null ? _csrf.token : null})}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" th:id="|editChapterPageTitle${chapterPage.id}|">Sửa trang truyện</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-danger" role="alert" th:if="${openModal == 'editChapterPage' + chapterPage.id and formError != null}" th:text="${formError}"></div>
+                <p class="small text-secondary" th:text="${chapterPage.chapter != null and chapterPage.chapter.story != null ? chapterPage.chapter.story.title + ' — Chương ' + chapterPage.chapter.chapterNumber + ': ' + chapterPage.chapter.title : 'Chưa có chương'}"></p>
+                <p><strong th:text="|Trang ${chapterPage.pageNumber}|"></strong></p>
+                <label class="form-label" th:for="|editChapterPageImage${chapterPage.id}|">Thay ảnh trang</label>
+                <img th:if="${not #strings.isEmpty(chapterPage.imageUrl)}" th:src="@{${chapterPage.imageUrl}}" alt="Ảnh hiện tại" loading="lazy" style="display:block;max-width:100%;max-height:180px;margin-bottom:12px;">
+                <input class="form-control" th:id="|editChapterPageImage${chapterPage.id}|" name="pageFile" type="file" accept="image/jpeg,image/png">
+                <div class="form-text">Để trống để giữ ảnh hiện tại. Đổi thứ tự bằng nút ↑ ↓ trong danh sách của chương.</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>

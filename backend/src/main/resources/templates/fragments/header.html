@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<header th:fragment="header(pageTitle, parentTitle, parentUrl)" class="bg-white border-bottom">
+      <div class="d-flex align-items-center gap-3 px-3 px-lg-4 py-3">
+        <label for="sidebarCompact" class="btn btn-light border d-none d-lg-inline-flex" title="Thu gọn hoặc mở sidebar"><i class="bi bi-layout-sidebar-inset" aria-hidden="true"></i><span class="visually-hidden">Thu gọn hoặc mở sidebar</span></label>
+        <button class="btn btn-light border d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#adminSidebar" aria-controls="adminSidebar" aria-label="Mở điều hướng"><i class="bi bi-list" aria-hidden="true"></i></button>
+        <nav class="me-auto" aria-label="Breadcrumb"><ol class="breadcrumb small mb-0">
+          <li class="breadcrumb-item"><a class="text-decoration-none" th:href="@{/admin/dashboard}">Quản trị</a></li>
+          <li class="breadcrumb-item" th:if="${parentTitle != null}"><a class="text-decoration-none" th:href="@{${parentUrl}}" th:text="${parentTitle}"></a></li>
+          <li class="breadcrumb-item active" aria-current="page" th:text="${pageTitle}"></li>
+        </ol></nav>
+        <span class="small text-secondary d-none d-sm-inline" th:if="${#authentication != null}"
+              th:text="${#authentication.name}"></span>
+        <form method="post" th:action="@{/admin/logout}" class="mb-0">
+          <button type="submit" class="btn btn-outline-primary btn-sm">Đăng xuất</button>
+        </form>
+
+      </div>
+    </header>
+</body>
+</html>

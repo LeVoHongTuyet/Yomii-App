@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Đăng nhập')}"></head>
+<body class="bg-light">
+<main class="container min-vh-100 d-flex align-items-center justify-content-center py-4">
+  <section class="card shadow-sm w-100 p-4" style="max-width: 420px" aria-labelledby="loginTitle">
+    <div class="small text-primary fw-bold mb-2">YOMII ADMIN</div>
+    <h1 id="loginTitle" class="h4 fw-bold mb-2">Đăng nhập quản trị</h1>
+    <p class="text-secondary small mb-4">Đăng nhập bằng tài khoản quản trị của bạn.</p>
+    <div th:if="${param.error != null}" class="alert alert-danger" role="alert">Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản không có quyền quản trị.</div>
+    <div th:if="${param.logout != null}" class="alert alert-success" role="status">Bạn đã đăng xuất.</div>
+    <form method="post" th:action="@{/admin/login}">
+      <div class="mb-3">
+        <label for="username" class="form-label">Tên đăng nhập</label>
+        <input id="username" name="username" class="form-control" autocomplete="username" maxlength="30" required autofocus>
+      </div>
+      <div class="mb-4">
+        <label for="password" class="form-label">Mật khẩu</label>
+        <input id="password" name="password" type="password" class="form-control" autocomplete="current-password" required>
+      </div>
+      <button type="submit" class="btn btn-primary w-100">Đăng nhập</button>
+    </form>
+  </section>
+</main>
+</body>
+</html>

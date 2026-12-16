@@ -1,43 +1,62 @@
 package com.yomii_app.backend.controller;
 
-import com.yomii_app.backend.dto.request.ReadingHistoryCreationRequest;
-import com.yomii_app.backend.dto.request.ReadingHistoryUpdateRequest;
 import com.yomii_app.backend.entity.ReadingHistory;
 import com.yomii_app.backend.service.ReadingHistoryService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-
-@RestController
-@RequestMapping("/readingHistory")
+@Controller
 public class ReadingHistoryController {
     @Autowired
     private ReadingHistoryService readingHistoryService;
 
-    @PostMapping
-    ReadingHistory createReadingHistory(@RequestBody ReadingHistoryCreationRequest request){
-        return readingHistoryService.createReadingHistory(request);
+    //mở trang danh sách
+    @GetMapping({"/admin/reading-histories", "/admin/reading-histories.html"})
+    public String getReadingHistories(Model model) {
+        model.addAttribute("readingHistories", readingHistoryService.getReadingHistories());
+        return "admin/reading-histories/index";
     }
 
-    @GetMapping
-    List<ReadingHistory> getReadingHistories(){
-        return readingHistoryService.getReadingHistories();
-    }
-
-    @GetMapping("/{readingHistoryId}")
-    ReadingHistory getReadingHistory(@PathVariable("readingHistoryId") Long readingHistoryId){
+    //trả dữ liệu 1 bản ghi
+    @GetMapping("/readingHistory/{readingHistoryId}")
+    @ResponseBody
+    ReadingHistory getReadingHistory(@PathVariable("readingHistoryId") Long readingHistoryId) {
         return readingHistoryService.getReadingHistory(readingHistoryId);
     }
 
-    @PutMapping("/{readingHistoryId}")
-    ReadingHistory updateReadingHistory(@PathVariable Long readingHistoryId, @RequestBody ReadingHistoryUpdateRequest request){
-        return readingHistoryService.updateReadingHistory(readingHistoryId,request);
+    //xóa mềm
+    @PostMapping("/admin/reading-histories/{readingHistoryId}/delete")
+    public String deleteSoftReadingHistory(@PathVariable("readingHistoryId") Long readingHistoryId) {
+        readingHistoryService.deleteReadingHistory(readingHistoryId);
+        return "redirect:/admin/reading-histories";
     }
 
-    @DeleteMapping("/{readingHistoryId}")
-    String deleteReadingHistory(@PathVariable Long readingHistoryId){
-        readingHistoryService.deleteReadingHistory(readingHistoryId);
-        return "ReadingHistory has been deleted";
+    //xóa vĩnh viễn
+    @PostMapping("/admin/reading-histories/{readingHistoryId}/force")
+    public String deleteForceReadingHistory(
+            @PathVariable("readingHistoryId") Long readingHistoryId) {
+
+        readingHistoryService.deleteForceReadingHistory(readingHistoryId);
+
+        return "redirect:/admin/reading-histories-trash";
+    }
+
+    //khôi phục
+    @PostMapping("/admin/reading-histories/{readingHistoryId}/restore")
+    public String restoreReadingHistory(
+            @PathVariable("readingHistoryId") Long readingHistoryId) {
+
+        readingHistoryService.restoreReadingHistory(readingHistoryId);
+
+        return "redirect:/admin/reading-histories-trash";
+    }
+
+    //thùng rác
+    @GetMapping({"/admin/reading-histories-trash", "/admin/reading-histories-trash.html"})
+    public String getReadingHistoryTrash(Model model) {
+        model.addAttribute("readingHistories", readingHistoryService.getDeletedReadingHistories());
+        return "admin/reading-histories/trash";
     }
 }

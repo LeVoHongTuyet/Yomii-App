@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="modal" class="modal fade" th:each="category :${categories}" th:id="|viewCategory${category.id}|" tabindex="-1" th:attr="aria-labelledby=|viewCategoryTitle${category.id}|" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" th:id="|viewCategoryTitle${category.id}|">Chi tiết thể loại</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <dl class="row small mb-0">
+                    <dt class="col-4">Tên thể loại</dt><dd class="col-8" th:text="${category.name}"></dd>
+                    <dt class="col-4">Mô tả</dt><dd class="col-8" th:text="${category.description}"></dd>
+                    <dt class="col-4">Trạng thái</dt><dd class="col-8" th:text="${category.status == true ? 'Hoạt động' : 'Ẩn'}"></dd>
+                </dl>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

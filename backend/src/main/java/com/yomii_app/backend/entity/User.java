@@ -1,19 +1,32 @@
 package com.yomii_app.backend.entity;
 
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.persistence.*;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Entity
 public class User {
+    private LocalDateTime deletedAt;
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private String id;
+
+    @Column(nullable = false,unique = true,length = 30)
     private String username;
+
+    @JsonIgnore
     private String password;
+
+    @Column(nullable = false)
+    private String role = "USER";
+
+    public String getRole() { return role; }
+
+    public void setRole(String role) { this.role = role; }
+
     private String firstName;
     private String lastName;
     private LocalDate dob;
@@ -64,5 +77,12 @@ public class User {
 
     public void setDob(LocalDate dob) {
         this.dob = dob;
+    }
+    public LocalDateTime getDeletedAt() {
+        return deletedAt;
+    }
+
+    public void setDeletedAt(LocalDateTime deletedAt) {
+        this.deletedAt = deletedAt;
     }
 }

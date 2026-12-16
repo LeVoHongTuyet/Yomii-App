@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="modal" class="modal fade" id="createStory"
+     tabindex="-1" aria-labelledby="createStoryTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" data-story-format method="post" enctype="multipart/form-data" th:action="@{/admin/stories(_csrf=${_csrf != null ? _csrf.token : null})}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="createStoryTitle">Thêm truyện</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-danger" role="alert" th:if="${openModal == 'createStory' and formError != null}" th:text="${formError}"></div>
+                <div class="alert alert-info small" th:if="${openModal == 'createStory' and chooseCoverAgain == true}">Vui lòng chọn lại ảnh bìa trước khi lưu.</div>
+                    <div class="mb-3">
+                        <label class="form-label" for="createStorytitle">Tên truyện</label>
+                        <input class="form-control" id="createStorytitle" name="title" required type="text" maxlength="200" pattern=".*\S.*" title="Tên truyện không được chỉ có khoảng trắng" th:value="${createForm.title}">
+                    </div>
+                    <div th:replace="~{fragments/story-format :: fields('createStory', ${createForm})}"></div>
+                    <fieldset th:replace="~{fragments/story-categories :: picker('createStoryCategories', ${createForm.categoryIds}, ${null})}"></fieldset>
+                    <div class="mb-3">
+                        <label class="form-label" for="createStoryauthorName">Tác giả</label>
+                        <input class="form-control" id="createStoryauthorName" name="authorName" type="text" maxlength="150" th:value="${createForm.authorName}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="createStorycoverImage">Ảnh bìa</label>
+                        <input class="form-control" id="createStorycoverImage" name="coverFile" type="file" accept="image/jpeg,image/png">
+                        <div class="form-text">Chọn ảnh JPG hoặc PNG, tối đa 5 MB.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="createStorydescription">Mô tả</label>
+                        <textarea class="form-control" id="createStorydescription" name="description" rows="3" maxlength="255" th:text="${createForm.description}"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="createStorystatus">Trạng thái</label>
+                        <select class="form-select" id="createStorystatus" name="status" required>
+                            <option value="" disabled th:selected="${createForm.status != 'Đang cập nhật' and createForm.status != 'Hoàn thành'}">Chọn trạng thái</option>
+                            <option value="Đang cập nhật" th:selected="${createForm.status == 'Đang cập nhật'}">Đang cập nhật</option>
+                            <option value="Hoàn thành" th:selected="${createForm.status == 'Hoàn thành'}">Hoàn thành</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="createStorypublished">Xuất bản</label>
+                        <select class="form-select" id="createStorypublished" name="published" required>
+                            <option value="" disabled th:selected="${createForm.published == null}">Chọn xuất bản</option>
+                            <option value="true" th:selected="${createForm.published == true}">Đã đăng</option>
+                            <option value="false" th:selected="${createForm.published == false}">Bản nháp</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="createStoryviewCount">Lượt xem</label>
+                        <input class="form-control" id="createStoryviewCount" name="viewCount" type="number" min="0" step="1" th:value="${createViewCount != null ? createViewCount : createForm.viewCount}">
+                    </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-primary">Lưu</button>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>

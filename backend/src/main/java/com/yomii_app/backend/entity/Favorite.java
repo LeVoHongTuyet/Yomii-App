@@ -12,6 +12,8 @@ import java.time.LocalDateTime;
 
 @Entity
 public class Favorite {
+    private LocalDateTime deletedAt;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -57,5 +59,12 @@ public class Favorite {
 
     public void setCreateAt(LocalDateTime createAt) {
         this.createAt = createAt;
+    }
+    public LocalDateTime getDeletedAt() {
+        return deletedAt;
+    }
+
+    public void setDeletedAt(LocalDateTime deletedAt) {
+        this.deletedAt = deletedAt;
     }
 }

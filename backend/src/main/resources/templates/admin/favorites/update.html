@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="modal" class="modal fade" th:each="favorite : ${favorites}" th:id="|editFavorite${favorite.id}|"
+     th:with="failed=${editId != null and editId == favorite.id}, form=${failed ? editForm : favorite}"
+     tabindex="-1" th:attr="aria-labelledby=|editFavoriteTitle${favorite.id}|" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" method="post" th:action="@{/admin/favorites/{id}/update(id=${favorite.id})}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" th:id="|editFavoriteTitle${favorite.id}|">Sửa yêu thích</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-danger" role="alert" th:if="${failed and formError != null}" th:text="${formError}"></div>
+                    <div class="mb-3">
+                        <label class="form-label" th:for="|editFavoriteuserId${favorite.id}|">Người dùng</label>
+                        <select class="form-select" th:id="|editFavoriteuserId${favorite.id}|" name="userId" required>
+                            <option value="" disabled th:selected="${failed ? editForm.userId == null : favorite.user == null}">Chọn người dùng</option>
+                            <option th:if="${not failed and favorite.user != null and favorite.user.deletedAt != null}" th:value="${favorite.user.id}" selected th:text="${favorite.user.username + ' (trong thùng rác)' }"></option>
+                            <option th:each="choice : ${users}" th:value="${choice.id}" th:text="${choice.username}" th:selected="${failed ? (editForm.userId != null and choice.id == editForm.userId) : (favorite.user != null and choice.id == favorite.user.id)}"></option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" th:for="|editFavoritestoryId${favorite.id}|">Truyện</label>
+                        <select class="form-select" th:id="|editFavoritestoryId${favorite.id}|" name="storyId" required>
+                            <option value="" disabled th:selected="${failed ? editForm.storyId == null : favorite.story == null}">Chọn truyện</option>
+                            <option th:if="${not failed and favorite.story != null and favorite.story.deletedAt != null}" th:value="${favorite.story.id}" selected th:text="${favorite.story.title + ' (trong thùng rác)' }"></option>
+                            <option th:each="choice : ${stories}" th:value="${choice.id}" th:text="${choice.title}" th:selected="${failed ? (editForm.storyId != null and choice.id == editForm.storyId) : (favorite.story != null and choice.id == favorite.story.id)}"></option>
+                        </select>
+                    </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>

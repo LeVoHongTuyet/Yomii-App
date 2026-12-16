@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<fieldset th:fragment="picker(pickerId, selectedIds, assignedCategories)" class="mb-3" data-category-picker>
+    <legend class="form-label fs-6">Thể loại <span class="text-danger" aria-hidden="true">*</span></legend>
+    <label class="visually-hidden" th:for="${pickerId}">Tìm thể loại</label>
+    <input class="form-control mb-2" type="search" th:id="${pickerId}" placeholder="Gõ để tìm thể loại…"
+           autocomplete="off" data-category-search th:attr="aria-describedby=|${pickerId}Hint|">
+    <div class="border rounded p-2 overflow-auto" style="max-height:180px;">
+        <div class="form-check" th:each="category : ${categories}" data-category-option>
+            <input class="form-check-input" type="checkbox" name="categoryIds" th:value="${category.id}"
+                   th:id="|${pickerId}-${category.id}|" th:checked="${selectedIds != null and selectedIds.contains(category.id)}">
+            <label class="form-check-label" th:for="|${pickerId}-${category.id}|" th:text="${category.name}"></label>
+        </div>
+        <div class="form-check" th:each="category : ${assignedCategories}"
+             th:if="${category.deletedAt != null or category.status != true}" data-category-option>
+            <input class="form-check-input" type="checkbox" name="categoryIds" th:value="${category.id}"
+                   th:id="|${pickerId}-${category.id}|" th:checked="${selectedIds != null and selectedIds.contains(category.id)}">
+            <label class="form-check-label" th:for="|${pickerId}-${category.id}|">
+                <span th:text="${category.name}"></span> <span class="text-secondary small">(không còn hoạt động)</span>
+            </label>
+        </div>
+        <p class="small text-secondary mb-0" th:if="${#lists.isEmpty(categories)}">
+            Chưa có thể loại đang hoạt động. <a th:href="@{/admin/categories}">Quản lý thể loại</a>
+        </p>
+        <p class="small text-secondary mb-0" data-category-no-results hidden>Không tìm thấy thể loại phù hợp.</p>
+    </div>
+    <div class="form-text" th:id="|${pickerId}Hint|">Chọn ít nhất một thể loại. Có thể chọn nhiều thể loại.</div>
+</fieldset>
+</body>
+</html>

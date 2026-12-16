@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="modal" class="modal fade" id="createFavorite"
+     tabindex="-1" aria-labelledby="createFavoriteTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" method="post" th:action="@{/admin/favorites}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="createFavoriteTitle">Thêm yêu thích</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-danger" role="alert" th:if="${openModal == 'createFavorite' and formError != null}" th:text="${formError}"></div>
+                    <div class="mb-3">
+                        <label class="form-label" for="createFavoriteuserId">Người dùng</label>
+                        <select class="form-select" id="createFavoriteuserId" name="userId" required>
+                            <option value="" disabled th:selected="${createForm.userId == null}">Chọn người dùng</option>
+                            <option th:each="choice : ${users}" th:value="${choice.id}" th:text="${choice.username}" th:selected="${createForm.userId != null and choice.id == createForm.userId}"></option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="createFavoritestoryId">Truyện</label>
+                        <select class="form-select" id="createFavoritestoryId" name="storyId" required>
+                            <option value="" disabled th:selected="${createForm.storyId == null}">Chọn truyện</option>
+                            <option th:each="choice : ${stories}" th:value="${choice.id}" th:text="${choice.title}" th:selected="${createForm.storyId != null and choice.id == createForm.storyId}"></option>
+                        </select>
+                    </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-primary">Lưu</button>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>

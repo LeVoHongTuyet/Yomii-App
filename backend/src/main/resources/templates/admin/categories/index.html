@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Danh sách thể loại')}"></head>
+<body th:attr="data-open-modal=${openModal}">
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+    <aside th:replace="~{fragments/sidebar :: sidebar('categories')}"></aside>
+    <div class="workspace">
+        <header th:replace="~{fragments/header :: header('Danh sách thể loại', null, null)}"></header>
+        <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+                <div><h1 class="h4 page-heading fw-bold mb-0">Danh sách thể loại</h1></div>
+                <div class="d-flex gap-2 flex-wrap">
+                    <a class="btn btn-light bg-white border" th:href="@{/admin/categories-trash}"><i class="bi bi-trash3"
+                                                                                             aria-hidden="true"></i>
+                        <span class="ms-1">Thùng rác</span></a>
+                    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#createModal">
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i> Thêm thể loại
+                    </button>
+                </div>
+            </div>
+            <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
+            <section class="card" aria-label="Danh sách thể loại">
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <caption class="visually-hidden">Danh sách thể loại</caption>
+                        <thead>
+                        <tr>
+                            <th scope="col">Tên thể loại</th>
+                            <th scope="col">Mô tả</th>
+                            <th scope="col">Trạng thái</th>
+                            <th scope="col" class="text-end">Thao tác</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="category : ${categories}">
+                            <td><strong class="text-brand" th:text="${category.name}"></strong></td>
+                            <td th:text="${category.description}"></td>
+                            <td>
+                                <span class="badge rounded-pill fw-medium"
+                                      th:classappend="${category.status == true} ? 'status-live' : 'status-hidden'"
+                                      th:text="${category.status == true} ? 'Hoạt động' : 'Ẩn'"></span>
+                            </td>
+                            <td class="actions text-end">
+                                <div class="d-inline-flex gap-2">
+                                    <button type="button" class="btn btn-sm btn-light border" data-bs-toggle="modal"
+                                            th:attr="data-bs-target=|#viewCategory${category.id}|">Xem</button>
+                                    
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal"
+                                            th:attr="data-bs-target=|#editCategory${category.id}|">Sửa</button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal"
+                                            th:attr="data-bs-target=|#deleteCategory${category.id}|">Xóa</button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(categories)}">
+                            <td colspan="4" class="text-center text-secondary py-4">Chưa có thể loại.</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-3 border-top">
+                    <span class="small text-secondary" th:text="|${#lists.size(categories)} thể loại|"></span>
+                </div>
+            </section>
+            <footer th:replace="~{fragments/footer :: footer}"></footer>
+        </main>
+    </div>
+</div>
+
+
+<th:block th:replace="~{admin/categories/create :: modal}"></th:block>
+
+
+<th:block th:replace="~{admin/categories/detail :: modal}"></th:block>
+
+
+<th:block th:replace="~{admin/categories/update :: modal}"></th:block>
+
+<div class="modal fade" th:each="category : ${categories}"
+     th:id="|deleteCategory${category.id}|"
+     tabindex="-1"
+     th:attr="aria-labelledby=|deleteCategoryTitle${category.id}|"
+     aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form method="post" th:action="@{/admin/categories/{categoryId}/delete(categoryId=${category.id})}" class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" th:id="|deleteCategoryTitle${category.id}|">Xóa thể loại</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-0">Chuyển thể loại <strong th:text="${category.name}"></strong> vào thùng rác?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-danger">Xóa</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+
+
+</body>
+</html>

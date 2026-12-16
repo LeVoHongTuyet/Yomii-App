@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Thùng rác bình luận')}"></head>
+<body th:attr="data-open-modal=${openModal}">
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+  <aside th:replace="~{fragments/sidebar :: sidebar('comments')}"></aside>
+  <div class="workspace">
+    <header th:replace="~{fragments/header :: header('Thùng rác bình luận', 'Bình luận', '/admin/comments')}"></header>
+    <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+            <a class="small text-decoration-none d-inline-block mb-3" th:href="@{/admin/comments}">Quay lại danh sách bình luận</a>
+            <h1 class="h4 page-heading fw-bold mb-4">Thùng rác bình luận</h1>
+            <section class="card" aria-label="bình luận đã xóa">
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <caption class="visually-hidden">bình luận đã xóa</caption>
+                        <thead><tr><th scope="col">bình luận</th><th scope="col">Ngày xóa</th><th scope="col" class="text-end">Thao tác</th></tr></thead>
+                        <tbody>
+                        <tr th:each="comment : ${comments}">
+                            <td th:text="${comment.content}"></td>
+                            <td class="text-secondary text-nowrap" th:text="${#temporals.format(comment.deletedAt, 'dd/MM/yyyy HH:mm')}"></td>
+                            <td class="actions text-end"><div class="d-inline-flex gap-2">
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" th:attr="data-bs-target=|#restoreComment${comment.id}|">Khôi phục</button>
+                                <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" th:attr="data-bs-target=|#forceComment${comment.id}|">Xóa vĩnh viễn</button>
+                            </div></td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(comments)}"><td colspan="3" class="text-center text-secondary py-4">Thùng rác trống.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="px-3 py-3 border-top small text-secondary" th:text="|${#lists.size(comments)} bình luận đã xóa|"></div>
+            </section>
+            <footer th:replace="~{fragments/footer :: footer}"></footer>
+        </main>
+    </div>
+</div>
+
+<div class="modal fade" th:each="comment : ${comments}" th:id="|restoreComment${comment.id}|"
+     tabindex="-1" th:attr="aria-labelledby=|restoreCommentTitle${comment.id}|" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" method="post" th:action="@{/admin/comments/{id}/restore(id=${comment.id})}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" th:id="|restoreCommentTitle${comment.id}|">Khôi phục bình luận</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p>Khôi phục <strong th:text="${comment.content}"></strong> về danh sách?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-primary">Khôi phục</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" th:each="comment : ${comments}" th:id="|forceComment${comment.id}|"
+     tabindex="-1" th:attr="aria-labelledby=|forceCommentTitle${comment.id}|" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" method="post" th:action="@{/admin/comments/{id}/force(id=${comment.id})}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" th:id="|forceCommentTitle${comment.id}|">Xóa vĩnh viễn</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p>Xóa vĩnh viễn <strong th:text="${comment.content}"></strong>?</p>
+                <p class="small text-danger mb-0">Không thể khôi phục sau thao tác này.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-danger">Xóa vĩnh viễn</button>
+            </div>
+        </form>
+    </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

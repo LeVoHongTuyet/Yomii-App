@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Danh sách lịch sử đọc')}"></head>
+<body th:attr="data-open-modal=${openModal}">
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+  <aside th:replace="~{fragments/sidebar :: sidebar('reading-histories')}"></aside>
+  <div class="workspace">
+    <header th:replace="~{fragments/header :: header('Danh sách lịch sử đọc', null, null)}"></header>
+    <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+                <h1 class="h4 page-heading fw-bold mb-0">Danh sách lịch sử đọc</h1>
+                <div class="d-flex gap-2">
+                    <a class="btn btn-light bg-white border" th:href="@{/admin/reading-histories-trash}"><i class="bi bi-trash3" aria-hidden="true"></i><span class="ms-1">Thùng rác</span></a>
+                </div>
+            </div>
+            <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
+            <section class="card" aria-label="Danh sách lịch sử đọc">
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <caption class="visually-hidden">Danh sách lịch sử đọc</caption>
+                        <thead><tr>
+                            <th scope="col">Người dùng</th>
+                            <th scope="col">Truyện</th>
+                            <th scope="col">Chương truyện</th>
+                            <th scope="col">Trang đang đọc</th>
+                            <th scope="col" class="text-end">Thao tác</th>
+                        </tr></thead>
+                        <tbody>
+                        <tr th:each="readingHistory : ${readingHistories}">
+                            <td th:text="${readingHistory.user != null ? readingHistory.user.username : '—'}"></td>
+                            <td th:text="${readingHistory.story != null ? readingHistory.story.title : '—'}"></td>
+                            <td th:text="${readingHistory.chapter != null ? readingHistory.chapter.title : '—'}"></td>
+                            <td th:text="${readingHistory.pageNumber}"></td>
+                            <td class="actions text-end"><div class="d-inline-flex gap-2">
+                                <button type="button" class="btn btn-sm btn-light border" data-bs-toggle="modal"
+                                        th:attr="data-bs-target=|#viewReadingHistory${readingHistory.id}|">Xem</button>
+                                <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal"
+                                        th:attr="data-bs-target=|#deleteReadingHistory${readingHistory.id}|">Xóa</button>
+                            </div></td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(readingHistories)}">
+                            <td colspan="5" class="text-center text-secondary py-4">Chưa có dữ liệu.</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="px-3 py-3 border-top small text-secondary" th:text="|${#lists.size(readingHistories)} lịch sử đọc|"></div>
+            </section>
+            <footer th:replace="~{fragments/footer :: footer}"></footer>
+        </main>
+    </div>
+</div>
+
+<th:block th:replace="~{admin/reading-histories/detail :: modal}"></th:block>
+
+<div class="modal fade" th:each="readingHistory : ${readingHistories}" th:id="|deleteReadingHistory${readingHistory.id}|"
+     tabindex="-1" th:attr="aria-labelledby=|deleteReadingHistoryTitle${readingHistory.id}|" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" method="post" th:action="@{/admin/reading-histories/{id}/delete(id=${readingHistory.id})}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" th:id="|deleteReadingHistoryTitle${readingHistory.id}|">Xóa lịch sử đọc</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p>Chuyển <strong th:text="${readingHistory.id}"></strong> vào thùng rác?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-danger">Xóa</button>
+            </div>
+        </form>
+    </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

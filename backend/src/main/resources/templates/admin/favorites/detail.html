@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="modal" class="modal fade" th:each="favorite : ${favorites}" th:id="|viewFavorite${favorite.id}|"
+     tabindex="-1" th:attr="aria-labelledby=|viewFavoriteTitle${favorite.id}|" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" th:id="|viewFavoriteTitle${favorite.id}|">Chi tiết yêu thích</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <dl class="row small mb-0">
+                    <dt class="col-4">Người dùng</dt><dd class="col-8" th:text="${favorite.user != null ? favorite.user.username : '—'}"></dd>
+                    <dt class="col-4">Truyện</dt><dd class="col-8" th:text="${favorite.story != null ? favorite.story.title : '—'}"></dd>
+                </dl>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

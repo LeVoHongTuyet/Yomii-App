@@ -1,0 +1,37 @@
+:root{--y-ink:#27005d;--y-accent:#9400ff;--y-blue:#aed2ff;--y-bg:#e4f1ff;--bs-body-color:#344054;--bs-border-color:#e7eaf0;--bs-link-color:#7000bf;--bs-link-hover-color:#27005d}
+body{background:#f5f8fc;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,h2,h3,h4,.text-brand{color:var(--y-ink)}
+.small,small{font-size:.875rem}
+.sidebar{--bs-offcanvas-width:248px;width:248px;flex-shrink:0;background:var(--y-ink)!important;color:#fff}
+.sidebar .nav-link{color:#e1d6ef;padding:.8rem 1rem;border-radius:.5rem;font-size:.9rem}
+.sidebar .nav-link:hover{background:#ffffff15;color:#fff}
+.sidebar .nav-link.active{background:var(--y-accent);color:#fff}
+.sidebar .nav-link i{font-size:1.1rem}
+.sidebar-label{color:#bca5d5;font-size:.75rem;letter-spacing:.08em}
+.workspace{min-width:0;flex:1}
+.btn-primary{--bs-btn-bg:var(--y-accent);--bs-btn-border-color:var(--y-accent);--bs-btn-hover-bg:#7900ce;--bs-btn-hover-border-color:#7900ce;--bs-btn-active-bg:#6500ad;--bs-btn-active-border-color:#6500ad;--bs-btn-disabled-bg:#9400ff;--bs-btn-disabled-border-color:#9400ff}
+.btn-outline-primary{--bs-btn-color:#7000bf;--bs-btn-border-color:#dbc4ed;--bs-btn-hover-bg:#f1e7fc;--bs-btn-hover-color:var(--y-ink);--bs-btn-hover-border-color:#c5a0df}
+.bg-brand-soft{background:#f1e7fc;color:#6500ad}
+.bg-blue-soft{background:var(--y-bg);color:var(--y-ink)}
+.card{border-radius:.75rem;border-color:var(--bs-border-color);box-shadow:0 2px 5px #27005d03}
+.table{--bs-table-color:#344054;--bs-table-border-color:#edf0f5}
+.table th{background:#f8fafc;font-size:.8rem;font-weight:600;color:#667085;white-space:nowrap;padding:1rem}
+.table td{padding:1rem;font-size:.9rem}
+.table .actions{white-space:nowrap}
+.avatar{width:38px;height:38px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;font-size:.875rem;font-weight:600}
+.cover{width:42px;height:58px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;background:#c8ddf5;color:#27486d;border-radius:4px;font-size:1.25rem}
+.status-live{background:#edf7f0;color:#286c45}
+.status-hidden{background:#f0e9fa;color:#69438b}
+.page-sheet{width:68px;height:92px;background:#e4f1ff;border:1px solid #c5d9ef;border-radius:3px;display:flex;align-items:center;justify-content:center;color:#4f6b8a}
+.breadcrumb{--bs-breadcrumb-divider:'›'}
+.form-label{font-weight:500;font-size:.9rem}
+:focus-visible{outline:3px solid #9400ff;outline-offset:3px}
+.sidebar :focus-visible{outline-color:#aed2ff}
+.skip-link{position:absolute;left:1rem;top:-100px;z-index:2000}.skip-link:focus{top:1rem}
+@media(min-width:992px){.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto}#sidebarCompact:checked~.app-shell>.sidebar{display:none!important}}
+@media(max-width:575.98px){.table td,.table th{padding:.8rem}.page-heading{font-size:1.4rem}}
+
+/* Vùng biên tập nội dung dài trong form truyện và chương. */
+form[data-story-format] textarea[name="content"]{min-height:12rem;line-height:1.6;resize:vertical}
+form[data-chapter-content] textarea[name="content"]{min-height:45vh;line-height:1.8;resize:vertical}
+

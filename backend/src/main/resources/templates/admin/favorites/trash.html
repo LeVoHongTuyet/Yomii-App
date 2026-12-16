@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Thùng rác yêu thích')}"></head>
+<body th:attr="data-open-modal=${openModal}">
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+  <aside th:replace="~{fragments/sidebar :: sidebar('favorites')}"></aside>
+  <div class="workspace">
+    <header th:replace="~{fragments/header :: header('Thùng rác yêu thích', 'Yêu thích', '/admin/favorites')}"></header>
+    <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+            <a class="small text-decoration-none d-inline-block mb-3" th:href="@{/admin/favorites}">Quay lại danh sách yêu thích</a>
+            <h1 class="h4 page-heading fw-bold mb-4">Thùng rác yêu thích</h1>
+            <section class="card" aria-label="yêu thích đã xóa">
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <caption class="visually-hidden">yêu thích đã xóa</caption>
+                        <thead><tr><th scope="col">yêu thích</th><th scope="col">Ngày xóa</th><th scope="col" class="text-end">Thao tác</th></tr></thead>
+                        <tbody>
+                        <tr th:each="favorite : ${favorites}">
+                            <td th:text="${favorite.id}"></td>
+                            <td class="text-secondary text-nowrap" th:text="${#temporals.format(favorite.deletedAt, 'dd/MM/yyyy HH:mm')}"></td>
+                            <td class="actions text-end"><div class="d-inline-flex gap-2">
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" th:attr="data-bs-target=|#restoreFavorite${favorite.id}|">Khôi phục</button>
+                                <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" th:attr="data-bs-target=|#forceFavorite${favorite.id}|">Xóa vĩnh viễn</button>
+                            </div></td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(favorites)}"><td colspan="3" class="text-center text-secondary py-4">Thùng rác trống.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="px-3 py-3 border-top small text-secondary" th:text="|${#lists.size(favorites)} yêu thích đã xóa|"></div>
+            </section>
+            <footer th:replace="~{fragments/footer :: footer}"></footer>
+        </main>
+    </div>
+</div>
+
+<div class="modal fade" th:each="favorite : ${favorites}" th:id="|restoreFavorite${favorite.id}|"
+     tabindex="-1" th:attr="aria-labelledby=|restoreFavoriteTitle${favorite.id}|" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" method="post" th:action="@{/admin/favorites/{id}/restore(id=${favorite.id})}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" th:id="|restoreFavoriteTitle${favorite.id}|">Khôi phục yêu thích</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p>Khôi phục <strong th:text="${favorite.id}"></strong> về danh sách?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-primary">Khôi phục</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" th:each="favorite : ${favorites}" th:id="|forceFavorite${favorite.id}|"
+     tabindex="-1" th:attr="aria-labelledby=|forceFavoriteTitle${favorite.id}|" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" method="post" th:action="@{/admin/favorites/{id}/force(id=${favorite.id})}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" th:id="|forceFavoriteTitle${favorite.id}|">Xóa vĩnh viễn</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p>Xóa vĩnh viễn <strong th:text="${favorite.id}"></strong>?</p>
+                <p class="small text-danger mb-0">Không thể khôi phục sau thao tác này.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-danger">Xóa vĩnh viễn</button>
+            </div>
+        </form>
+    </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

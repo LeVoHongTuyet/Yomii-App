@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Danh sách trang truyện')}"></head>
+<body th:attr="data-open-modal=${openModal}">
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+  <aside th:replace="~{fragments/sidebar :: sidebar('pages')}"></aside>
+  <div class="workspace">
+    <header th:replace="~{fragments/header :: header('Danh sách trang truyện', null, null)}"></header>
+    <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+                <div>
+                    <h1 class="h4 page-heading fw-bold mb-0">Danh sách trang truyện</h1>
+                    <p class="small text-secondary mt-2 mb-0" th:if="${selectedChapter != null}" th:text="|${selectedStory.title} → Chương ${selectedChapter.chapterNumber}: ${selectedChapter.title}|"></p>
+                </div>
+                <div class="d-flex gap-2">
+                    <a class="btn btn-light border" th:if="${selectedChapter != null}" th:href="@{/admin/pages}">Chọn chương khác</a>
+                    <a class="btn btn-light bg-white border" th:href="@{/admin/pages-trash}"><i class="bi bi-trash3" aria-hidden="true"></i><span class="ms-1">Thùng rác</span></a>
+                    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#createChapterPage">Thêm nhiều ảnh</button>
+                </div>
+            </div>
+            <div class="alert alert-danger" th:if="${error}" th:text="${error}" role="alert"></div>
+            <div class="alert alert-danger" th:if="${formError != null}" th:text="${formError}" role="alert"></div>
+            <section class="card" aria-label="Danh sách trang truyện">
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <caption class="visually-hidden">Danh sách trang truyện</caption>
+                        <thead><tr>
+                            <th scope="col">Chương truyện</th>
+                            <th scope="col">Ảnh trang truyện</th>
+                            <th scope="col">Số trang</th>
+                            <th scope="col" class="text-end">Thao tác</th>
+                        </tr></thead>
+                        <tbody>
+                        <tr th:each="chapterPage, pageIndex : ${pages}">
+                            <td>
+                                <a th:if="${chapterPage.chapter != null}" th:href="@{/admin/pages(chapterId=${chapterPage.chapter.id})}" th:text="${chapterPage.chapter.story != null ? chapterPage.chapter.story.title + ' — Chương ' + chapterPage.chapter.chapterNumber + ': ' + chapterPage.chapter.title : chapterPage.chapter.title}"></a>
+                            </td>
+                            <td><img th:if="${not #strings.isEmpty(chapterPage.imageUrl)}" th:src="@{${chapterPage.imageUrl}}" alt="Ảnh trang truyện" loading="lazy" style="width:60px;height:80px;object-fit:cover;"><span th:if="${#strings.isEmpty(chapterPage.imageUrl)}">Chưa có ảnh</span></td>
+                            <td th:text="${chapterPage.pageNumber}"></td>
+                            <td class="actions text-end"><div class="d-inline-flex gap-2">
+                                <form th:if="${selectedChapter != null}" method="post" th:action="@{/admin/pages/{id}/move(id=${chapterPage.id})}">
+                                    <input type="hidden" name="direction" value="up">
+                                    <button type="submit" class="btn btn-sm btn-light border" th:disabled="${pageIndex.first}" aria-label="Đưa trang lên">↑</button>
+                                </form>
+                                <form th:if="${selectedChapter != null}" method="post" th:action="@{/admin/pages/{id}/move(id=${chapterPage.id})}">
+                                    <input type="hidden" name="direction" value="down">
+                                    <button type="submit" class="btn btn-sm btn-light border" th:disabled="${pageIndex.last}" aria-label="Đưa trang xuống">↓</button>
+                                </form>
+                                <button type="button" class="btn btn-sm btn-light border" data-bs-toggle="modal"
+                                        th:attr="data-bs-target=|#viewChapterPage${chapterPage.id}|">Xem</button>
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal"
+                                        th:attr="data-bs-target=|#editChapterPage${chapterPage.id}|">Sửa</button>
+                                <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal"
+                                        th:attr="data-bs-target=|#deleteChapterPage${chapterPage.id}|">Xóa</button>
+                            </div></td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(pages)}">
+                            <td colspan="4" class="text-center text-secondary py-4">Chưa có dữ liệu.</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="px-3 py-3 border-top small text-secondary" th:text="|${#lists.size(pages)} trang truyện|"></div>
+            </section>
+            <footer th:replace="~{fragments/footer :: footer}"></footer>
+        </main>
+    </div>
+</div>
+
+<th:block th:replace="~{admin/pages/create :: modal}"></th:block>
+
+<th:block th:replace="~{admin/pages/detail :: modal}"></th:block>
+
+<th:block th:replace="~{admin/pages/update :: modal}"></th:block>
+
+<div class="modal fade" th:each="chapterPage : ${pages}" th:id="|deleteChapterPage${chapterPage.id}|"
+     tabindex="-1" th:attr="aria-labelledby=|deleteChapterPageTitle${chapterPage.id}|" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" method="post" th:action="@{/admin/pages/{id}/delete(id=${chapterPage.id})}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" th:id="|deleteChapterPageTitle${chapterPage.id}|">Xóa trang truyện</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p>Chuyển <strong th:text="|Trang ${chapterPage.pageNumber}|"></strong> vào thùng rác?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-danger">Xóa</button>
+            </div>
+        </form>
+    </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+<script th:src="@{/js/pages.js}" defer></script>
+
+</body>
+</html>

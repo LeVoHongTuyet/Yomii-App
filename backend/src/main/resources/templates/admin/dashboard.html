@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Dashboard')}"></head>
+<body th:attr="data-open-modal=${openModal}">
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+  <aside th:replace="~{fragments/sidebar :: sidebar('dashboard')}"></aside>
+  <div class="workspace">
+    <header th:replace="~{fragments/header :: header('Dashboard', null, null)}"></header>
+    <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
+        <h1 class="h4 page-heading fw-bold mb-0">Dashboard</h1>
+        <a class="btn btn-primary" th:href="@{/admin/stories}"><i class="bi bi-journal-richtext" aria-hidden="true"></i> Quản lý truyện</a>
+      </div>
+      <section class="row g-3 mb-4" aria-label="Tổng quan">
+        <div class="col-6 col-xl-3">
+          <a class="card text-decoration-none h-100" th:href="@{/admin/users}" >
+            <div class="card-body d-flex align-items-center gap-3 p-4">
+              <span class="avatar rounded-3 bg-blue-soft fs-5"><i class="bi bi-people" aria-hidden="true"></i></span>
+              <div><div class="small text-secondary">Người dùng</div><div class="h3 text-brand fw-semibold mb-0 mt-1" th:text="${userCount}"></div></div>
+            </div>
+          </a>
+        </div>
+        <div class="col-6 col-xl-3">
+          <a class="card text-decoration-none h-100" th:href="@{/admin/stories}" >
+            <div class="card-body d-flex align-items-center gap-3 p-4">
+              <span class="avatar rounded-3 bg-blue-soft fs-5"><i class="bi bi-journal-richtext" aria-hidden="true"></i></span>
+              <div><div class="small text-secondary">Truyện</div><div class="h3 text-brand fw-semibold mb-0 mt-1" th:text="${storyCount}"></div></div>
+            </div>
+          </a>
+        </div>
+        <div class="col-6 col-xl-3">
+          <a class="card text-decoration-none h-100" th:href="@{/admin/chapters}" >
+            <div class="card-body d-flex align-items-center gap-3 p-4">
+              <span class="avatar rounded-3 bg-blue-soft fs-5"><i class="bi bi-collection" aria-hidden="true"></i></span>
+              <div><div class="small text-secondary">Chương truyện</div><div class="h3 text-brand fw-semibold mb-0 mt-1" th:text="${chapterCount}"></div></div>
+            </div>
+          </a>
+        </div>
+        <div class="col-6 col-xl-3">
+          <a class="card text-decoration-none h-100" th:href="@{/admin/categories}" >
+            <div class="card-body d-flex align-items-center gap-3 p-4">
+              <span class="avatar rounded-3 bg-blue-soft fs-5"><i class="bi bi-tags" aria-hidden="true"></i></span>
+              <div><div class="small text-secondary">Thể loại</div><div class="h3 text-brand fw-semibold mb-0 mt-1" th:text="${categoryCount}"></div></div>
+            </div>
+          </a>
+        </div>
+      </section>
+      <section class="card mb-4" aria-labelledby="recentStoriesHeading">
+        <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-2 border-bottom">
+          <h2 class="h6 fw-semibold mb-0" id="recentStoriesHeading">Truyện gần đây</h2>
+          <a class="small text-decoration-none" th:href="@{/admin/stories}">Xem tất cả</a>
+        </div>
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <caption class="visually-hidden">Truyện gần đây</caption>
+            <thead><tr><th scope="col">Tên truyện</th><th scope="col">Tác giả</th><th scope="col">Trạng thái</th><th scope="col" class="text-end">Thao tác</th></tr></thead>
+            <tbody>
+            <tr th:each="story : ${recentStories}">
+              <td class="fw-semibold text-brand" th:text="${story.title}"></td>
+              <td th:text="${story.authorName}"></td>
+              <td th:text="${story.status}"></td>
+              <td class="text-end actions">
+                <a class="btn btn-sm btn-outline-primary" th:if="${story.hasChapters}" th:href="@{/admin/chapters(storyId=${story.id})}">Xem chương</a>
+                <a class="btn btn-sm btn-outline-primary" th:unless="${story.hasChapters}" th:href="@{/admin/stories}">Quản lý truyện</a>
+              </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(recentStories)}"><td colspan="4" class="text-center text-secondary py-4">Chưa có truyện.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section class="card" aria-labelledby="quickLinksHeading">
+        <div class="card-body">
+          <h2 class="h6 fw-semibold mb-3" id="quickLinksHeading">Truy cập nhanh</h2>
+          <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-light border" th:href="@{/admin/chapters}"><i class="bi bi-collection" aria-hidden="true"></i> Chương truyện</a>
+            <a class="btn btn-light border" th:href="@{/admin/pages}"><i class="bi bi-file-earmark-image" aria-hidden="true"></i> Trang truyện</a>
+            <a class="btn btn-light border" th:href="@{/admin/categories}"><i class="bi bi-tags" aria-hidden="true"></i> Thể loại</a>
+            <a class="btn btn-light border" th:href="@{/admin/comments}"><i class="bi bi-chat-square-text" aria-hidden="true"></i> Bình luận</a>
+          </div>
+        </div>
+      </section>
+      <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </main>
+  </div>
+</div>
+
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

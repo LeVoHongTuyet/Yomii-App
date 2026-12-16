@@ -1,6 +1,23 @@
 package com.yomii_app.backend.dto.request;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
+
 public class StoryCreationRequest {
+    private Set<Long> categoryIds = new LinkedHashSet<>();
+
+    public Set<Long> getCategoryIds() {
+        return categoryIds;
+    }
+
+    public void setCategoryIds(Set<Long> categoryIds) {
+        this.categoryIds = categoryIds;
+    }
+
+    private String type = "COMIC";
+    private Boolean hasChapters = true;
+    private String content;
+
     private String title;
     private String authorName;
     private String description;
@@ -8,6 +25,30 @@ public class StoryCreationRequest {
     private String status;
     private Boolean isPublished;
     private Long viewCount;
+
+    public String getType() {
+        return type == null ? "COMIC" : type;
+    }
+
+    public void setType(String type) {
+        this.type = type;
+    }
+
+    public Boolean getHasChapters() {
+        return hasChapters == null ? true : hasChapters;
+    }
+
+    public void setHasChapters(Boolean hasChapters) {
+        this.hasChapters = hasChapters;
+    }
+
+    public String getContent() {
+        return content;
+    }
+
+    public void setContent(String content) {
+        this.content = content;
+    }
 
     public String getTitle() {
         return title;

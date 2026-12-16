@@ -1,6 +1,7 @@
 package com.yomii_app.backend.entity;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Lob;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -15,6 +16,8 @@ import java.time.LocalDateTime;
 
 @Entity
 public class Chapter {
+    private LocalDateTime deletedAt;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -24,6 +27,10 @@ public class Chapter {
     @ManyToOne //nhiều chương thuộc cùng 1 truyện
     @JoinColumn(name = "story_id")
     private Story story; //liên kết với bảng Story
+
+    @Lob
+    @Column(columnDefinition = "LONGTEXT")
+    private String content;
 
     private String title;
 
@@ -52,6 +59,14 @@ public class Chapter {
 
     public void setStory(Story story) {
         this.story = story;
+    }
+
+    public String getContent() {
+        return content;
+    }
+
+    public void setContent(String content) {
+        this.content = content;
     }
 
     public String getTitle() {
@@ -92,5 +107,12 @@ public class Chapter {
 
     public void setUpdateAt(LocalDateTime updateAt) {
         this.updateAt = updateAt;
+    }
+    public LocalDateTime getDeletedAt() {
+        return deletedAt;
+    }
+
+    public void setDeletedAt(LocalDateTime deletedAt) {
+        this.deletedAt = deletedAt;
     }
 }

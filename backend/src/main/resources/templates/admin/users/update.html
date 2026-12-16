@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="modal" class="modal fade" th:each="user : ${users}" th:id="|editUser${user.id}|"
+     th:with="failed=${editId != null and editId == user.id}, form=${failed ? editForm : user}"
+     tabindex="-1" th:attr="aria-labelledby=|editUserTitle${user.id}|" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" method="post" th:action="@{/admin/users/{id}/update(id=${user.id})}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" th:id="|editUserTitle${user.id}|">Sửa người dùng</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-danger" role="alert" th:if="${failed and formError != null}" th:text="${formError}"></div>
+                <p class="small text-secondary" th:if="${failed and passwordAgain == true}">Vui lòng nhập lại mật khẩu sau khi sửa lỗi.</p>
+                    <div class="mb-3">
+                        <label class="form-label" th:for="|editUserusername${user.id}|">Tên đăng nhập</label>
+                        <input class="form-control" th:id="|editUserusername${user.id}|" required type="text" maxlength="255" th:value="${user.username}" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" th:for="|editUserpassword${user.id}|">Mật khẩu</label>
+                        <input class="form-control" th:id="|editUserpassword${user.id}|" name="password" type="password" autocomplete="new-password" maxlength="100" pattern=".*\S.*" minlength="6">
+                        <div class="form-text">Để trống để giữ mật khẩu hiện tại.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" th:for="|editUserfirstName${user.id}|">Tên</label>
+                        <input class="form-control" th:id="|editUserfirstName${user.id}|" name="firstName" type="text" maxlength="100" th:value="${form.firstName}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" th:for="|editUserlastName${user.id}|">Họ</label>
+                        <input class="form-control" th:id="|editUserlastName${user.id}|" name="lastName" type="text" maxlength="100" th:value="${form.lastName}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" th:for="|editUserdob${user.id}|">Ngày sinh</label>
+                        <input class="form-control" th:id="|editUserdob${user.id}|" name="dob" type="date" th:max="${today}" th:value="${failed ? editDob : #temporals.format(user.dob, 'yyyy-MM-dd')}">
+                    </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>

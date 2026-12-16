@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="modal" class="modal fade" id="createChapterPage" tabindex="-1" aria-labelledby="createChapterPageTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <form id="createPagesForm" class="modal-content" method="post" enctype="multipart/form-data" th:action="@{/admin/pages(_csrf=${_csrf != null ? _csrf.token : null})}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="createChapterPageTitle">Thêm ảnh vào chương</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-danger" role="alert" th:if="${openModal == 'createChapterPage' and formError != null}" th:text="${formError}"></div>
+                <p class="small text-secondary" th:if="${openModal == 'createChapterPage'}">Hãy chọn ảnh trước khi gửi lại.</p>
+                <div th:if="${selectedChapter != null}" class="alert alert-info">
+                    <div>Thêm ảnh vào: <strong th:text="|${selectedStory.title} → Chương ${selectedChapter.chapterNumber}: ${selectedChapter.title}|"></strong></div>
+                    <div class="small mt-1" th:text="|Trang tiếp theo dự kiến: ${nextPageNumber}.|"></div>
+                    <input type="hidden" name="storyId" th:value="${selectedStory.id}">
+                    <input type="hidden" name="chapterId" th:value="${selectedChapter.id}">
+                </div>
+                <div th:if="${selectedChapter == null}">
+                    <div class="mb-3">
+                        <label class="form-label" for="uploadStoryId">Truyện</label>
+                        <select class="form-select" id="uploadStoryId" name="storyId" required>
+                            <option value="" disabled th:selected="${formStoryId == null or formStoryId == ''}">Chọn truyện</option>
+                            <option th:each="story : ${stories}" th:value="${story.id}" th:text="${story.title}" th:selected="${formStoryId != null and story.id.toString() == formStoryId}"></option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="uploadChapterId">Chương truyện</label>
+                        <select class="form-select" id="uploadChapterId" name="chapterId" required disabled th:attr="data-selected-chapter=${formChapterId}">
+                            <option value="" selected disabled>Chọn truyện trước</option>
+                        </select>
+                        <div class="form-text" id="chapterChoiceHelp">Chỉ hiển thị chương thuộc truyện đã chọn.</div>
+                    </div>
+                    <template id="uploadChapterOptions">
+                        <option th:each="chapter : ${chapters}" th:if="${chapter.story != null and chapter.story.deletedAt == null}"
+                                th:value="${chapter.id}" th:attr="data-story-id=${chapter.story.id}"
+                                th:text="|Chương ${chapter.chapterNumber} — ${chapter.title}|"></option>
+                    </template>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="pageFiles">Ảnh trang truyện</label>
+                    <input class="form-control" id="pageFiles" name="pageFiles" type="file" accept="image/jpeg,image/png" multiple required>
+                </div>
+                <div id="pageFilesError" class="alert alert-danger" role="alert" hidden></div>
+                <div id="pageFilesSummary" hidden>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <strong id="pageFilesCount"></strong>
+                        <button id="sortPageFiles" type="button" class="btn btn-sm btn-light border" disabled>Sắp theo tên</button>
+                    </div>
+                    <ol id="pageFilesPreview" class="list-group list-group-numbered"></ol>
+                </div>
+                <noscript><p class="text-danger">Vui lòng bật JavaScript để chọn chương và sắp xếp ảnh.</p></noscript>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                <button id="uploadPagesButton" type="submit" class="btn btn-primary" disabled>Tải ảnh lên</button>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="modal" class="modal fade" th:each="user : ${users}" th:id="|viewUser${user.id}|"
+     tabindex="-1" th:attr="aria-labelledby=|viewUserTitle${user.id}|" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" th:id="|viewUserTitle${user.id}|">Chi tiết người dùng</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <dl class="row small mb-0">
+                    <dt class="col-4">Tên đăng nhập</dt><dd class="col-8" th:text="${user.username}"></dd>
+                    <dt class="col-4">Tên</dt><dd class="col-8" th:text="${user.firstName}"></dd>
+                    <dt class="col-4">Họ</dt><dd class="col-8" th:text="${user.lastName}"></dd>
+                    <dt class="col-4">Ngày sinh</dt><dd class="col-8" th:text="${#temporals.format(user.dob, 'dd/MM/yyyy')}"></dd>
+                </dl>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

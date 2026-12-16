@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Thùng rác người dùng')}"></head>
+<body th:attr="data-open-modal=${openModal}">
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+  <aside th:replace="~{fragments/sidebar :: sidebar('users')}"></aside>
+  <div class="workspace">
+    <header th:replace="~{fragments/header :: header('Thùng rác người dùng', 'Người dùng', '/admin/users')}"></header>
+    <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+            <a class="small text-decoration-none d-inline-block mb-3" th:href="@{/admin/users}">Quay lại danh sách người dùng</a>
+            <h1 class="h4 page-heading fw-bold mb-4">Thùng rác người dùng</h1>
+            <section class="card" aria-label="người dùng đã xóa">
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <caption class="visually-hidden">người dùng đã xóa</caption>
+                        <thead><tr><th scope="col">người dùng</th><th scope="col">Ngày xóa</th><th scope="col" class="text-end">Thao tác</th></tr></thead>
+                        <tbody>
+                        <tr th:each="user : ${users}">
+                            <td th:text="${user.username}"></td>
+                            <td class="text-secondary text-nowrap" th:text="${#temporals.format(user.deletedAt, 'dd/MM/yyyy HH:mm')}"></td>
+                            <td class="actions text-end"><div class="d-inline-flex gap-2">
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" th:attr="data-bs-target=|#restoreUser${user.id}|">Khôi phục</button>
+                                <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" th:attr="data-bs-target=|#forceUser${user.id}|">Xóa vĩnh viễn</button>
+                            </div></td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(users)}"><td colspan="3" class="text-center text-secondary py-4">Thùng rác trống.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="px-3 py-3 border-top small text-secondary" th:text="|${#lists.size(users)} người dùng đã xóa|"></div>
+            </section>
+            <footer th:replace="~{fragments/footer :: footer}"></footer>
+        </main>
+    </div>
+</div>
+
+<div class="modal fade" th:each="user : ${users}" th:id="|restoreUser${user.id}|"
+     tabindex="-1" th:attr="aria-labelledby=|restoreUserTitle${user.id}|" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" method="post" th:action="@{/admin/users/{id}/restore(id=${user.id})}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" th:id="|restoreUserTitle${user.id}|">Khôi phục người dùng</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p>Khôi phục <strong th:text="${user.username}"></strong> về danh sách?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-primary">Khôi phục</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" th:each="user : ${users}" th:id="|forceUser${user.id}|"
+     tabindex="-1" th:attr="aria-labelledby=|forceUserTitle${user.id}|" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" method="post" th:action="@{/admin/users/{id}/force(id=${user.id})}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" th:id="|forceUserTitle${user.id}|">Xóa vĩnh viễn</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p>Xóa vĩnh viễn <strong th:text="${user.username}"></strong>?</p>
+                <p class="small text-danger mb-0">Không thể khôi phục sau thao tác này.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-danger">Xóa vĩnh viễn</button>
+            </div>
+        </form>
+    </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

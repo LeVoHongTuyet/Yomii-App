@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Danh sách người dùng')}"></head>
+<body th:attr="data-open-modal=${openModal}">
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+  <aside th:replace="~{fragments/sidebar :: sidebar('users')}"></aside>
+  <div class="workspace">
+    <header th:replace="~{fragments/header :: header('Danh sách người dùng', null, null)}"></header>
+    <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+                <h1 class="h4 page-heading fw-bold mb-0">Danh sách người dùng</h1>
+                <div class="d-flex gap-2">
+                    <a class="btn btn-light bg-white border" th:href="@{/admin/users-trash}"><i class="bi bi-trash3" aria-hidden="true"></i><span class="ms-1">Thùng rác</span></a>
+                </div>
+            </div>
+            <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
+            <section class="card" aria-label="Danh sách người dùng">
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <caption class="visually-hidden">Danh sách người dùng</caption>
+                        <thead><tr>
+                            <th scope="col">Tên đăng nhập</th>
+                            <th scope="col">Tên</th>
+                            <th scope="col">Họ</th>
+                            <th scope="col">Ngày sinh</th>
+                            <th scope="col" class="text-end">Thao tác</th>
+                        </tr></thead>
+                        <tbody>
+                        <tr th:each="user : ${users}">
+                            <td th:text="${user.username}"></td>
+                            <td th:text="${user.firstName}"></td>
+                            <td th:text="${user.lastName}"></td>
+                            <td th:text="${#temporals.format(user.dob, 'dd/MM/yyyy')}"></td>
+                            <td class="actions text-end"><div class="d-inline-flex gap-2">
+                                <button type="button" class="btn btn-sm btn-light border" data-bs-toggle="modal"
+                                        th:attr="data-bs-target=|#viewUser${user.id}|">Xem</button>
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal"
+                                        th:attr="data-bs-target=|#editUser${user.id}|">Sửa</button>
+                                <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal"
+                                        th:attr="data-bs-target=|#deleteUser${user.id}|">Xóa</button>
+                            </div></td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(users)}">
+                            <td colspan="5" class="text-center text-secondary py-4">Chưa có dữ liệu.</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="px-3 py-3 border-top small text-secondary" th:text="|${#lists.size(users)} người dùng|"></div>
+            </section>
+            <footer th:replace="~{fragments/footer :: footer}"></footer>
+        </main>
+    </div>
+</div>
+
+<th:block th:replace="~{admin/users/detail :: modal}"></th:block>
+
+<th:block th:replace="~{admin/users/update :: modal}"></th:block>
+
+<div class="modal fade" th:each="user : ${users}" th:id="|deleteUser${user.id}|"
+     tabindex="-1" th:attr="aria-labelledby=|deleteUserTitle${user.id}|" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" method="post" th:action="@{/admin/users/{id}/delete(id=${user.id})}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" th:id="|deleteUserTitle${user.id}|">Xóa người dùng</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p>Chuyển <strong th:text="${user.username}"></strong> vào thùng rác?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-danger">Xóa</button>
+            </div>
+        </form>
+    </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+
+
+</body>
+</html>
