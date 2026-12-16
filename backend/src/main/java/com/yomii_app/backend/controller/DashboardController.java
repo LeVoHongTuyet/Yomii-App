@@ -23,7 +23,7 @@ public class DashboardController {
     @GetMapping({"/admin", "/admin/", "/admin/dashboard", "/admin/dashboard.html"})
     public String getDashboardPage(Model model) {
         model.addAttribute("storyCount", stories.countByDeletedAtIsNull());
-        model.addAttribute("chapterCount", chapters.countByDeletedAtIsNull());
+        model.addAttribute("chapterCount", chapters.countByDeletedAtIsNullAndStory_DeletedAtIsNull());
         model.addAttribute("userCount", users.countByDeletedAtIsNull());
         model.addAttribute("categoryCount", categories.countByDeletedAtIsNull());
         model.addAttribute("recentStories", stories.findTop5ByDeletedAtIsNullOrderByCreateAtDescIdDesc());

@@ -40,19 +40,23 @@ public class FavoriteController {
             model.addAttribute("formError", getBindingError(result));
         }
         model.addAttribute("openModal", "createFavorite");
-        return getFavorites(model);
+        return getFavorites("desc", model);
     }
 
     //mở trang danh sách
     @GetMapping({"/admin/favorites", "/admin/favorites.html"})
-    public String getFavorites(Model model) {
+    public String getFavorites(
+            @RequestParam(value = "sort", defaultValue = "desc") String sort, Model model) {
         if (!model.containsAttribute("createForm")) {
             FavoriteCreationRequest form = new FavoriteCreationRequest();
             model.addAttribute("createForm", form);
         }
-        model.addAttribute("favorites", favoriteService.getFavorites());
+        var favorites = favoriteService.getFavorites();
+        var stories = storyService.getStories();
+        model.addAttribute("favorites", favorites);
         model.addAttribute("users", userService.getUsers());
-        model.addAttribute("stories", storyService.getStories());
+        model.addAttribute("stories", stories);
+        addStoryRanking(model, sort, favorites, stories);
         return "admin/favorites/index";
     }
 
@@ -82,7 +86,7 @@ public class FavoriteController {
             model.addAttribute("formError", getBindingError(result));
         }
         model.addAttribute("openModal", "editFavorite" + favoriteId);
-        return getFavorites(model);
+        return getFavorites("desc", model);
     }
 
     //xóa mềm
@@ -132,5 +136,29 @@ public class FavoriteController {
             return "Vui lòng chọn trạng thái hợp lệ.";
         }
         return "Vui lòng chọn dữ liệu hợp lệ trong danh sách.";
+    }
+
+    // Gom lượt thích theo truyện, sắp theo số lượt tăng hoặc giảm
+    private void addStoryRanking(Model model, String sort, java.util.List<Favorite> favorites,
+                                 java.util.List<com.yomii_app.backend.entity.Story> stories) {
+        var ranked = new java.util.LinkedHashMap<Long, com.yomii_app.backend.entity.Story>();
+        stories.forEach(story -> ranked.put(story.getId(), story));
+        var counts = new java.util.HashMap<Long, Long>();
+        for (Favorite favorite : favorites) {
+            var story = favorite.getStory();
+            if (story == null) continue;
+            // Truyện trong thùng rác vẫn hiện nếu còn lượt thích
+            ranked.putIfAbsent(story.getId(), story);
+            counts.merge(story.getId(), 1L, Long::sum);
+        }
+        boolean ascending = "asc".equals(sort);
+        java.util.Comparator<com.yomii_app.backend.entity.Story> byCount =
+                java.util.Comparator.comparing(story -> counts.getOrDefault(story.getId(), 0L));
+        var sorted = new java.util.ArrayList<>(ranked.values());
+        sorted.sort((ascending ? byCount : byCount.reversed()).thenComparing(
+                story -> story.getTitle() == null ? "" : story.getTitle(), String.CASE_INSENSITIVE_ORDER));
+        model.addAttribute("favoriteStories", sorted);
+        model.addAttribute("favoriteCounts", counts);
+        model.addAttribute("sort", ascending ? "asc" : "desc");
     }
 }

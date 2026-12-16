@@ -16,7 +16,7 @@
                 </div>
             </div>
             <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
-            <section class="card" aria-label="Danh sách người dùng">
+            <section class="card" data-list-filter="Tìm người dùng..." data-page-size="10" aria-label="Danh sách người dùng">
                 <div class="table-responsive">
                     <table class="table align-middle mb-0">
                         <caption class="visually-hidden">Danh sách người dùng</caption>
@@ -78,6 +78,7 @@
     </div>
 </div>
 <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+<script th:src="@{/js/list-filter.js}" defer></script>
 
 
 </body>

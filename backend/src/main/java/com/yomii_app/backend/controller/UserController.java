@@ -8,6 +8,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
 public class UserController {
@@ -56,7 +57,13 @@ public class UserController {
 
     //xóa mềm
     @PostMapping("/admin/users/{userId}/delete")
-    public String deleteSoftUser(@PathVariable("userId") String userId) {
+    public String deleteSoftUser(@PathVariable("userId") String userId,
+            java.security.Principal principal, RedirectAttributes redirectAttributes) {
+        // Không cho tự xóa để luôn còn ít nhất admin đang thao tác
+        if (principal != null && principal.getName().equalsIgnoreCase(userService.getUser(userId).getUsername())) {
+            redirectAttributes.addFlashAttribute("formError", "Không thể xóa tài khoản đang đăng nhập.");
+            return "redirect:/admin/users";
+        }
         userService.deleteUser(userId);
         return "redirect:/admin/users";
     }
@@ -64,9 +71,13 @@ public class UserController {
     //xóa vĩnh viễn
     @PostMapping("/admin/users/{userId}/force")
     public String deleteForceUser(
-            @PathVariable("userId") String userId) {
+            @PathVariable("userId") String userId, RedirectAttributes redirectAttributes) {
 
-        userService.deleteForceUser(userId);
+        try {
+            userService.deleteForceUser(userId);
+        } catch (IllegalStateException e) {
+            redirectAttributes.addFlashAttribute("formError", e.getMessage());
+        }
 
         return "redirect:/admin/users-trash";
     }

@@ -33,5 +33,17 @@ h1,h2,h3,h4,.text-brand{color:var(--y-ink)}
 
 /* Vùng biên tập nội dung dài trong form truyện và chương. */
 form[data-story-format] textarea[name="content"]{min-height:12rem;line-height:1.6;resize:vertical}
-form[data-chapter-content] textarea[name="content"]{min-height:45vh;line-height:1.8;resize:vertical}
+form[data-chapter-content] textarea[name="content"]{min-height:12rem;line-height:1.6;resize:vertical}
 
+/* Thẻ chọn truyện ở trang chương. */
+.story-pick:hover{border-color:var(--y-accent);box-shadow:0 4px 14px #27005d14}
+.story-pick h2{color:var(--y-ink)}
+.story-pick-cover{width:72px;height:100px;object-fit:cover;border-radius:6px;flex-shrink:0}
+.min-w-0{min-width:0}
+
+/* Lưới ảnh trang truyện. */
+.page-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:1rem}
+.page-thumb{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:3/4;padding:.5rem;border:0;background:var(--y-bg);border-radius:.75rem .75rem 0 0;overflow:hidden}
+.page-thumb img{max-width:100%;max-height:100%;object-fit:contain}
+.chapter-preview{width:90px;height:120px;object-fit:contain;background:var(--y-bg);border-radius:6px}
+.favorite-cover{width:40px;height:56px;object-fit:cover;border-radius:4px;flex-shrink:0}

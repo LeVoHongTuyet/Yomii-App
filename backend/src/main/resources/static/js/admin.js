@@ -18,3 +18,14 @@ function initializeTextareas() {
     });
 }
 document.addEventListener('admin:content-updated', initializeTextareas);
+
+// Chặn ảnh quá 5 MB ngay ở form: server từ chối file lớn trước khi kịp hiện thông báo
+document.addEventListener('change', function (event) {
+    const input = event.target;
+    const chapterImages = input.id === 'createChapterPageFiles';
+    if (input.name !== 'coverFile' && input.name !== 'pageFile' && !chapterImages) return;
+    const tooLarge = Array.from(input.files).some(function (file) { return file.size > 5 * 1024 * 1024; });
+    const tooMany = input.files.length > 50;
+    input.setCustomValidity(tooLarge ? 'Ảnh không được lớn hơn 5 MB.' : tooMany ? 'Mỗi lần chỉ tải tối đa 50 ảnh.' : '');
+    if (tooLarge || tooMany) input.reportValidity();
+});

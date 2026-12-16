@@ -3,6 +3,10 @@ package com.yomii_app.backend.service;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
@@ -94,7 +98,24 @@ public class FileUploadService {
         }
         return "/uploads/" + folder + "/" + fileName;
     }
-    // Chỉ xóa file vừa tải lên khi cả đợt không lưu được
+    private static final Logger log = LoggerFactory.getLogger(FileUploadService.class);
+
+    // Chỉ xóa file sau khi giao dịch hiện tại đã lưu thành công
+    public void deleteImageAfterCommit(String imageUrl) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                try {
+                    deleteImage(imageUrl);
+                } catch (RuntimeException e) {
+                    // Dữ liệu đã lưu xong: lỗi dọn file chỉ ghi log, không báo thao tác thất bại
+                    log.warn("Không xóa được ảnh cũ {}", imageUrl, e);
+                }
+            }
+        });
+    }
+
+    // Xóa ảnh tải lên bị lỗi hoặc ảnh cũ không còn được dùng
     public void deleteImage(String imageUrl) {
         if (imageUrl == null || !imageUrl.matches("/uploads/(covers|pages)/[a-f0-9-]+\\.(jpg|png)")) {
             throw new IllegalArgumentException("Đường dẫn ảnh không hợp lệ.");

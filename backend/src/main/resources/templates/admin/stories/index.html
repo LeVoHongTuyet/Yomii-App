@@ -32,8 +32,29 @@
                         <input class="form-control" style="max-width:360px" id="storyKeyword" name="keyword"
                                type="search"
                                placeholder="Nhập tên truyện..." th:value="${keyword}">
-                        <a class="btn btn-light border" id="clearStorySearch" th:hidden="${#strings.isEmpty(keyword)}"
-                           th:href="@{/admin/stories}">Xóa tìm kiếm</a>
+                        <select class="form-select w-auto" name="category" aria-label="Lọc theo thể loại">
+                            <option value="">Mọi thể loại</option>
+                            <option th:each="item : ${categories}" th:value="${item.id}" th:text="${item.name}"
+                                    th:selected="${filterCategory == '' + item.id}"></option>
+                        </select>
+                        <select class="form-select w-auto" name="format" aria-label="Lọc theo loại truyện">
+                            <option value="">Mọi loại truyện</option>
+                            <option value="comic" th:selected="${filterFormat == 'comic'}">Truyện tranh</option>
+                            <option value="novel" th:selected="${filterFormat == 'novel'}">Truyện chữ</option>
+                            <option value="short" th:selected="${filterFormat == 'short'}">Truyện ngắn (1 tập)</option>
+                        </select>
+                        <select class="form-select w-auto" name="status" aria-label="Lọc theo trạng thái">
+                            <option value="">Mọi trạng thái</option>
+                            <option value="Đang cập nhật" th:selected="${filterStatus == 'Đang cập nhật'}">Đang cập nhật</option>
+                            <option value="Hoàn thành" th:selected="${filterStatus == 'Hoàn thành'}">Hoàn thành</option>
+                        </select>
+                        <select class="form-select w-auto" name="published" aria-label="Lọc theo xuất bản">
+                            <option value="">Đã đăng và nháp</option>
+                            <option value="true" th:selected="${filterPublished == 'true'}">Đã đăng</option>
+                            <option value="false" th:selected="${filterPublished == 'false'}">Bản nháp</option>
+                        </select>
+                        <a class="btn btn-light border" id="clearStorySearch" th:hidden="${#strings.isEmpty(keyword) and #strings.isEmpty(filterCategory) and #strings.isEmpty(filterFormat) and #strings.isEmpty(filterStatus) and #strings.isEmpty(filterPublished)}"
+                           th:href="@{/admin/stories}">Xóa lọc</a>
                     </div>
                 </form>
                 <p class="small text-secondary px-3 mt-2 mb-0" id="storySearchStatus" role="status"
@@ -59,7 +80,7 @@
                             <tr th:each="story : ${stories}">
                                 <td><span th:text="${story.title}"></span>
                                     <div class="small text-secondary"
-                                         th:text="${story.type == 'NOVEL' ? (story.hasChapters ? 'Tiểu thuyết có chương' : 'Tiểu thuyết liền mạch') : 'Truyện tranh'}"></div>
+                                         th:text="${(story.type == 'NOVEL' ? 'Truyện chữ' : 'Truyện tranh') + (story.hasChapters ? ' nhiều chương' : ' 1 tập')}"></div>
                                 </td>
                                 <td>
                                     <div class="d-flex flex-wrap gap-1"><span class="badge bg-brand-soft text-dark"
@@ -79,9 +100,7 @@
                                 <td th:text="${story.viewCount}"></td>
                                 <td class="actions text-end">
                                     <div class="d-inline-flex gap-2"><a class="btn btn-sm btn-light border"
-                                                                        th:if="${story.hasChapters}"
-                                                                        th:href="@{/admin/chapters(storyId=${story.id})}">Chương
-                                        truyện</a>
+                                                                        th:href="@{/admin/chapters(storyId=${story.id})}" th:text="${story.hasChapters} ? 'Chương truyện' : 'Nội dung'">Chương truyện</a>
                                         <button type="button" class="btn btn-sm btn-light border" data-bs-toggle="modal"
                                                 th:attr="data-bs-target=|#viewStory${story.id}|">Xem
                                         </button>
@@ -114,19 +133,19 @@
                             <ul class="pagination pagination-sm flex-wrap mb-0">
                                 <li class="page-item" th:classappend="${storyPage.first ? 'disabled' : ''}"><a
                                         class="page-link" data-story-page
-                                        th:href="@{/admin/stories(keyword=${keyword},page=${storyPage.number - 1})}"
+                                        th:href="@{/admin/stories(keyword=${keyword},page=${storyPage.number - 1},category=${filterCategory},format=${filterFormat},status=${filterStatus},published=${filterPublished})}"
                                         th:attr="aria-disabled=${storyPage.first},tabindex=${storyPage.first ? -1 : 0}">Trước</a>
                                 </li>
                                 <li class="page-item" th:each="i : ${#numbers.sequence(start, end)}"
                                     th:classappend="${i == storyPage.number ? 'active' : ''}"><a class="page-link"
                                                                                                  data-story-page
-                                                                                                 th:href="@{/admin/stories(keyword=${keyword},page=${i})}"
+                                                                                                 th:href="@{/admin/stories(keyword=${keyword},page=${i},category=${filterCategory},format=${filterFormat},status=${filterStatus},published=${filterPublished})}"
                                                                                                  th:attr="aria-current=${i == storyPage.number ? 'page' : null}"
                                                                                                  th:text="${i + 1}"></a>
                                 </li>
                                 <li class="page-item" th:classappend="${storyPage.last ? 'disabled' : ''}"><a
                                         class="page-link" data-story-page
-                                        th:href="@{/admin/stories(keyword=${keyword},page=${storyPage.number + 1})}"
+                                        th:href="@{/admin/stories(keyword=${keyword},page=${storyPage.number + 1},category=${filterCategory},format=${filterFormat},status=${filterStatus},published=${filterPublished})}"
                                         th:attr="aria-disabled=${storyPage.last},tabindex=${storyPage.last ? -1 : 0}">Sau</a>
                                 </li>
                             </ul>

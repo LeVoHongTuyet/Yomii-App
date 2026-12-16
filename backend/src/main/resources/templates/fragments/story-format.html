@@ -6,23 +6,17 @@
         <label class="form-label" th:for="|${prefix}Type|">Loại truyện</label>
         <select class="form-select" name="type" th:id="|${prefix}Type|" data-story-type required>
             <option value="COMIC" th:selected="${form.type == 'COMIC'}">Truyện tranh</option>
-            <option value="NOVEL" th:selected="${form.type == 'NOVEL'}">Tiểu thuyết</option>
+            <option value="NOVEL" th:selected="${form.type == 'NOVEL'}">Truyện chữ</option>
         </select>
     </div>
-    <div class="mb-3" data-chapter-mode th:hidden="${form.type != 'NOVEL'}">
-        <label class="form-label" th:for="|${prefix}HasChapters|">Có chia chương không?</label>
+    <div class="mb-3" data-chapter-mode>
+        <label class="form-label" th:for="|${prefix}HasChapters|">Số tập</label>
         <select class="form-select" name="hasChapters" th:id="|${prefix}HasChapters|" data-has-chapters required>
-            <option value="true" th:selected="${form.hasChapters == true}">Có, nhập nội dung ở từng chương</option>
-            <option value="false" th:selected="${form.hasChapters == false}">Không, nhập nội dung toàn truyện</option>
+            <option value="true" th:selected="${form.hasChapters == true}">Nhiều chương</option>
+            <option value="false" th:selected="${form.hasChapters == false}">1 tập (truyện ngắn)</option>
         </select>
     </div>
-    <div class="mb-3" data-story-content th:hidden="${form.type != 'NOVEL' or form.hasChapters == true}">
-        <label class="form-label" th:for="|${prefix}Content|">Nội dung toàn truyện</label>
-        <textarea class="form-control" name="content" th:id="|${prefix}Content|" rows="8"
-                  th:disabled="${form.type != 'NOVEL' or form.hasChapters == true}"
-                  th:text="${form.content}"></textarea>
-        <div class="form-text">Nhập văn bản thuần, giữ xuống dòng. Bản nháp có thể để trống nội dung.</div>
-    </div>
+    <p class="form-text">Nội dung chữ và ảnh truyện được nhập ở trang đọc, sau khi lưu truyện.</p>
 </div>
 </body>
 </html>

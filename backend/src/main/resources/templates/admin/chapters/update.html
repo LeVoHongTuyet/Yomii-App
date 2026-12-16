@@ -4,7 +4,7 @@
 <div th:fragment="modal" class="modal fade" th:each="chapter : ${chapters}" th:id="|editChapter${chapter.id}|"
      th:with="failed=${editId != null and editId == chapter.id}, form=${failed ? editForm : chapter}"
      tabindex="-1" th:attr="aria-labelledby=|editChapterTitle${chapter.id}|" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <form class="modal-content" data-chapter-content method="post" th:action="@{/admin/chapters/{id}/update(id=${chapter.id})}">
             <input type="hidden" name="returnStoryId" th:value="${returnStoryId}">
             <div class="modal-header">
@@ -25,16 +25,16 @@
                         <label class="form-label" th:for="|editChaptertitle${chapter.id}|">Tên chương</label>
                         <input class="form-control" th:id="|editChaptertitle${chapter.id}|" name="title" required type="text" maxlength="200" pattern=".*\S.*" th:value="${form.title}">
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label" th:for="|editChapterchapterNumber${chapter.id}|">Số chương</label>
+                    <div class="mb-3" th:classappend="${chapter.story != null and not chapter.story.hasChapters} ? 'd-none'">
+                        <label class="form-label" th:for="|editChapterchapterNumber${chapter.id}|">Chương</label>
                         <input class="form-control" th:id="|editChapterchapterNumber${chapter.id}|" name="chapterNumber" required type="number" min="1" step="1" th:value="${failed ? editChapterNumber : chapter.chapterNumber}">
                     </div>
                     <div class="mb-3" data-novel-content hidden>
                         <label class="form-label" th:for="|editChapterContent${chapter.id}|">Nội dung chương</label>
-                        <textarea class="form-control" th:id="|editChapterContent${chapter.id}|" name="content" rows="14" disabled th:text="${form.content}"></textarea>
-                        <div class="form-text">Nhập nội dung chữ cho chương tiểu thuyết. Bản nháp có thể để trống.</div>
+                        <textarea class="form-control" th:id="|editChapterContent${chapter.id}|" name="content" rows="8" disabled th:text="${form.content}"></textarea>
+                        <div class="form-text">Nhập nội dung chữ cho chương truyện chữ. Bản nháp có thể để trống.</div>
                     </div>
-                    <div class="mb-3">
+                    <div class="mb-3" th:classappend="${chapter.story != null and not chapter.story.hasChapters} ? 'd-none'">
                         <label class="form-label" th:for="|editChapterpublished${chapter.id}|">Xuất bản</label>
                         <select class="form-select" th:id="|editChapterpublished${chapter.id}|" name="published" required>
                             <option value="" disabled th:selected="${form.published == null}">Chọn trạng thái</option>

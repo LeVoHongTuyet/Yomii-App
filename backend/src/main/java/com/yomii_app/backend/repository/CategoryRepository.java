@@ -9,6 +9,8 @@ import java.util.List;
 @Repository
 public interface CategoryRepository extends JpaRepository<Category, Long>{
     long countByDeletedAtIsNull();
+    List<Category> findByNameIgnoreCase(String name);
+    List<Category> findBySlug(String slug);
 
     List<Category> findByDeletedAtIsNull();
     List<Category> findByDeletedAtIsNotNull();

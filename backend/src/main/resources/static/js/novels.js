@@ -1,31 +1,32 @@
+// Xếp ảnh theo tên (1, 2, ... 10) rồi hiện ảnh thu nhỏ theo đúng thứ tự sẽ tải lên
+function previewImages(group) {
+    const input = group.querySelector('input');
+    const preview = group.querySelector('[data-image-preview]');
+    input.addEventListener('change', function () {
+        const files = Array.from(input.files).sort(function (a, b) {
+            return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+        });
+        const sorted = new DataTransfer();
+        files.forEach(function (file) { sorted.items.add(file); });
+        input.files = sorted.files;
+        preview.replaceChildren();
+        files.forEach(function (file, index) {
+            const item = document.createElement('figure');
+            item.className = 'm-0 text-center small';
+            const image = document.createElement('img');
+            image.className = 'chapter-preview';
+            image.alt = file.name;
+            image.src = URL.createObjectURL(file);
+            image.onload = function () { URL.revokeObjectURL(image.src); };
+            const caption = document.createElement('figcaption');
+            caption.textContent = 'Trang ' + (index + 1);
+            item.append(image, caption);
+            preview.append(item);
+        });
+    });
+}
+
 function initializeNovelForms() {
-// Nội dung chữ nằm ở truyện liền mạch hoặc ở từng chương tiểu thuyết.
-document.querySelectorAll('form[data-story-format]').forEach(function (form) {
-    if (form.dataset.formatInitialized) return;
-    form.dataset.formatInitialized = 'true';
-    const type = form.querySelector('[data-story-type]');
-    const mode = form.querySelector('[data-has-chapters]');
-    const modeGroup = form.querySelector('[data-chapter-mode]');
-    const contentGroup = form.querySelector('[data-story-content]');
-    const content = contentGroup.querySelector('textarea');
-    const published = form.querySelector('[name="published"]');
-
-    function update() {
-        const novel = type.value === 'NOVEL';
-        modeGroup.hidden = !novel;
-        if (!novel) mode.value = 'true';
-        const standalone = novel && mode.value === 'false';
-        contentGroup.hidden = !standalone;
-        content.disabled = !standalone;
-        content.required = standalone && published.value === 'true';
-    }
-
-    type.addEventListener('change', update);
-    mode.addEventListener('change', update);
-    published.addEventListener('change', update);
-    update();
-});
-
 document.querySelectorAll('form[data-chapter-content]').forEach(function (form) {
     if (form.dataset.contentInitialized) return;
     form.dataset.contentInitialized = 'true';
@@ -33,6 +34,8 @@ document.querySelectorAll('form[data-chapter-content]').forEach(function (form) 
     const group = form.querySelector('[data-novel-content]');
     const content = group.querySelector('textarea');
     const published = form.querySelector('[name="published"]');
+    const images = form.querySelector('[data-comic-images]');
+    if (images) previewImages(images);
 
     function update() {
         const option = story.selectedOptions[0];
@@ -40,6 +43,11 @@ document.querySelectorAll('form[data-chapter-content]').forEach(function (form) 
         group.hidden = !novel;
         content.disabled = !novel;
         content.required = novel && published.value === 'true';
+        if (images) {
+            const comic = Boolean(option) && option.dataset.storyType === 'COMIC';
+            images.hidden = !comic;
+            images.querySelector('input').disabled = !comic;
+        }
     }
 
     story.addEventListener('change', update);

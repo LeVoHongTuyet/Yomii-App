@@ -17,6 +17,10 @@
         const url = new URL(pageUrl || form.action);
         const keyword = input.value.trim();
         if (keyword) url.searchParams.set('keyword', keyword);
+        const selects = form.querySelectorAll ? Array.from(form.querySelectorAll('select')) : [];
+        selects.forEach(function (select) {
+            if (select.value) url.searchParams.set(select.name, select.value);
+        });
         status.textContent = 'Đang tìm…';
         results.setAttribute('aria-busy', 'true');
         try {
@@ -62,6 +66,9 @@
         if (!event.isComposing) schedule(false);
     });
     input.addEventListener('compositionend', function () { schedule(false); });
+    form.addEventListener('change', function (event) {
+        if (event.target.tagName === 'SELECT') schedule(true);
+    });
     form.addEventListener('submit', function (event) {
         event.preventDefault();
         schedule(true);
@@ -69,6 +76,8 @@
     clear.addEventListener('click', function (event) {
         event.preventDefault();
         input.value = '';
+        if (form.querySelectorAll) form.querySelectorAll('select').forEach(function (select) { select.value = ''; });
+        clear.hidden = true;
         input.focus();
         schedule(true);
     });

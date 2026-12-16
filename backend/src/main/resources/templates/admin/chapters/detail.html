@@ -13,7 +13,7 @@
                 <dl class="row small mb-0">
                     <dt class="col-4">Truyện</dt><dd class="col-8" th:text="${chapter.story != null ? chapter.story.title : '—'}"></dd>
                     <dt class="col-4">Tên chương</dt><dd class="col-8" th:text="${chapter.title}"></dd>
-                    <dt class="col-4">Số chương</dt><dd class="col-8" th:text="${chapter.chapterNumber}"></dd>
+                    <dt class="col-4">Chương</dt><dd class="col-8" th:text="${chapter.chapterNumber}"></dd>
                     <dt class="col-4">Xuất bản</dt><dd class="col-8" th:text="${chapter.published == true ? 'Đã đăng' : 'Bản nháp'}"></dd>
                     <dt class="col-12 mt-3" th:if="${chapter.story != null and chapter.story.type == 'NOVEL'}">Nội dung chương</dt>
                     <dd class="col-12" style="white-space: pre-wrap; overflow-wrap: anywhere;" th:if="${chapter.story != null and chapter.story.type == 'NOVEL'}" th:text="${chapter.content}"></dd>

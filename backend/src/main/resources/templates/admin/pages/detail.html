@@ -13,7 +13,7 @@
                 <dl class="row small mb-0">
                     <dt class="col-4">Chương truyện</dt><dd class="col-8" th:text="${chapterPage.chapter != null ? chapterPage.chapter.title : '—'}"></dd>
                     <dt class="col-4">Ảnh trang truyện</dt><dd class="col-8"><img th:if="${not #strings.isEmpty(chapterPage.imageUrl)}" th:src="@{${chapterPage.imageUrl}}" alt="Ảnh trang truyện" loading="lazy" style="max-width:100%;max-height:320px;"><span th:if="${#strings.isEmpty(chapterPage.imageUrl)}">Chưa có ảnh</span></dd>
-                    <dt class="col-4">Số trang</dt><dd class="col-8" th:text="${chapterPage.pageNumber}"></dd>
+                    <dt class="col-4">Trang</dt><dd class="col-8" th:text="${chapterPage.pageNumber}"></dd>
                 </dl>
             </div>
             <div class="modal-footer">

@@ -12,7 +12,7 @@
             <div class="modal-body">
                 <dl class="row small mb-0">
                     <dt class="col-4">Tên truyện</dt><dd class="col-8" th:text="${story.title}"></dd>
-                    <dt class="col-4">Loại truyện</dt><dd class="col-8" th:text="${story.type == 'NOVEL' ? (story.hasChapters ? 'Tiểu thuyết có chương' : 'Tiểu thuyết liền mạch') : 'Truyện tranh'}"></dd>
+                    <dt class="col-4">Loại truyện</dt><dd class="col-8" th:text="${(story.type == 'NOVEL' ? 'Truyện chữ' : 'Truyện tranh') + (story.hasChapters ? ' nhiều chương' : ' 1 tập')}"></dd>
                     <dt class="col-4">Thể loại</dt>
                     <dd class="col-8 d-flex flex-wrap gap-1">
                         <span class="badge bg-brand-soft text-dark" th:each="category : ${story.categories}" th:text="${category.name}"></span>
@@ -24,8 +24,6 @@
                     <dt class="col-4">Trạng thái</dt><dd class="col-8" th:text="${story.status}"></dd>
                     <dt class="col-4">Xuất bản</dt><dd class="col-8" th:text="${story.published == true ? 'Đã đăng' : 'Bản nháp'}"></dd>
                     <dt class="col-4">Lượt xem</dt><dd class="col-8" th:text="${story.viewCount}"></dd>
-                    <dt class="col-12 mt-3" th:if="${story.type == 'NOVEL' and !story.hasChapters}">Nội dung toàn truyện</dt>
-                    <dd class="col-12" style="white-space: pre-wrap; overflow-wrap: anywhere;" th:if="${story.type == 'NOVEL' and !story.hasChapters}" th:text="${story.content}"></dd>
                 </dl>
             </div>
             <div class="modal-footer">

@@ -11,6 +11,7 @@
     <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
             <a class="small text-decoration-none d-inline-block mb-3" th:href="@{/admin/pages}">Quay lại danh sách trang truyện</a>
             <h1 class="h4 page-heading fw-bold mb-4">Thùng rác trang truyện</h1>
+            <div th:if="${formError}" class="alert alert-danger" role="alert" th:text="${formError}"></div>
             <section class="card" aria-label="trang truyện đã xóa">
                 <div class="table-responsive">
                     <table class="table align-middle mb-0">

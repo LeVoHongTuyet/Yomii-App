@@ -4,11 +4,14 @@ import com.yomii_app.backend.dto.request.ChapterCreationRequest;
 import com.yomii_app.backend.dto.request.ChapterUpdateRequest;
 import com.yomii_app.backend.entity.Chapter;
 import com.yomii_app.backend.repository.ChapterRepository;
+import com.yomii_app.backend.repository.ChapterPageRepository;
+import com.yomii_app.backend.repository.ReadingHistoryRepository;
 import com.yomii_app.backend.repository.StoryRepository;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.time.LocalDateTime;
 
@@ -23,9 +26,18 @@ public class ChapterService {
     @Autowired
     private StoryRepository storyRepository;
 
+    @Autowired
+    private ChapterPageRepository chapterPageRepository;
+
+    @Autowired
+    private ReadingHistoryRepository readingHistoryRepository;
+
     @Transactional
     public Chapter createChapter(ChapterCreationRequest request){
         validateChapter(request.getStoryId(), request.getTitle(), request.getChapterNumber(), request.getPublished());
+        if (!storyService.getStory(request.getStoryId()).getHasChapters()) {
+            throw new IllegalArgumentException("Truyện 1 tập chỉ có một nội dung, không thêm chương được.");
+        }
         validateChapterContent(request.getStoryId(), request.getContent(), request.getPublished());
         validateUniqueChapterNumber(request.getStoryId(), request.getChapterNumber(), null);
         Chapter chapter = new Chapter();
@@ -53,12 +65,25 @@ public class ChapterService {
 
     @Transactional
     public Chapter updateChapter(Long chapterId, ChapterUpdateRequest request){
+        Chapter current = getChapter(chapterId);
+        boolean single = current.getStory() != null && !current.getStory().getHasChapters();
+        boolean toSingle = request.getStoryId() != null && request.getStoryId() > 0
+                && !storyService.getStory(request.getStoryId()).getHasChapters();
+        if ((single || toSingle) && (current.getStory() == null
+                || !current.getStory().getId().equals(request.getStoryId()))) {
+            throw new IllegalArgumentException("Không thể chuyển nội dung của truyện 1 tập sang truyện khác.");
+        }
+        if (single) {
+            // Số chương và trạng thái đăng đi theo truyện
+            request.setChapterNumber(1L);
+            request.setPublished(current.getStory().getPublished());
+        }
         validateChapter(request.getStoryId(), request.getTitle(), request.getChapterNumber(), request.getPublished());
         validateChapterContent(request.getStoryId(), request.getContent(), request.getPublished());
         validateUniqueChapterNumber(request.getStoryId(), request.getChapterNumber(), chapterId);
         Chapter chapter = getChapter(chapterId);
         if (chapter.getStory() != null && !chapter.getStory().getType().equals(storyService.getStory(request.getStoryId()).getType())) {
-            throw new IllegalArgumentException("Không thể chuyển chương giữa truyện tranh và tiểu thuyết.");
+            throw new IllegalArgumentException("Không thể chuyển chương giữa truyện tranh và truyện chữ.");
         }
 
         chapter.setContent("NOVEL".equals(storyService.getStory(request.getStoryId()).getType()) ? request.getContent() : null);
@@ -72,6 +97,9 @@ public class ChapterService {
 
     public void deleteChapter(Long chapterId){
         Chapter chapter = getChapter(chapterId);
+        if (chapter.getStory() != null && !chapter.getStory().getHasChapters()) {
+            throw new IllegalStateException("Đây là nội dung của truyện 1 tập. Hãy xóa truyện thay vì xóa chương.");
+        }
         chapter.setDeletedAt(LocalDateTime.now());
         chapterRepository.save(chapter);
     }
@@ -86,6 +114,15 @@ public class ChapterService {
             throw new IllegalStateException(
                     "Cần chuyển vào thùng rác trước khi xóa vĩnh viễn"
             );
+        }
+
+        // Không xóa lan: báo rõ dữ liệu còn tham chiếu (tính cả trong thùng rác)
+        List<String> references = new ArrayList<>();
+        if (chapterPageRepository.existsByChapter_Id(chapterId)) references.add("trang truyện");
+        if (readingHistoryRepository.existsByChapter_Id(chapterId)) references.add("lịch sử đọc");
+        if (!references.isEmpty()) {
+            throw new IllegalStateException("Chương vẫn còn " + String.join(", ", references)
+                    + " (kể cả trong thùng rác). Vui lòng xóa vĩnh viễn các dữ liệu này trước.");
         }
 
         chapterRepository.delete(chapter);
@@ -138,9 +175,6 @@ public class ChapterService {
         }
         if (published == null) {
             throw new IllegalArgumentException("Vui lòng chọn trạng thái xuất bản.");
-        }
-        if (!storyService.getStory(storyId).getHasChapters()) {
-            throw new IllegalArgumentException("Tiểu thuyết không chia chương: hãy nhập nội dung trong form truyện.");
         }
         if (storyService.getStory(storyId).getDeletedAt() != null) {
             throw new IllegalArgumentException("Vui lòng chọn truyện chưa bị xóa.");

@@ -2,11 +2,15 @@ package com.yomii_app.backend.service;
 
 import com.yomii_app.backend.dto.request.UserUpdateRequest;
 import com.yomii_app.backend.entity.User;
+import com.yomii_app.backend.repository.CommentRepository;
+import com.yomii_app.backend.repository.FavoriteRepository;
+import com.yomii_app.backend.repository.ReadingHistoryRepository;
 import com.yomii_app.backend.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.time.LocalDateTime;
 
@@ -17,6 +21,15 @@ public class UserService {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private CommentRepository commentRepository;
+
+    @Autowired
+    private FavoriteRepository favoriteRepository;
+
+    @Autowired
+    private ReadingHistoryRepository readingHistoryRepository;
 
     public List<User> getUsers(){
         return userRepository.findByDeletedAtIsNull();
@@ -59,6 +72,16 @@ public class UserService {
             throw new IllegalStateException(
                     "Cần chuyển vào thùng rác trước khi xóa vĩnh viễn"
             );
+        }
+
+        // Không xóa lan: báo rõ dữ liệu còn tham chiếu (tính cả trong thùng rác)
+        List<String> references = new ArrayList<>();
+        if (favoriteRepository.existsByUser_Id(userId)) references.add("lượt yêu thích");
+        if (commentRepository.existsByUser_Id(userId)) references.add("bình luận");
+        if (readingHistoryRepository.existsByUser_Id(userId)) references.add("lịch sử đọc");
+        if (!references.isEmpty()) {
+            throw new IllegalStateException("Người dùng vẫn còn " + String.join(", ", references)
+                    + " (kể cả trong thùng rác). Vui lòng xóa vĩnh viễn các dữ liệu này trước.");
         }
 
         userRepository.delete(user);

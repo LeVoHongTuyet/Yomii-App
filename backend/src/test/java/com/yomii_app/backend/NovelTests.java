@@ -88,13 +88,19 @@ class NovelTests {
         Long id = stories.createStory(request(false, text)).getId();
         entityManager.flush(); entityManager.clear();
         Story saved = stories.getStory(id);
-        assertEquals(text, saved.getContent());
-        assertTrue(chapters.getChapters(id).isEmpty());
+        assertNull(saved.getContent());
+        var single = chapters.getChapters(id).getFirst();
+        assertEquals(text, single.getContent());
+        assertEquals(1, chapters.getChapters(id).size());
         var update = update(saved);
         update.setContent(text + "\nKết thúc.");
         stories.updateStory(id, update);
         entityManager.flush(); entityManager.clear();
-        assertEquals(text + "\nKết thúc.", stories.getStory(id).getContent());
+        assertEquals(text + "\nKết thúc.", chapters.getChapters(id).getFirst().getContent());
+        // Sửa thông tin truyện không làm mất nội dung đã viết
+        var info = update(stories.getStory(id));
+        stories.updateStory(id, info);
+        assertEquals(text + "\nKết thúc.", chapters.getChapters(id).getFirst().getContent());
         assertThrows(IllegalArgumentException.class, () -> chapters.createChapter(chapter(id, "Chữ")));
     }
 
@@ -116,13 +122,10 @@ class NovelTests {
         assertTrue(error.getMessage().contains("không tải trang ảnh"));
     }
 
-    @Test void draftsMayBeEmptyButPublishingTextRequiresContent() {
+    @Test void oneShotPublishesAtOnceButPublishedChaptersNeedContent() {
         var request = request(false, "  \n ");
-        assertThrows(IllegalArgumentException.class, () -> stories.createStory(request));
-        request.setPublished(false);
-        Story draft = stories.createStory(request);
-        var update = update(draft); update.setPublished(true);
-        assertThrows(IllegalArgumentException.class, () -> stories.updateStory(draft.getId(), update));
+        // Truyện 1 tập đăng được ngay, nội dung nhập sau ở trang đọc
+        assertNotNull(stories.createStory(request).getId());
         Long id = stories.createStory(request(true, null)).getId();
         var chapter = chapter(id, "\n ");
         assertThrows(IllegalArgumentException.class, () -> chapters.createChapter(chapter));
@@ -134,7 +137,7 @@ class NovelTests {
         Story standalone = stories.createStory(request(false, "Nội dung toàn truyện"));
         var update = update(standalone); update.setHasChapters(true);
         assertThrows(IllegalArgumentException.class, () -> stories.updateStory(standalone.getId(), update));
-        assertEquals("Nội dung toàn truyện", standalone.getContent());
+        assertEquals("Nội dung toàn truyện", chapters.getChapters(standalone.getId()).getFirst().getContent());
         Story novel = stories.createStory(request(true, null));
         Long chapterId = chapters.createChapter(chapter(novel.getId(), "Nội dung chương")).getId();
         chapters.deleteChapter(chapterId);
@@ -149,8 +152,16 @@ class NovelTests {
         var request = request(true, null); request.setType("COMIC");
         Story comic = stories.createStory(request);
         assertNotNull(chapters.createChapter(chapter(comic.getId(), null)).getId());
+        // Truyện tranh 1 tập có sẵn một chương để tải ảnh, không thêm hay xóa chương được
         request.setHasChapters(false);
-        assertThrows(IllegalArgumentException.class, () -> stories.createStory(request));
+        Long oneShot = stories.createStory(request).getId();
+        Long only = chapters.getChapters(oneShot).getFirst().getId();
+        assertThrows(IllegalArgumentException.class, () -> chapters.createChapter(chapter(oneShot, null)));
+        assertThrows(IllegalStateException.class, () -> chapters.deleteChapter(only));
+        stories.deleteStory(oneShot);
+        stories.deleteForceStory(oneShot);
+        entityManager.flush();
+        assertThrows(IllegalArgumentException.class, () -> stories.getStory(oneShot));
     }
 
     @Test void chapterNumbersAreUniqueWithinStoryIncludingTrash() {
@@ -193,16 +204,13 @@ class NovelTests {
         MockMvc mvc = mvc(controller);
         String html = mvc.perform(get("/admin/stories")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertTrue(html.contains("Tiểu thuyết liền mạch"));
-        assertTrue(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
-        assertFalse(html.contains("<script>alert(1)</script>"));
+        assertTrue(html.contains("Truyện chữ 1 tập"));
         String failed = mvc.perform(post("/admin/stories/" + novel.getId() + "/update")
                         .param("title", " ").param("status", "Đang cập nhật").param("published", "false")
                         .param("type", "NOVEL").param("hasChapters", "false").param("content", "Giữ lại chữ\nDòng 2")
                         .param("categoryIds", novel.getCategoryIds().iterator().next().toString()))
                 .andExpect(status().isOk()).andExpect(model().attributeExists("formError"))
                 .andReturn().getResponse().getContentAsString();
-        assertTrue(failed.contains("Giữ lại chữ\nDòng 2"));
 
         Story chaptered = stories.createStory(request(true, null));
         chapters.createChapter(chapter(chaptered.getId(), "Đoạn đầu\nĐoạn sau"));
@@ -213,6 +221,8 @@ class NovelTests {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertTrue(chapterHtml.contains("data-story-type=\"NOVEL\""));
         assertTrue(chapterHtml.contains("Đoạn đầu\nĐoạn sau"));
-        assertFalse(chapterHtml.contains("value=\"" + novel.getId() + "\""));
+        // Nội dung 1 tập hiển thị ở trang đọc và được escape
+        assertTrue(chapterHtml.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
+        assertFalse(chapterHtml.contains("<script>alert(1)</script>"));
     }
 }

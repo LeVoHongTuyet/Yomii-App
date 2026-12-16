@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.text.Normalizer;
+import java.util.Objects;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
@@ -26,11 +27,12 @@ public class CategoryService {
 
     public Category createCategory(CategoryCreationRequest request){
         validateCategory(request.getName(), request.getDescription(), request.getStatus());
+        checkDuplicateName(request.getName().strip(), null);
         Category category = new Category();
 
         category.setName(request.getName().strip());
         category.setDescription(request.getDescription());
-        category.setSlug(toSlug(request.getName().strip()));
+        category.setSlug(uniqueSlug(request.getName().strip(), null));
         category.setStatus(request.getStatus());
 
         return categoryRepository.save(category);
@@ -61,10 +63,12 @@ public class CategoryService {
     public Category updateCategory(Long categoryId, CategoryUpdateRequest request){
         validateCategory(request.getName(), request.getDescription(), request.getStatus());
         Category category = getCategory(categoryId);
-
+        if (!sameName(category.getName(), request.getName().strip())) {
+            checkDuplicateName(request.getName().strip(), categoryId);
+        }
         category.setName(request.getName().strip());
         category.setDescription(request.getDescription());
-        category.setSlug(toSlug(request.getName().strip()));
+        category.setSlug(uniqueSlug(request.getName().strip(), categoryId));
         if(request.getStatus()!=null){
             category.setStatus(request.getStatus());
         }
@@ -116,5 +120,28 @@ public class CategoryService {
         if (status == null) {
             throw new IllegalArgumentException("Vui lòng chọn trạng thái thể loại.");
         }
+    }
+
+    // So trong Java vì collation của MySQL coi "Ma" và "Má" là giống nhau
+    private boolean sameName(String first, String second) {
+        return first != null && Normalizer.normalize(first, Normalizer.Form.NFC)
+                .equalsIgnoreCase(Normalizer.normalize(second, Normalizer.Form.NFC));
+    }
+
+    private void checkDuplicateName(String name, Long excludedId) {
+        if (categoryRepository.findByNameIgnoreCase(name).stream()
+                .anyMatch(other -> !Objects.equals(other.getId(), excludedId) && sameName(other.getName(), name))) {
+            throw new IllegalArgumentException("Tên thể loại đã tồn tại (kể cả trong thùng rác).");
+        }
+    }
+
+    private String uniqueSlug(String name, Long excludedId) {
+        String base = toSlug(name);
+        String slug = base;
+        for (int i = 2; categoryRepository.findBySlug(slug).stream()
+                .anyMatch(other -> !Objects.equals(other.getId(), excludedId)); i++) {
+            slug = base + "-" + i;
+        }
+        return slug;
     }
 }

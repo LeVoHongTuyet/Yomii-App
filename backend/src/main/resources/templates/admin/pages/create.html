@@ -2,7 +2,7 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <body>
 <div th:fragment="modal" class="modal fade" id="createChapterPage" tabindex="-1" aria-labelledby="createChapterPageTitle" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <form id="createPagesForm" class="modal-content" method="post" enctype="multipart/form-data" th:action="@{/admin/pages(_csrf=${_csrf != null ? _csrf.token : null})}">
             <div class="modal-header">
                 <h2 class="modal-title fs-5" id="createChapterPageTitle">Thêm ảnh vào chương</h2>

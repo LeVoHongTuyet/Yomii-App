@@ -1,0 +1,35 @@
+package com.yomii_app.backend.dto.api;
+
+import com.yomii_app.backend.entity.User;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Past;
+import jakarta.validation.constraints.Size;
+
+import java.time.Instant;
+import java.time.LocalDate;
+
+public final class AccountDtos {
+    private AccountDtos() {}
+
+    public record LoginRequest(
+            @NotBlank(message = "Vui lòng nhập tên đăng nhập.") String username,
+            @NotBlank(message = "Vui lòng nhập mật khẩu.") String password) {}
+
+    public record ProfileRequest(
+            @Size(max = 100, message = "Tên tối đa 100 ký tự.") String firstName,
+            @Size(max = 100, message = "Họ tối đa 100 ký tự.") String lastName,
+            @Past(message = "Ngày sinh phải trước ngày hiện tại.") LocalDate dob) {}
+
+    public record PasswordRequest(
+            @NotBlank(message = "Vui lòng nhập mật khẩu hiện tại.") String currentPassword,
+            @NotBlank(message = "Vui lòng nhập mật khẩu mới.")
+            @Size(min = 8, max = 72, message = "Mật khẩu từ 8 đến 72 ký tự.") String newPassword) {}
+
+    public record Profile(String id, String username, String firstName, String lastName, LocalDate dob) {
+        public static Profile of(User user) {
+            return new Profile(user.getId(), user.getUsername(), user.getFirstName(), user.getLastName(), user.getDob());
+        }
+    }
+
+    public record Token(String token, Instant expiresAt, Profile user) {}
+}

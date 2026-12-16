@@ -3,10 +3,15 @@ package com.yomii_app.backend.service;
 import com.yomii_app.backend.dto.request.StoryCreationRequest;
 import com.yomii_app.backend.dto.request.StoryUpdateRequest;
 import com.yomii_app.backend.entity.Category;
+import com.yomii_app.backend.entity.Chapter;
+import com.yomii_app.backend.repository.ChapterPageRepository;
 import com.yomii_app.backend.entity.Story;
 import com.yomii_app.backend.repository.CategoryRepository;
 import com.yomii_app.backend.repository.StoryRepository;
 import com.yomii_app.backend.repository.ChapterRepository;
+import com.yomii_app.backend.repository.CommentRepository;
+import com.yomii_app.backend.repository.FavoriteRepository;
+import com.yomii_app.backend.repository.ReadingHistoryRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +20,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import java.text.Normalizer;
+import java.util.Objects;
+import java.util.ArrayList;
 import java.util.List;
 import java.time.LocalDateTime;
 import java.util.Locale;
@@ -31,6 +38,21 @@ public class StoryService {
 
     @Autowired
     private ChapterRepository chapterRepository;
+
+    @Autowired
+    private ChapterPageRepository chapterPageRepository;
+
+    @Autowired
+    private FavoriteRepository favoriteRepository;
+
+    @Autowired
+    private CommentRepository commentRepository;
+
+    @Autowired
+    private ReadingHistoryRepository readingHistoryRepository;
+
+    @Autowired
+    private FileUploadService fileUploadService;
 
     public List<Category> getSelectableCategories() {
         return categoryRepository.findByDeletedAtIsNullAndStatusTrueOrderByNameAsc();
@@ -66,17 +88,21 @@ public class StoryService {
 
         story.setType(request.getType());
         story.setHasChapters(request.getHasChapters());
-        story.setContent("NOVEL".equals(request.getType()) && !request.getHasChapters() ? request.getContent() : null);
+        story.setContent(null);
         story.setTitle(request.getTitle().strip());
         story.setDescription(request.getDescription());
-        story.setSlug(toSlug(request.getTitle().strip()));
+        story.setSlug(uniqueSlug(request.getTitle().strip(), null));
         story.setStatus(request.getStatus());
         story.setAuthorName(request.getAuthorName() == null ? null : request.getAuthorName().strip());
         story.setCoverImage(request.getCoverImage());
         story.setPublished(request.getPublished());
         story.setViewCount(request.getViewCount() == null ? 0L : request.getViewCount());
 
-        return storyRepository.save(story);
+        Story saved = storyRepository.save(story);
+        if (!request.getHasChapters()) {
+            createSingleChapter(saved, request.getContent());
+        }
+        return saved;
     }
     // Kiểm tra dữ liệu form trước khi lưu hoặc tải ảnh lên
     public void validateStory(String title, String authorName, String description,
@@ -106,14 +132,10 @@ public class StoryService {
 
     public void validateStoryFormat(String type, Boolean hasChapters, String content, Boolean published) {
         if (!"COMIC".equals(type) && !"NOVEL".equals(type)) {
-            throw new IllegalArgumentException("Vui lòng chọn Truyện tranh hoặc Tiểu thuyết.");
+            throw new IllegalArgumentException("Vui lòng chọn Truyện tranh hoặc Truyện chữ.");
         }
-        if (hasChapters == null || ("COMIC".equals(type) && !hasChapters)) {
-            throw new IllegalArgumentException("Truyện tranh cần có chương. Hãy chọn cách chia chương hợp lệ.");
-        }
-        if ("NOVEL".equals(type) && !hasChapters && Boolean.TRUE.equals(published)
-                && (content == null || content.isBlank())) {
-            throw new IllegalArgumentException("Vui lòng nhập nội dung tiểu thuyết trước khi xuất bản.");
+        if (hasChapters == null) {
+            throw new IllegalArgumentException("Vui lòng chọn cách chia chương hợp lệ.");
         }
     }
 
@@ -121,7 +143,7 @@ public class StoryService {
         Story story = getStory(storyId);
         if ((!story.getType().equals(type) || !story.getHasChapters().equals(hasChapters))
                 && ((story.getContent() != null && !story.getContent().isBlank())
-                || chapterRepository.existsByStory_Id(storyId))) {
+                || (chapterRepository.existsByStory_Id(storyId) && !hasOnlyEmptySingleChapter(story)))) {
             throw new IllegalArgumentException("Truyện đã có nội dung hoặc chương (kể cả trong thùng rác), không thể đổi loại hoặc cách chia chương.");
         }
     }
@@ -169,20 +191,29 @@ public class StoryService {
     public Story updateStory(Long storyId, StoryUpdateRequest request){
         validateStory(request.getTitle(), request.getAuthorName(), request.getDescription(),
                 request.getStatus(), request.getPublished(), request.getViewCount());
-        validateStoryFormat(request.getType(), request.getHasChapters(), request.getContent(), request.getPublished());
-        validateStoryFormatChange(storyId, request.getType(), request.getHasChapters());
         Story story = getStory(storyId);
+        // Form không gửi nội dung thì giữ nội dung đang có ở trang đọc
+        Chapter single = Boolean.FALSE.equals(story.getHasChapters()) ? findSingleChapter(storyId) : null;
+        String content = request.getContent() != null || single == null ? request.getContent() : single.getContent();
+        validateStoryFormat(request.getType(), request.getHasChapters(), content, request.getPublished());
+        validateStoryFormatChange(storyId, request.getType(), request.getHasChapters());
+        if (single != null && request.getHasChapters()) {
+            chapterRepository.delete(single);
+        }
         Set<Category> categories = validateCategories(request.getCategoryIds(), story.getCategoryIds());
+        // Tính slug trước khi sửa entity
+        String slug = uniqueSlug(request.getTitle().strip(), storyId);
         story.getCategories().clear();
         story.getCategories().addAll(categories);
 
         story.setType(request.getType());
         story.setHasChapters(request.getHasChapters());
-        story.setContent("NOVEL".equals(request.getType()) && !request.getHasChapters() ? request.getContent() : null);
+        story.setContent(null);
         story.setTitle(request.getTitle().strip());
         story.setDescription(request.getDescription());
-        story.setSlug(toSlug(request.getTitle().strip()));
+        story.setSlug(slug);
         story.setPublished(request.getPublished());
+        String oldCover = story.getCoverImage();
         story.setCoverImage(request.getCoverImage());
         story.setAuthorName(request.getAuthorName() == null ? null : request.getAuthorName().strip());
         if (request.getViewCount() != null) {
@@ -191,9 +222,23 @@ public class StoryService {
         if(request.getStatus()!=null){
             story.setStatus(request.getStatus());
         }
-        return storyRepository.save(story);
+        Story saved = storyRepository.save(story);
+        syncSingleChapter(saved, content);
+        storyRepository.flush();
+        if (oldCover != null && !oldCover.equals(saved.getCoverImage())) {
+            deleteUnusedCoverAfterCommit(oldCover);
+        }
+        return saved;
     }
 
+
+    // Giữ lại ảnh nếu còn truyện khác (kể cả trong thùng rác) đang dùng
+    private void deleteUnusedCoverAfterCommit(String coverImage) {
+        if (coverImage != null && coverImage.startsWith("/uploads/covers/")
+                && storyRepository.countByCoverImage(coverImage) == 0) {
+            fileUploadService.deleteImageAfterCommit(coverImage);
+        }
+    }
 
     public void deleteStory(Long storyId){
         Story story = getStory(storyId);
@@ -204,6 +249,7 @@ public class StoryService {
         return storyRepository.findByDeletedAtIsNotNull();
     }
 
+    @Transactional
     public void deleteForceStory(Long storyId) {
         Story story = getStory(storyId);
 
@@ -213,7 +259,29 @@ public class StoryService {
             );
         }
 
+        // Không xóa lan: báo rõ dữ liệu còn tham chiếu (tính cả trong thùng rác)
+        List<String> references = new ArrayList<>();
+        // Truyện 1 tập xóa luôn chương đi kèm, chỉ cần dọn ảnh và lịch sử đọc trước
+        Chapter single = Boolean.FALSE.equals(story.getHasChapters()) ? findSingleChapter(storyId) : null;
+        if (single == null) {
+            if (chapterRepository.existsByStory_Id(storyId)) references.add("chương");
+        } else if (chapterPageRepository.existsByChapter_Id(single.getId())) {
+            references.add("trang truyện");
+        }
+        if (favoriteRepository.existsByStory_Id(storyId)) references.add("lượt yêu thích");
+        if (commentRepository.existsByStory_Id(storyId)) references.add("bình luận");
+        if (readingHistoryRepository.existsByStory_Id(storyId)) references.add("lịch sử đọc");
+        if (!references.isEmpty()) {
+            throw new IllegalStateException("Truyện vẫn còn " + String.join(", ", references)
+                    + " (kể cả trong thùng rác). Vui lòng xóa vĩnh viễn các dữ liệu này trước.");
+        }
+
+        if (single != null) {
+            chapterRepository.delete(single);
+        }
         storyRepository.delete(story);
+        storyRepository.flush();
+        deleteUnusedCoverAfterCommit(story.getCoverImage());
     }
 
     public void restoreStory(Long storyId) {
@@ -222,5 +290,95 @@ public class StoryService {
         story.setDeletedAt(null);
 
         storyRepository.save(story);
+    }
+
+    // Truyện được phép trùng tên, nhưng slug phải khác nhau
+    private String uniqueSlug(String title, Long excludedId) {
+        String base = toSlug(title);
+        String slug = base;
+        for (int i = 2; storyRepository.findBySlug(slug).stream()
+                .anyMatch(other -> !Objects.equals(other.getId(), excludedId)); i++) {
+            slug = base + "-" + i;
+        }
+        return slug;
+    }
+
+    // Truyện 1 tập có đúng một chương để đọc, giống truyện nhiều chương
+    public Chapter createSingleChapter(Story story, String content) {
+        Chapter chapter = new Chapter();
+        chapter.setStory(story);
+        chapter.setTitle("Toàn truyện");
+        chapter.setChapterNumber(1L);
+        chapter.setPublished(story.getPublished());
+        chapter.setContent("NOVEL".equals(story.getType()) ? content : null);
+        return chapterRepository.save(chapter);
+    }
+
+    private Chapter findSingleChapter(Long storyId) {
+        return chapterRepository.findByStory_IdAndDeletedAtIsNullOrderByChapterNumberAsc(storyId)
+                .stream().findFirst().orElse(null);
+    }
+
+    private void syncSingleChapter(Story story, String content) {
+        if (story.getHasChapters()) {
+            // Vừa đổi từ 1 tập (chưa có gì) sang nhiều chương thì bỏ chương trống
+            return;
+        }
+        Chapter chapter = findSingleChapter(story.getId());
+        if (chapter == null) {
+            createSingleChapter(story, content);
+            return;
+        }
+        chapter.setPublished(story.getPublished());
+        chapter.setContent("NOVEL".equals(story.getType()) ? content : null);
+        chapterRepository.save(chapter);
+    }
+
+    private boolean hasOnlyEmptySingleChapter(Story story) {
+        if (story.getHasChapters()) {
+            return false;
+        }
+        Chapter chapter = findSingleChapter(story.getId());
+        return chapter != null && (chapter.getContent() == null || chapter.getContent().isBlank())
+                && !chapterPageRepository.existsByChapter_Id(chapter.getId())
+                && !readingHistoryRepository.existsByChapter_Id(chapter.getId());
+    }
+
+    // Lọc danh sách truyện theo tên, thể loại, loại, trạng thái và xuất bản
+    @Transactional(readOnly = true)
+    public Page<Story> filterStoryPage(String keyword, Long categoryId, String format,
+                                       String status, Boolean published, int page) {
+        org.springframework.data.jpa.domain.Specification<Story> spec = (story, query, builder) -> {
+            var conditions = new ArrayList<jakarta.persistence.criteria.Predicate>();
+            conditions.add(builder.isNull(story.get("deletedAt")));
+            if (keyword != null && !keyword.isBlank()) {
+                conditions.add(builder.like(builder.lower(story.get("title")),
+                        "%" + keyword.strip().toLowerCase(Locale.ROOT) + "%"));
+            }
+            if (categoryId != null) {
+                conditions.add(builder.equal(story.join("categories").get("id"), categoryId));
+            }
+            if ("comic".equals(format)) {
+                conditions.add(builder.or(builder.isNull(story.get("type")), builder.equal(story.get("type"), "COMIC")));
+            } else if ("novel".equals(format)) {
+                conditions.add(builder.equal(story.get("type"), "NOVEL"));
+            } else if ("short".equals(format)) {
+                conditions.add(builder.equal(story.get("hasChapters"), false));
+            }
+            if (status != null && !status.isBlank()) {
+                conditions.add(builder.equal(story.get("status"), status));
+            }
+            if (published != null) {
+                conditions.add(builder.equal(story.get("isPublished"), published));
+            }
+            return builder.and(conditions.toArray(jakarta.persistence.criteria.Predicate[]::new));
+        };
+        var pageable = PageRequest.of(Math.max(0, page), 10, Sort.by("id").descending());
+        Page<Story> result = storyRepository.findAll(spec, pageable);
+        if (result.getTotalPages() > 0 && page >= result.getTotalPages()) {
+            return filterStoryPage(keyword, categoryId, format, status, published, result.getTotalPages() - 1);
+        }
+        result.getContent().forEach(story -> story.getCategories().size());
+        return result;
     }
 }

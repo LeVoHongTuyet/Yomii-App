@@ -73,7 +73,7 @@ class AdminLayoutTests {
         var stories = mock(StoryRepository.class); var chapters = mock(ChapterRepository.class);
         var users = mock(UserRepository.class); var categories = mock(CategoryRepository.class);
         when(stories.countByDeletedAtIsNull()).thenReturn(27L);
-        when(chapters.countByDeletedAtIsNull()).thenReturn(123L);
+        when(chapters.countByDeletedAtIsNullAndStory_DeletedAtIsNull()).thenReturn(123L);
         when(users.countByDeletedAtIsNull()).thenReturn(45L);
         when(categories.countByDeletedAtIsNull()).thenReturn(9L);
         when(stories.findTop5ByDeletedAtIsNullOrderByCreateAtDescIdDesc()).thenReturn(List.of());

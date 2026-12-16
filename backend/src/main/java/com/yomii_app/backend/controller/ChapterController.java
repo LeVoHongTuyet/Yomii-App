@@ -3,17 +3,22 @@ package com.yomii_app.backend.controller;
 import com.yomii_app.backend.dto.request.ChapterCreationRequest;
 import com.yomii_app.backend.dto.request.ChapterUpdateRequest;
 import com.yomii_app.backend.entity.Chapter;
+import com.yomii_app.backend.entity.Story;
 import com.yomii_app.backend.service.ChapterService;
 import com.yomii_app.backend.service.StoryService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
 public class ChapterController {
+
+    @Autowired
+    private com.yomii_app.backend.service.ChapterWithPagesService chapterWithPagesService;
     @Autowired
     private ChapterService chapterService;
 
@@ -26,13 +31,25 @@ public class ChapterController {
             @ModelAttribute("createForm") ChapterCreationRequest request,
             BindingResult result, Model model,
             @RequestParam(value = "returnStoryId", required = false) Long returnStoryId,
-            RedirectAttributes redirectAttributes) {
+            RedirectAttributes redirectAttributes,
+            @RequestParam(value = "pageFiles", required = false) MultipartFile[] pageFiles) {
         model.addAttribute("returnStoryId", returnStoryId);
         model.addAttribute("createChapterNumber", result.getFieldValue("chapterNumber"));
         if (!result.hasErrors()) {
             try {
-                chapterService.createChapter(request);
-                redirectAttributes.addFlashAttribute("successMessage", "Đã lưu chương truyện.");
+                // Không chọn ảnh thì trình duyệt vẫn gửi một file rỗng
+                var images = pageFiles == null ? java.util.List.<MultipartFile>of() : java.util.Arrays.stream(pageFiles)
+                        .filter(file -> !file.isEmpty()).toList();
+                if (images.isEmpty()) {
+                    chapterService.createChapter(request);
+                    boolean empty = request.getContent() == null || request.getContent().isBlank();
+                    redirectAttributes.addFlashAttribute("successMessage",
+                            empty ? "Đã lưu chương truyện, chưa có ảnh hay nội dung nào." : "Đã lưu chương truyện.");
+                } else {
+                    chapterWithPagesService.create(request, images);
+                    redirectAttributes.addFlashAttribute("successMessage",
+                            "Đã lưu chương truyện và " + images.size() + " ảnh.");
+                }
                 return chapterListRedirect(returnStoryId);
             } catch (IllegalArgumentException | IllegalStateException e) {
                 model.addAttribute("formError", e.getMessage());
@@ -47,6 +64,21 @@ public class ChapterController {
     //mở trang danh sách
     @GetMapping({"/admin/chapters", "/admin/chapters.html"})
     public String getChapters(@RequestParam(value = "storyId", required = false) Long storyId, Model model) {
+        Story selectedStory = null;
+        if (storyId != null) {
+            try {
+                selectedStory = storyService.getStory(storyId);
+                if (selectedStory.getDeletedAt() != null) {
+                    selectedStory = null;
+                    model.addAttribute("formError", "Truyện đã nằm trong thùng rác.");
+                }
+            } catch (IllegalArgumentException e) {
+                model.addAttribute("formError", e.getMessage());
+            }
+            if (selectedStory == null) {
+                storyId = null;
+            }
+        }
         if (!model.containsAttribute("createForm")) {
             ChapterCreationRequest form = new ChapterCreationRequest();
             form.setPublished(false);
@@ -54,10 +86,16 @@ public class ChapterController {
             model.addAttribute("createForm", form);
         }
         model.addAttribute("returnStoryId", storyId);
-        model.addAttribute("selectedStory", storyId == null ? null : storyService.getStory(storyId));
-        model.addAttribute("chapters", storyId == null ? chapterService.getChapters() : chapterService.getChapters(storyId));
+        model.addAttribute("selectedStory", selectedStory);
+        var chapters = storyId == null ? chapterService.getChapters() : chapterService.getChapters(storyId);
+        model.addAttribute("chapters", chapters);
+        // Số chương của từng truyện, dùng cho màn hình chọn truyện
+        model.addAttribute("chapterCounts", chapters.stream()
+                .filter(chapter -> chapter.getStory() != null)
+                .collect(java.util.stream.Collectors.groupingBy(chapter -> chapter.getStory().getId(),
+                        java.util.stream.Collectors.counting())));
         model.addAttribute("stories", storyService.getStories().stream()
-                .filter(story -> story.getHasChapters()).toList());
+                .toList());
         return "admin/chapters/index";
     }
 
@@ -99,17 +137,25 @@ public class ChapterController {
     public String deleteSoftChapter(@PathVariable("chapterId") Long chapterId,
             @RequestParam(value = "returnStoryId", required = false) Long returnStoryId,
             RedirectAttributes redirectAttributes) {
-        chapterService.deleteChapter(chapterId);
-        redirectAttributes.addFlashAttribute("successMessage", "Đã chuyển chương vào thùng rác.");
+        try {
+            chapterService.deleteChapter(chapterId);
+            redirectAttributes.addFlashAttribute("successMessage", "Đã chuyển chương vào thùng rác.");
+        } catch (IllegalStateException e) {
+            redirectAttributes.addFlashAttribute("formError", e.getMessage());
+        }
         return chapterListRedirect(returnStoryId);
     }
 
     //xóa vĩnh viễn
     @PostMapping("/admin/chapters/{chapterId}/force")
     public String deleteForceChapter(
-            @PathVariable("chapterId") Long chapterId) {
+            @PathVariable("chapterId") Long chapterId, RedirectAttributes redirectAttributes) {
 
-        chapterService.deleteForceChapter(chapterId);
+        try {
+            chapterService.deleteForceChapter(chapterId);
+        } catch (IllegalStateException e) {
+            redirectAttributes.addFlashAttribute("formError", e.getMessage());
+        }
 
         return "redirect:/admin/chapters-trash";
     }
@@ -135,7 +181,7 @@ public class ChapterController {
     }
     private Long validStoryContext(Long storyId) {
         return storyId != null && storyService.getStories().stream()
-                .anyMatch(story -> story.getId().equals(storyId) && story.getHasChapters()) ? storyId : null;
+                .anyMatch(story -> story.getId().equals(storyId)) ? storyId : null;
     }
 
     private String chapterListRedirect(Long storyId) {

@@ -38,36 +38,53 @@ public class StoryController {
             model.addAttribute("chooseCoverAgain", coverFile != null && !coverFile.isEmpty());
             return getStories(model);
         }
+        String newCover = null;
         try {
             storyService.validateStory(request.getTitle(), request.getAuthorName(), request.getDescription(),
                     request.getStatus(), request.getPublished(), request.getViewCount());
             storyService.validateStoryFormat(request.getType(), request.getHasChapters(), request.getContent(), request.getPublished());
             storyService.validateCategories(request.getCategoryIds(), Set.of());
             if (coverFile != null && !coverFile.isEmpty()) {
-                request.setCoverImage(fileUploadService.saveImage(coverFile, "covers"));
+                newCover = fileUploadService.saveImage(coverFile, "covers");
+                request.setCoverImage(newCover);
             }
             Story story = storyService.createStory(request);
             redirectAttributes.addFlashAttribute("successMessage", "Đã tạo truyện “" + story.getTitle() + "”.");
             if (story.getHasChapters()) {
                 redirectAttributes.addFlashAttribute("openModal", "createChapter");
-                return "redirect:/admin/chapters?storyId=" + story.getId();
             }
+            // Truyện 1 tập cũng sang trang đọc để nhập nội dung hoặc tải ảnh
+            return "redirect:/admin/chapters?storyId=" + story.getId();
         } catch (IllegalArgumentException e) {
+            if (newCover != null) {
+                fileUploadService.deleteImage(newCover);
+            }
             model.addAttribute("formError", e.getMessage());
             model.addAttribute("openModal", "createStory");
             model.addAttribute("chooseCoverAgain", coverFile != null && !coverFile.isEmpty());
             return getStories(model);
         }
-
-        return "redirect:/admin/stories";
     }
 
     //search: nhận từ khóa từ ô tìm kiếm tên truyện.
     @GetMapping({"/admin/stories", "/admin/stories.html"})
     public String searchStories(@RequestParam(value = "keyword", defaultValue = "") String keyword,
-            @RequestParam(value = "page", defaultValue = "0") int page, Model model) {
+            @RequestParam(value = "page", defaultValue = "0") int page,
+            @RequestParam(value = "category", defaultValue = "") String category,
+            @RequestParam(value = "format", defaultValue = "") String format,
+            @RequestParam(value = "status", defaultValue = "") String status,
+            @RequestParam(value = "published", defaultValue = "") String published, Model model) {
         model.addAttribute("keyword", keyword.strip());
-        var storyPage = storyService.getStoryPage(keyword.strip(), page);
+        model.addAttribute("filterCategory", category);
+        model.addAttribute("filterFormat", format);
+        model.addAttribute("filterStatus", status);
+        model.addAttribute("filterPublished", published);
+        Long categoryId = category.matches("\\d{1,18}") ? Long.valueOf(category) : null;
+        Boolean publishedValue = published.isEmpty() ? null : Boolean.valueOf(published);
+        boolean filtered = categoryId != null || !format.isEmpty() || !status.isEmpty() || publishedValue != null;
+        var storyPage = filtered
+                ? storyService.filterStoryPage(keyword.strip(), categoryId, format, status, publishedValue, page)
+                : storyService.getStoryPage(keyword.strip(), page);
         model.addAttribute("storyPage", storyPage);
         model.addAttribute("stories", storyPage.getContent());
         return getStories(model);
@@ -117,6 +134,7 @@ public class StoryController {
         }
         // Không chọn ảnh mới thì giữ ảnh hiện tại
         request.setCoverImage(storyService.getStory(storyId).getCoverImage());
+        String newCover = null;
         try {
             storyService.validateStory(request.getTitle(), request.getAuthorName(), request.getDescription(),
                     request.getStatus(), request.getPublished(), request.getViewCount());
@@ -124,11 +142,15 @@ public class StoryController {
             storyService.validateStoryFormatChange(storyId, request.getType(), request.getHasChapters());
             storyService.validateCategories(request.getCategoryIds(), storyService.getStory(storyId).getCategoryIds());
             if (coverFile != null && !coverFile.isEmpty()) {
-                request.setCoverImage(fileUploadService.saveImage(coverFile, "covers"));
+                newCover = fileUploadService.saveImage(coverFile, "covers");
+                request.setCoverImage(newCover);
             }
             storyService.updateStory(storyId, request);
             redirectAttributes.addFlashAttribute("successMessage", "Đã lưu thay đổi truyện.");
         } catch (IllegalArgumentException e) {
+            if (newCover != null) {
+                fileUploadService.deleteImage(newCover);
+            }
             model.addAttribute("formError", e.getMessage());
             model.addAttribute("openModal", "editStory" + storyId);
             model.addAttribute("chooseCoverAgain", coverFile != null && !coverFile.isEmpty());
@@ -165,9 +187,13 @@ public class StoryController {
     //xóa vĩnh viễn
     @PostMapping("/admin/stories/{storyId}/force")
     public String deleteForceStory(
-            @PathVariable("storyId") Long storyId) {
+            @PathVariable("storyId") Long storyId, RedirectAttributes redirectAttributes) {
 
-        storyService.deleteForceStory(storyId);
+        try {
+            storyService.deleteForceStory(storyId);
+        } catch (IllegalStateException e) {
+            redirectAttributes.addFlashAttribute("formError", e.getMessage());
+        }
 
         return "redirect:/admin/stories-trash";
     }

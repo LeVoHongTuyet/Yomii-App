@@ -48,6 +48,7 @@ class StoryFormValidationTests {
         });
         service = new StoryService();
         ReflectionTestUtils.setField(service, "storyRepository", repository);
+        ReflectionTestUtils.setField(service, "chapterRepository", mock(com.yomii_app.backend.repository.ChapterRepository.class));
         categories = mock(CategoryRepository.class);
         action = new Category(); action.setId(11L); action.setName("Hành động"); action.setStatus(true);
         adventure = new Category(); adventure.setId(12L); adventure.setName("Phiêu lưu"); adventure.setStatus(true);
@@ -232,13 +233,13 @@ class StoryFormValidationTests {
         story.setCategories(new LinkedHashSet<>(Set.of(action)));
         return story;
     }
-    @Test void standaloneNovelStaysOnStoriesAndNewStoryDefaultsToDraft() throws Exception {
+    @Test void standaloneNovelGoesToReadingPageAndNewStoryDefaultsToDraft() throws Exception {
         mvc.perform(get("/admin/stories"))
                 .andExpect(model().attribute("createForm", org.hamcrest.Matchers.hasProperty("published", org.hamcrest.Matchers.is(false))));
         mvc.perform(post("/admin/stories").param("title", "Truyện liền mạch")
                         .param("status", "Đang cập nhật").param("published", "false")
                         .param("type", "NOVEL").param("hasChapters", "false").param("categoryIds", "11"))
-                .andExpect(redirectedUrl("/admin/stories"))
+                .andExpect(redirectedUrlPattern("/admin/chapters?storyId=*"))
                 .andExpect(flash().attributeExists("successMessage"))
                 .andExpect(flash().attributeCount(1));
     }
@@ -251,7 +252,7 @@ class StoryFormValidationTests {
                 .andExpect(model().attribute("stories", List.of(matching)))
                 .andReturn().getResponse().getContentAsString();
         assertTrue(html.contains("Mùa hạ"));
-        assertTrue(html.contains("Xóa tìm kiếm"));
+        assertTrue(html.contains("Xóa lọc"));
         verify(repository).findByDeletedAtIsNullAndTitleContainingIgnoreCase(eq("mùa"), any(org.springframework.data.domain.Pageable.class));
     }
 

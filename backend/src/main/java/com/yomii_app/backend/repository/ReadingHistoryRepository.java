@@ -11,4 +11,8 @@ public interface ReadingHistoryRepository extends JpaRepository<ReadingHistory, 
 
     List<ReadingHistory> findByDeletedAtIsNull();
     List<ReadingHistory> findByDeletedAtIsNotNull();
+
+    boolean existsByStory_Id(Long storyId);
+    boolean existsByUser_Id(String userId);
+    boolean existsByChapter_Id(Long chapterId);
 }

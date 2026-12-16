@@ -130,10 +130,15 @@ public class ChapterPageService {
         if (page.getDeletedAt() != null) {
             throw new IllegalArgumentException("Hãy khôi phục trang trước khi sửa.");
         }
+        String oldImage = page.getImageUrl();
         if (request.getImageUrl() != null && !request.getImageUrl().isBlank()) {
             page.setImageUrl(request.getImageUrl());
         }
-        return chapterPageRepository.save(page);
+        ChapterPage saved = chapterPageRepository.saveAndFlush(page);
+        if (oldImage != null && !oldImage.equals(saved.getImageUrl())) {
+            deleteUnusedImageAfterCommit(oldImage);
+        }
+        return saved;
     }
 
     // Đổi vị trí với trang liền trước hoặc liền sau trong cùng chương
@@ -189,6 +194,17 @@ public class ChapterPageService {
             throw new IllegalStateException("Cần chuyển vào thùng rác trước khi xóa vĩnh viễn");
         }
         chapterPageRepository.delete(page);
+        chapterPageRepository.flush();
+        deleteUnusedImageAfterCommit(page.getImageUrl());
+    }
+
+    // Chỉ xóa file sau khi giao dịch thành công và không còn trang nào dùng ảnh đó
+    private void deleteUnusedImageAfterCommit(String imageUrl) {
+        if (imageUrl == null || !imageUrl.startsWith("/uploads/pages/")
+                || chapterPageRepository.countByImageUrl(imageUrl) > 0) {
+            return;
+        }
+        fileUploadService.deleteImageAfterCommit(imageUrl);
     }
 
     @Transactional
@@ -233,7 +249,7 @@ public class ChapterPageService {
 
     private void checkChapter(Chapter chapter) {
         if (chapter.getStory() != null && !"COMIC".equals(chapter.getStory().getType())) {
-            throw new IllegalArgumentException("Tiểu thuyết dùng nội dung chữ, không tải trang ảnh.");
+            throw new IllegalArgumentException("Truyện chữ dùng nội dung chữ, không tải trang ảnh.");
         }
         if (chapter.getDeletedAt() != null || chapter.getStory() == null
                 || chapter.getStory().getDeletedAt() != null) {

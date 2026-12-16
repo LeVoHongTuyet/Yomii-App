@@ -13,6 +13,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.Arrays;
 
@@ -68,14 +69,23 @@ public class ChapterPageController {
         }
         model.addAttribute("selectedChapter", selectedChapter);
         model.addAttribute("selectedStory", selectedChapter == null ? null : selectedChapter.getStory());
-        model.addAttribute("pages", selectedChapter == null ? chapterPageService.getChapterPages()
-                : chapterPageService.getChapterPages(chapterId));
+        var pages = selectedChapter == null ? chapterPageService.getChapterPages()
+                : chapterPageService.getChapterPages(chapterId);
+        model.addAttribute("pages", pages);
+        // Số ảnh của từng chương, dùng cho màn hình chọn chương
+        model.addAttribute("pageCounts", pages.stream()
+                .filter(page -> page.getChapter() != null)
+                .collect(java.util.stream.Collectors.groupingBy(page -> page.getChapter().getId(),
+                        java.util.stream.Collectors.counting())));
         model.addAttribute("nextPageNumber", selectedChapter == null ? null
                 : chapterPageService.getNextPageNumber(chapterId));
         model.addAttribute("stories", storyService.getStories().stream()
                 .filter(story -> "COMIC".equals(story.getType())).toList());
         model.addAttribute("chapters", chapterService.getChapters().stream()
-                .filter(chapter -> chapter.getStory() != null && "COMIC".equals(chapter.getStory().getType())).toList());
+                .filter(chapter -> chapter.getStory() != null && "COMIC".equals(chapter.getStory().getType()))
+                .sorted(java.util.Comparator.comparing(Chapter::getChapterNumber,
+                        java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
+                .toList());
         return "admin/pages/index";
     }
 
@@ -101,12 +111,18 @@ public class ChapterPageController {
             model.addAttribute("openModal", "editChapterPage" + chapterPageId);
             return getChapterPages(chapterId, model);
         }
+        String newImage = null;
         try {
             if (pageFile != null && !pageFile.isEmpty()) {
-                request.setImageUrl(fileUploadService.saveImage(pageFile, "pages"));
+                newImage = fileUploadService.saveImage(pageFile, "pages");
+                request.setImageUrl(newImage);
             }
             chapterPageService.updateChapterPage(chapterPageId, request);
         } catch (IllegalArgumentException | IllegalStateException e) {
+            // Không lưu được trang thì bỏ file vừa tải lên
+            if (newImage != null) {
+                fileUploadService.deleteImage(newImage);
+            }
             model.addAttribute("formError", e.getMessage());
             model.addAttribute("openModal", "editChapterPage" + chapterPageId);
             return getChapterPages(chapterId, model);
@@ -141,8 +157,13 @@ public class ChapterPageController {
     }
 
     @PostMapping("/admin/pages/{chapterPageId}/restore")
-    public String restoreChapterPage(@PathVariable("chapterPageId") Long chapterPageId) {
-        chapterPageService.restoreChapterPage(chapterPageId);
+    public String restoreChapterPage(@PathVariable("chapterPageId") Long chapterPageId,
+                                     RedirectAttributes redirectAttributes) {
+        try {
+            chapterPageService.restoreChapterPage(chapterPageId);
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("formError", e.getMessage());
+        }
         return "redirect:/admin/pages-trash";
     }
 

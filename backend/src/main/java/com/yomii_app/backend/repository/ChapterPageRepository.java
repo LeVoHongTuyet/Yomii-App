@@ -21,4 +21,7 @@ public interface ChapterPageRepository extends JpaRepository<ChapterPage, Long>{
 
     @Query("select p.chapter.id from ChapterPage p where p.id = :pageId")
     Long findChapterId(@Param("pageId") Long pageId);
+
+    boolean existsByChapter_Id(Long chapterId);
+    long countByImageUrl(String imageUrl);
 }

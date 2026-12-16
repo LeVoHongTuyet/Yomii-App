@@ -15,7 +15,15 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface StoryRepository extends JpaRepository<Story, Long>{
+public interface StoryRepository extends JpaRepository<Story, Long>,
+        org.springframework.data.jpa.repository.JpaSpecificationExecutor<Story> {
+    List<Story> findByHasChaptersFalse();
+
+    // Cộng lượt xem ngay trong database để nhiều người đọc cùng lúc không bị mất lượt
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("update Story s set s.viewCount = coalesce(s.viewCount, 0) + 1 where s.id = :id")
+    void increaseViewCount(@Param("id") Long id);
+    List<Story> findBySlug(String slug);
     // Serialize chapter numbering changes for the same story.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from Story s where s.id = :id")
@@ -26,6 +34,7 @@ public interface StoryRepository extends JpaRepository<Story, Long>{
     Page<Story> findByDeletedAtIsNullAndTitleContainingIgnoreCase(String keyword, Pageable pageable);
 
     long countByDeletedAtIsNull();
+    long countByCoverImage(String coverImage);
     List<Story> findTop5ByDeletedAtIsNullOrderByCreateAtDescIdDesc();
 
     //search: tìm tên không phân biệt hoa/thường, loại truyện trong thùng rác.

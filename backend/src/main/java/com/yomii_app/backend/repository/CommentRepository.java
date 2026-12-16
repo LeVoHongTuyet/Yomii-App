@@ -11,4 +11,7 @@ public interface CommentRepository extends JpaRepository<Comment, Long>{
 
     List<Comment> findByDeletedAtIsNull();
     List<Comment> findByDeletedAtIsNotNull();
+
+    boolean existsByStory_Id(Long storyId);
+    boolean existsByUser_Id(String userId);
 }

@@ -206,4 +206,32 @@ class ChapterPageBatchTests {
         var next = service.createChapterPages(story.getId(), chapter.getId(), List.of(image("5.png", 0)));
         assertEquals(4, next.get(0).getPageNumber());
     }
+
+    @Test void replacingAndPermanentlyDeletingAPageRemovesOldImageFiles() throws Exception {
+        var page = service.createChapterPages(story.getId(), chapter.getId(), List.of(image("1.png", 0))).get(0);
+        Path original = uploads.resolve(page.getImageUrl().substring(9));
+        String replacement = context.getBean(FileUploadService.class).saveImage(image("2.png", 0xff), "pages");
+        var request = new ChapterPageUpdateRequest();
+        request.setImageUrl(replacement);
+        service.updateChapterPage(page.getId(), request);
+        assertFalse(Files.exists(original));
+        assertEquals(1, savedFiles());
+
+        service.deleteChapterPage(page.getId());
+        assertEquals(1, savedFiles(), "Trang trong thùng rác phải giữ ảnh để khôi phục");
+        service.deleteForceChapterPage(page.getId());
+        assertEquals(0, savedFiles());
+    }
+
+    @Test void imageStillUsedByAnotherPageIsKept() throws Exception {
+        var page = service.createChapterPages(story.getId(), chapter.getId(), List.of(image("1.png", 0))).get(0);
+        var shared = new ChapterPage();
+        shared.setChapter(chapter);
+        shared.setImageUrl(page.getImageUrl());
+        shared.setPageNumber(2);
+        pages.saveAndFlush(shared);
+        service.deleteChapterPage(page.getId());
+        service.deleteForceChapterPage(page.getId());
+        assertEquals(1, savedFiles());
+    }
 }
