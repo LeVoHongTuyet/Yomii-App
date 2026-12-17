@@ -3,6 +3,7 @@ package com.yomii_app.backend.service;
 import com.yomii_app.backend.dto.request.ChapterCreationRequest;
 import com.yomii_app.backend.dto.request.ChapterUpdateRequest;
 import com.yomii_app.backend.entity.Chapter;
+import com.yomii_app.backend.entity.ChapterPage;
 import com.yomii_app.backend.repository.ChapterRepository;
 import com.yomii_app.backend.repository.ChapterPageRepository;
 import com.yomii_app.backend.repository.ReadingHistoryRepository;
@@ -13,6 +14,8 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
 import java.time.LocalDateTime;
 
 @Service
@@ -31,6 +34,9 @@ public class ChapterService {
 
     @Autowired
     private ReadingHistoryRepository readingHistoryRepository;
+
+    @Autowired
+    private FileUploadService fileUploadService;
 
     @Transactional
     public Chapter createChapter(ChapterCreationRequest request){
@@ -95,18 +101,43 @@ public class ChapterService {
         return chapterRepository.save(chapter);
     }
 
+    // Chuyển chương vào thùng rác, kéo theo các trang của chương
+    @Transactional
     public void deleteChapter(Long chapterId){
         Chapter chapter = getChapter(chapterId);
-        if (chapter.getStory() != null && !chapter.getStory().getHasChapters()) {
-            throw new IllegalStateException("Đây là nội dung của truyện 1 tập. Hãy xóa truyện thay vì xóa chương.");
+        checkNotSingleChapter(chapter);
+        if (chapter.getDeletedAt() != null) {
+            return;
         }
-        chapter.setDeletedAt(LocalDateTime.now());
+        LocalDateTime now = Trash.now();
+        chapter.setDeletedAt(now);
         chapterRepository.save(chapter);
+        chapterPageRepository.saveAll(Trash.moveIn(chapterPageRepository.findByChapter_Id(chapterId),
+                ChapterPage::getDeletedAt, ChapterPage::setDeletedAt, now));
     }
+
+    // Số dữ liệu đi kèm chương, dùng cho hộp xác nhận (scope giống StoryService.countStoryData)
+    public Map<String, Long> countChapterData(Chapter chapter, String scope) {
+        Long chapterId = chapter.getId();
+        LocalDateTime time = chapter.getDeletedAt();
+        Map<String, Long> counts = new LinkedHashMap<>();
+        StoryService.putCount(counts, "Trang ảnh", switch (scope) {
+            case "active" -> chapterPageRepository.countByChapter_IdAndDeletedAtIsNull(chapterId);
+            case "restore" -> time == null ? 0 : chapterPageRepository.countByChapter_IdAndDeletedAt(chapterId, time);
+            default -> chapterPageRepository.countByChapter_Id(chapterId);
+        });
+        if ("all".equals(scope)) {
+            StoryService.putCount(counts, "Lịch sử đọc", readingHistoryRepository.countByChapter_Id(chapterId));
+        }
+        return counts;
+    }
+
     public List<Chapter> getDeletedChapters() {
         return chapterRepository.findByDeletedAtIsNotNull();
     }
 
+    // Xóa vĩnh viễn chương cùng các trang và lịch sử đọc của chương
+    @Transactional
     public void deleteForceChapter(Long chapterId) {
         Chapter chapter = getChapter(chapterId);
 
@@ -115,28 +146,51 @@ public class ChapterService {
                     "Cần chuyển vào thùng rác trước khi xóa vĩnh viễn"
             );
         }
+        checkNotSingleChapter(chapter);
 
-        // Không xóa lan: báo rõ dữ liệu còn tham chiếu (tính cả trong thùng rác)
-        List<String> references = new ArrayList<>();
-        if (chapterPageRepository.existsByChapter_Id(chapterId)) references.add("trang truyện");
-        if (readingHistoryRepository.existsByChapter_Id(chapterId)) references.add("lịch sử đọc");
-        if (!references.isEmpty()) {
-            throw new IllegalStateException("Chương vẫn còn " + String.join(", ", references)
-                    + " (kể cả trong thùng rác). Vui lòng xóa vĩnh viễn các dữ liệu này trước.");
-        }
-
+        List<ChapterPage> pages = chapterPageRepository.findByChapter_Id(chapterId);
+        readingHistoryRepository.deleteAll(readingHistoryRepository.findByChapter_Id(chapterId));
+        chapterPageRepository.deleteAll(pages);
         chapterRepository.delete(chapter);
+        chapterRepository.flush();
+
+        pages.stream().map(ChapterPage::getImageUrl).distinct().forEach(this::deleteUnusedPageImageAfterCommit);
     }
 
+    // Giữ lại ảnh nếu còn trang khác đang dùng
+    private void deleteUnusedPageImageAfterCommit(String imageUrl) {
+        if (imageUrl != null && imageUrl.startsWith("/uploads/pages/")
+                && chapterPageRepository.countByImageUrl(imageUrl) == 0) {
+            fileUploadService.deleteImageAfterCommit(imageUrl);
+        }
+    }
+
+    // Chương của truyện 1 tập đi cùng truyện, không xóa riêng
+    private void checkNotSingleChapter(Chapter chapter) {
+        if (chapter.getStory() != null && Boolean.FALSE.equals(chapter.getStory().getHasChapters())) {
+            throw new IllegalStateException("Đây là nội dung của truyện 1 tập. Hãy xóa truyện thay vì xóa chương.");
+        }
+    }
+
+    // Khôi phục chương cùng các trang bị xóa cùng lúc với chương
     @Transactional
     public void restoreChapter(Long chapterId) {
         Chapter chapter = getChapter(chapterId);
+        LocalDateTime time = chapter.getDeletedAt();
+        if (time == null) {
+            return;
+        }
+        if (chapter.getStory() != null && chapter.getStory().getDeletedAt() != null) {
+            throw new IllegalArgumentException("Truyện của chương này đang trong thùng rác. Hãy khôi phục truyện trước.");
+        }
 
         validateUniqueChapterNumber(chapter.getStory().getId(), chapter.getChapterNumber(), chapterId);
         chapter.setDeletedAt(null);
-
         chapterRepository.save(chapter);
+        chapterPageRepository.saveAll(Trash.restore(chapterPageRepository.findByChapter_Id(chapterId),
+                ChapterPage::getDeletedAt, ChapterPage::setDeletedAt, time));
     }
+
     private void validateUniqueChapterNumber(Long storyId, Long number, Long excludedId) {
         if (storyId == null || storyId < 1 || number == null || number < 1) {
             throw new IllegalArgumentException("Vui lòng chọn truyện và số chương từ 1 trở lên.");

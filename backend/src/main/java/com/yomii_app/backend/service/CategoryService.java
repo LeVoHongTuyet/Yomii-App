@@ -144,4 +144,13 @@ public class CategoryService {
         }
         return slug;
     }
+
+    // Số truyện đang dùng của từng thể loại, dùng cho danh sách thể loại
+    public java.util.Map<Long, Long> countStoriesPerCategory() {
+        java.util.Map<Long, Long> counts = new java.util.HashMap<>();
+        for (Object[] row : storyRepository.countStoriesPerCategory()) {
+            counts.put((Long) row[0], (Long) row[1]);
+        }
+        return counts;
+    }
 }

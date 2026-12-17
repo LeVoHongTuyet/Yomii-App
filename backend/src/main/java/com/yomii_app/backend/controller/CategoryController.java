@@ -50,6 +50,7 @@ public class CategoryController {
             model.addAttribute("createForm", form);
         }
         model.addAttribute("categories", categoryService.getCategories());
+        model.addAttribute("storyCounts", categoryService.countStoriesPerCategory());
         return "admin/categories/index";
     }
 

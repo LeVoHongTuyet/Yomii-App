@@ -77,7 +77,8 @@ class AdminLayoutTests {
         when(users.countByDeletedAtIsNull()).thenReturn(45L);
         when(categories.countByDeletedAtIsNull()).thenReturn(9L);
         when(stories.findTop5ByDeletedAtIsNullOrderByCreateAtDescIdDesc()).thenReturn(List.of());
-        var mvc = MockMvcBuilders.standaloneSetup(new DashboardController(stories, chapters, users, categories))
+        var mvc = MockMvcBuilders.standaloneSetup(new DashboardController(stories, chapters, users, categories,
+                mock(CommentRepository.class), mock(FavoriteRepository.class), mock(ReadingHistoryRepository.class)))
                 .setViewResolvers(views()).build();
         String empty = mvc.perform(get("/admin/dashboard")).andExpect(status().isOk())
                 .andExpect(model().attribute("storyCount", 27L)).andExpect(model().attribute("chapterCount", 123L))

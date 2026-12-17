@@ -63,6 +63,9 @@ public class CommentService {
 
     public void restoreComment(Long commentId) {
         Comment comment = getComment(commentId);
+        if (comment.getStory() != null && comment.getStory().getDeletedAt() != null) {
+            throw new IllegalStateException("Truyện đang trong thùng rác. Hãy khôi phục truyện trước.");
+        }
 
         comment.setDeletedAt(null);
 

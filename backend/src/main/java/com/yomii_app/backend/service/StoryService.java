@@ -4,6 +4,10 @@ import com.yomii_app.backend.dto.request.StoryCreationRequest;
 import com.yomii_app.backend.dto.request.StoryUpdateRequest;
 import com.yomii_app.backend.entity.Category;
 import com.yomii_app.backend.entity.Chapter;
+import com.yomii_app.backend.entity.ChapterPage;
+import com.yomii_app.backend.entity.Comment;
+import com.yomii_app.backend.entity.Favorite;
+import com.yomii_app.backend.entity.ReadingHistory;
 import com.yomii_app.backend.repository.ChapterPageRepository;
 import com.yomii_app.backend.entity.Story;
 import com.yomii_app.backend.repository.CategoryRepository;
@@ -23,6 +27,8 @@ import java.text.Normalizer;
 import java.util.Objects;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
 import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.Set;
@@ -240,15 +246,75 @@ public class StoryService {
         }
     }
 
+    // Chuyển truyện vào thùng rác, kéo theo chương, trang và dữ liệu của truyện
+    @Transactional
     public void deleteStory(Long storyId){
         Story story = getStory(storyId);
-        story.setDeletedAt(LocalDateTime.now());
+        if (story.getDeletedAt() != null) {
+            return;
+        }
+        LocalDateTime now = Trash.now();
+        story.setDeletedAt(now);
         storyRepository.save(story);
+        chapterRepository.saveAll(Trash.moveIn(chapterRepository.findByStory_Id(storyId),
+                Chapter::getDeletedAt, Chapter::setDeletedAt, now));
+        chapterPageRepository.saveAll(Trash.moveIn(chapterPageRepository.findByChapter_Story_Id(storyId),
+                ChapterPage::getDeletedAt, ChapterPage::setDeletedAt, now));
+        favoriteRepository.saveAll(Trash.moveIn(favoriteRepository.findByStory_Id(storyId),
+                Favorite::getDeletedAt, Favorite::setDeletedAt, now));
+        commentRepository.saveAll(Trash.moveIn(commentRepository.findByStory_Id(storyId),
+                Comment::getDeletedAt, Comment::setDeletedAt, now));
+        readingHistoryRepository.saveAll(Trash.moveIn(readingHistoryRepository.findByStory_Id(storyId),
+                ReadingHistory::getDeletedAt, ReadingHistory::setDeletedAt, now));
     }
+
     public List<Story> getDeletedStories() {
         return storyRepository.findByDeletedAtIsNotNull();
     }
 
+    // Số dữ liệu đi kèm truyện theo từng loại, dùng cho hộp xác nhận.
+    // scope: "active" = sẽ vào thùng rác, "restore" = sẽ quay về khi khôi phục, "all" = sẽ mất khi xóa vĩnh viễn
+    public Map<String, Long> countStoryData(Story story, String scope) {
+        Long storyId = story.getId();
+        Trash.Scope kind = switch (scope) {
+            case "active" -> Trash.Scope.ACTIVE;
+            case "restore" -> Trash.Scope.SAME_TIME;
+            default -> Trash.Scope.ALL;
+        };
+        LocalDateTime time = story.getDeletedAt();
+        Map<String, Long> counts = new LinkedHashMap<>();
+        if (!Boolean.FALSE.equals(story.getHasChapters())) {
+            putCount(counts, "Chương", Trash.count(kind,
+                    () -> chapterRepository.countByStory_IdAndDeletedAtIsNull(storyId),
+                    () -> time == null ? 0 : chapterRepository.countByStory_IdAndDeletedAt(storyId, time),
+                    () -> chapterRepository.countByStory_Id(storyId)));
+        }
+        putCount(counts, "Trang ảnh", Trash.count(kind,
+                () -> chapterPageRepository.countByChapter_Story_IdAndDeletedAtIsNull(storyId),
+                () -> time == null ? 0 : chapterPageRepository.countByChapter_Story_IdAndDeletedAt(storyId, time),
+                () -> chapterPageRepository.countByChapter_Story_Id(storyId)));
+        putCount(counts, "Lượt yêu thích", Trash.count(kind,
+                () -> favoriteRepository.countByStory_IdAndDeletedAtIsNull(storyId),
+                () -> time == null ? 0 : favoriteRepository.countByStory_IdAndDeletedAt(storyId, time),
+                () -> favoriteRepository.countByStory_Id(storyId)));
+        putCount(counts, "Bình luận", Trash.count(kind,
+                () -> commentRepository.countByStory_IdAndDeletedAtIsNull(storyId),
+                () -> time == null ? 0 : commentRepository.countByStory_IdAndDeletedAt(storyId, time),
+                () -> commentRepository.countByStory_Id(storyId)));
+        putCount(counts, "Lịch sử đọc", Trash.count(kind,
+                () -> readingHistoryRepository.countByStory_IdAndDeletedAtIsNull(storyId),
+                () -> time == null ? 0 : readingHistoryRepository.countByStory_IdAndDeletedAt(storyId, time),
+                () -> readingHistoryRepository.countByStory_Id(storyId)));
+        return counts;
+    }
+
+    static void putCount(Map<String, Long> counts, String name, long count) {
+        if (count > 0) {
+            counts.put(name, count);
+        }
+    }
+
+    // Xóa vĩnh viễn truyện cùng toàn bộ dữ liệu của nó, kể cả mục đã nằm sẵn trong thùng rác
     @Transactional
     public void deleteForceStory(Long storyId) {
         Story story = getStory(storyId);
@@ -259,37 +325,47 @@ public class StoryService {
             );
         }
 
-        // Không xóa lan: báo rõ dữ liệu còn tham chiếu (tính cả trong thùng rác)
-        List<String> references = new ArrayList<>();
-        // Truyện 1 tập xóa luôn chương đi kèm, chỉ cần dọn ảnh và lịch sử đọc trước
-        Chapter single = Boolean.FALSE.equals(story.getHasChapters()) ? findSingleChapter(storyId) : null;
-        if (single == null) {
-            if (chapterRepository.existsByStory_Id(storyId)) references.add("chương");
-        } else if (chapterPageRepository.existsByChapter_Id(single.getId())) {
-            references.add("trang truyện");
-        }
-        if (favoriteRepository.existsByStory_Id(storyId)) references.add("lượt yêu thích");
-        if (commentRepository.existsByStory_Id(storyId)) references.add("bình luận");
-        if (readingHistoryRepository.existsByStory_Id(storyId)) references.add("lịch sử đọc");
-        if (!references.isEmpty()) {
-            throw new IllegalStateException("Truyện vẫn còn " + String.join(", ", references)
-                    + " (kể cả trong thùng rác). Vui lòng xóa vĩnh viễn các dữ liệu này trước.");
-        }
-
-        if (single != null) {
-            chapterRepository.delete(single);
-        }
+        List<ChapterPage> pages = chapterPageRepository.findByChapter_Story_Id(storyId);
+        readingHistoryRepository.deleteAll(readingHistoryRepository.findByStory_Id(storyId));
+        favoriteRepository.deleteAll(favoriteRepository.findByStory_Id(storyId));
+        commentRepository.deleteAll(commentRepository.findByStory_Id(storyId));
+        chapterPageRepository.deleteAll(pages);
+        chapterRepository.deleteAll(chapterRepository.findByStory_Id(storyId));
         storyRepository.delete(story);
         storyRepository.flush();
+
+        pages.stream().map(ChapterPage::getImageUrl).distinct().forEach(this::deleteUnusedPageImageAfterCommit);
         deleteUnusedCoverAfterCommit(story.getCoverImage());
     }
 
+    // Giữ lại ảnh nếu còn trang khác đang dùng
+    private void deleteUnusedPageImageAfterCommit(String imageUrl) {
+        if (imageUrl != null && imageUrl.startsWith("/uploads/pages/")
+                && chapterPageRepository.countByImageUrl(imageUrl) == 0) {
+            fileUploadService.deleteImageAfterCommit(imageUrl);
+        }
+    }
+
+    // Khôi phục truyện cùng những mục bị xóa cùng lúc với truyện
+    @Transactional
     public void restoreStory(Long storyId) {
         Story story = getStory(storyId);
-
+        LocalDateTime time = story.getDeletedAt();
+        if (time == null) {
+            return;
+        }
         story.setDeletedAt(null);
-
         storyRepository.save(story);
+        chapterRepository.saveAll(Trash.restore(chapterRepository.findByStory_Id(storyId),
+                Chapter::getDeletedAt, Chapter::setDeletedAt, time));
+        chapterPageRepository.saveAll(Trash.restore(chapterPageRepository.findByChapter_Story_Id(storyId),
+                ChapterPage::getDeletedAt, ChapterPage::setDeletedAt, time));
+        favoriteRepository.saveAll(Trash.restore(favoriteRepository.findByStory_Id(storyId),
+                Favorite::getDeletedAt, Favorite::setDeletedAt, time));
+        commentRepository.saveAll(Trash.restore(commentRepository.findByStory_Id(storyId),
+                Comment::getDeletedAt, Comment::setDeletedAt, time));
+        readingHistoryRepository.saveAll(Trash.restore(readingHistoryRepository.findByStory_Id(storyId),
+                ReadingHistory::getDeletedAt, ReadingHistory::setDeletedAt, time));
     }
 
     // Truyện được phép trùng tên, nhưng slug phải khác nhau

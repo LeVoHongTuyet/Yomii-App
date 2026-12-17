@@ -46,7 +46,14 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body">
-                <p>Khôi phục <strong th:text="${chapter.title}"></strong> về danh sách?</p>
+                <p class="mb-3"><strong th:text="|Chương ${chapter.chapterNumber}: ${chapter.title}|"></strong>
+                    <span th:if="${chapter.story != null}">của truyện <strong th:text="${chapter.story.title}"></strong></span>
+                    sẽ quay về danh sách.</p>
+                <th:block th:with="counts=${restoreCounts.get(chapter.id)}">
+                    <p class="fw-semibold mb-2" th:unless="${counts.isEmpty()}">Dữ liệu bị xóa cùng chương cũng quay về:</p>
+                    <div th:unless="${counts.isEmpty()}"><div th:replace="~{fragments/delete-summary :: list(${counts})}"></div></div>
+                </th:block>
+                <p class="small text-secondary mt-3 mb-0" th:if="${chapter.story != null and chapter.story.deletedAt != null}">Truyện của chương đang trong thùng rác, hãy khôi phục truyện trước.</p>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
@@ -61,12 +68,19 @@
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <form class="modal-content" method="post" th:action="@{/admin/chapters/{id}/force(id=${chapter.id})}">
             <div class="modal-header">
-                <h2 class="modal-title fs-5" th:id="|forceChapterTitle${chapter.id}|">Xóa vĩnh viễn</h2>
+                <h2 class="modal-title fs-5" th:id="|forceChapterTitle${chapter.id}|">Xóa vĩnh viễn chương</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body">
-                <p>Xóa vĩnh viễn <strong th:text="${chapter.title}"></strong>?</p>
-                <p class="small text-danger mb-0">Không thể khôi phục sau thao tác này.</p>
+                <div class="alert alert-danger mb-3"><strong>Không thể hoàn tác.</strong> Dữ liệu sẽ bị xóa khỏi database.</div>
+                <p class="mb-3"><strong th:text="|Chương ${chapter.chapterNumber}: ${chapter.title}|"></strong>
+                    <span th:if="${chapter.story != null}">của truyện <strong th:text="${chapter.story.title}"></strong></span>
+                    sẽ bị xóa vĩnh viễn.</p>
+                <th:block th:with="counts=${forceCounts.get(chapter.id)}">
+                    <p class="fw-semibold mb-2" th:unless="${counts.isEmpty()}">Dữ liệu bị xóa theo (tính cả mục trong thùng rác):</p>
+                    <div th:unless="${counts.isEmpty()}"><div th:replace="~{fragments/delete-summary :: list(${counts})}"></div></div>
+                    <p class="text-secondary mb-0" th:if="${counts.isEmpty()}">Chương không có dữ liệu đi kèm.</p>
+                </th:block>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>

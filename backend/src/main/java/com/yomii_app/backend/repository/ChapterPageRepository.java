@@ -23,5 +23,12 @@ public interface ChapterPageRepository extends JpaRepository<ChapterPage, Long>{
     Long findChapterId(@Param("pageId") Long pageId);
 
     boolean existsByChapter_Id(Long chapterId);
+    List<ChapterPage> findByChapter_Id(Long chapterId);
+    List<ChapterPage> findByChapter_Story_Id(Long storyId);
+    long countByChapter_Story_Id(Long storyId);
+    long countByChapter_Story_IdAndDeletedAtIsNull(Long storyId);
+    long countByChapter_Story_IdAndDeletedAt(Long storyId, java.time.LocalDateTime deletedAt);
+    long countByChapter_Id(Long chapterId);
+    long countByChapter_IdAndDeletedAt(Long chapterId, java.time.LocalDateTime deletedAt);
     long countByImageUrl(String imageUrl);
 }

@@ -25,99 +25,126 @@
                  th:text="${successMessage}"></div>
             <section class="card" aria-label="Danh sách truyện">
                 <!-- //search: tự tìm khi gõ, cập nhật bảng và modal bằng JavaScript. -->
-                <form class="card-body border-bottom" method="get" th:action="@{/admin/stories}" role="search"
+                <form class="card-body border-bottom story-filters" method="get" th:action="@{/admin/stories}" role="search"
                       id="storySearchForm">
-                    <label class="form-label" for="storyKeyword">Tìm truyện</label>
-                    <div class="d-flex flex-wrap gap-2">
-                        <input class="form-control" style="max-width:360px" id="storyKeyword" name="keyword"
-                               type="search"
-                               placeholder="Nhập tên truyện..." th:value="${keyword}">
-                        <select class="form-select w-auto" name="category" aria-label="Lọc theo thể loại">
-                            <option value="">Mọi thể loại</option>
-                            <option th:each="item : ${categories}" th:value="${item.id}" th:text="${item.name}"
-                                    th:selected="${filterCategory == '' + item.id}"></option>
-                        </select>
-                        <select class="form-select w-auto" name="format" aria-label="Lọc theo loại truyện">
-                            <option value="">Mọi loại truyện</option>
-                            <option value="comic" th:selected="${filterFormat == 'comic'}">Truyện tranh</option>
-                            <option value="novel" th:selected="${filterFormat == 'novel'}">Truyện chữ</option>
-                            <option value="short" th:selected="${filterFormat == 'short'}">Truyện ngắn (1 tập)</option>
-                        </select>
-                        <select class="form-select w-auto" name="status" aria-label="Lọc theo trạng thái">
-                            <option value="">Mọi trạng thái</option>
-                            <option value="Đang cập nhật" th:selected="${filterStatus == 'Đang cập nhật'}">Đang cập nhật</option>
-                            <option value="Hoàn thành" th:selected="${filterStatus == 'Hoàn thành'}">Hoàn thành</option>
-                        </select>
-                        <select class="form-select w-auto" name="published" aria-label="Lọc theo xuất bản">
-                            <option value="">Đã đăng và nháp</option>
-                            <option value="true" th:selected="${filterPublished == 'true'}">Đã đăng</option>
-                            <option value="false" th:selected="${filterPublished == 'false'}">Bản nháp</option>
-                        </select>
-                        <a class="btn btn-light border" id="clearStorySearch" th:hidden="${#strings.isEmpty(keyword) and #strings.isEmpty(filterCategory) and #strings.isEmpty(filterFormat) and #strings.isEmpty(filterStatus) and #strings.isEmpty(filterPublished)}"
-                           th:href="@{/admin/stories}">Xóa lọc</a>
+                    <div class="row g-2 align-items-center">
+                        <div class="col-12 col-lg-4">
+                            <label class="visually-hidden" for="storyKeyword">Tìm truyện</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-white"><i class="bi bi-search" aria-hidden="true"></i></span>
+                                <input class="form-control border-start-0" id="storyKeyword" name="keyword" type="search"
+                                       placeholder="Tìm theo tên truyện..." th:value="${keyword}">
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3 col-lg">
+                            <select class="form-select" name="category" aria-label="Lọc theo thể loại">
+                                <option value="">Mọi thể loại</option>
+                                <option th:each="item : ${categories}" th:value="${item.id}" th:text="${item.name}"
+                                        th:selected="${filterCategory == '' + item.id}"></option>
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-3 col-lg">
+                            <select class="form-select" name="format" aria-label="Lọc theo loại truyện">
+                                <option value="">Mọi loại truyện</option>
+                                <option value="comic" th:selected="${filterFormat == 'comic'}">Truyện tranh</option>
+                                <option value="novel" th:selected="${filterFormat == 'novel'}">Truyện chữ</option>
+                                <option value="short" th:selected="${filterFormat == 'short'}">Truyện ngắn (1 tập)</option>
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-3 col-lg">
+                            <select class="form-select" name="status" aria-label="Lọc theo trạng thái">
+                                <option value="">Mọi trạng thái</option>
+                                <option value="Đang cập nhật" th:selected="${filterStatus == 'Đang cập nhật'}">Đang cập nhật</option>
+                                <option value="Hoàn thành" th:selected="${filterStatus == 'Hoàn thành'}">Hoàn thành</option>
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-3 col-lg">
+                            <select class="form-select" name="published" aria-label="Lọc theo xuất bản">
+                                <option value="">Đăng &amp; nháp</option>
+                                <option value="true" th:selected="${filterPublished == 'true'}">Đã đăng</option>
+                                <option value="false" th:selected="${filterPublished == 'false'}">Bản nháp</option>
+                            </select>
+                        </div>
+                        <div class="col-auto">
+                            <a class="btn btn-light border" id="clearStorySearch" th:hidden="${#strings.isEmpty(keyword) and #strings.isEmpty(filterCategory) and #strings.isEmpty(filterFormat) and #strings.isEmpty(filterStatus) and #strings.isEmpty(filterPublished)}"
+                               th:href="@{/admin/stories}"><i class="bi bi-x-lg" aria-hidden="true"></i><span class="ms-1">Xóa lọc</span></a>
+                        </div>
                     </div>
                 </form>
                 <p class="small text-secondary px-3 mt-2 mb-0" id="storySearchStatus" role="status"
                    aria-live="polite"></p>
                 <div id="storySearchResults">
                     <div class="table-responsive">
-                        <table class="table align-middle mb-0">
+                        <table class="table table-hover align-middle mb-0 story-table">
                             <caption class="visually-hidden">Danh sách truyện</caption>
                             <thead>
                             <tr>
-                                <th scope="col">Tên truyện</th>
+                                <th scope="col">Truyện</th>
                                 <th scope="col">Thể loại</th>
-                                <th scope="col">Tác giả</th>
-                                <th scope="col">Ảnh bìa</th>
-                                <th scope="col">Mô tả</th>
                                 <th scope="col">Trạng thái</th>
-                                <th scope="col">Xuất bản</th>
-                                <th scope="col">Lượt xem</th>
+                                <th scope="col" class="text-end">Lượt xem</th>
                                 <th scope="col" class="text-end">Thao tác</th>
                             </tr>
                             </thead>
                             <tbody>
                             <tr th:each="story : ${stories}">
-                                <td><span th:text="${story.title}"></span>
-                                    <div class="small text-secondary"
-                                         th:text="${(story.type == 'NOVEL' ? 'Truyện chữ' : 'Truyện tranh') + (story.hasChapters ? ' nhiều chương' : ' 1 tập')}"></div>
+                                <td>
+                                    <div class="d-flex align-items-center gap-3">
+                                        <img class="story-cover" th:if="${not #strings.isEmpty(story.coverImage)}"
+                                             th:src="@{${story.coverImage}}" alt="" loading="lazy">
+                                        <span class="story-cover story-cover-empty" th:if="${#strings.isEmpty(story.coverImage)}"
+                                              title="Chưa có ảnh bìa"><i class="bi bi-image" aria-hidden="true"></i></span>
+                                        <div class="story-info">
+                                            <div class="fw-semibold text-dark story-title" th:text="${story.title}"></div>
+                                            <div class="small text-secondary">
+                                                <span th:text="${#strings.isEmpty(story.authorName) ? 'Chưa rõ tác giả' : story.authorName}"></span>
+                                                <span aria-hidden="true">·</span>
+                                                <span th:text="${(story.type == 'NOVEL' ? 'Truyện chữ' : 'Truyện tranh') + (story.hasChapters ? ' nhiều chương' : ' 1 tập')}"></span>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </td>
                                 <td>
-                                    <div class="d-flex flex-wrap gap-1"><span class="badge bg-brand-soft text-dark"
+                                    <div class="d-flex flex-wrap gap-1"><span class="badge bg-brand-soft"
                                                                               th:each="category : ${story.categories}"
                                                                               th:text="${category.name}"></span><span
                                             class="text-secondary small" th:if="${#sets.isEmpty(story.categories)}">Chưa phân loại</span>
                                     </div>
                                 </td>
-                                <td th:text="${story.authorName}"></td>
-                                <td><img th:if="${not #strings.isEmpty(story.coverImage)}"
-                                         th:src="@{${story.coverImage}}" alt="Ảnh bìa" loading="lazy"
-                                         style="width:60px;height:80px;object-fit:cover;"><span
-                                        th:if="${#strings.isEmpty(story.coverImage)}">Chưa có ảnh</span></td>
-                                <td th:text="${story.description}"></td>
-                                <td th:text="${story.status}"></td>
-                                <td th:text="${story.published == true ? 'Đã đăng' : 'Bản nháp'}"></td>
-                                <td th:text="${story.viewCount}"></td>
+                                <td>
+                                    <div class="d-flex flex-column align-items-start gap-1">
+                                        <span class="badge rounded-pill"
+                                              th:classappend="${story.status == 'Hoàn thành' ? 'badge-soft-success' : 'badge-soft-warning'}"
+                                              th:text="${story.status}"></span>
+                                        <span class="badge rounded-pill"
+                                              th:classappend="${story.published == true ? 'badge-soft-primary' : 'badge-soft-muted'}"
+                                              th:text="${story.published == true ? 'Đã đăng' : 'Bản nháp'}"></span>
+                                    </div>
+                                </td>
+                                <td class="text-end text-nowrap fw-semibold"
+                                    th:text="${story.viewCount == null ? 0 : #numbers.formatInteger(story.viewCount, 1, 'POINT')}"></td>
                                 <td class="actions text-end">
-                                    <div class="d-inline-flex gap-2"><a class="btn btn-sm btn-light border"
-                                                                        th:href="@{/admin/chapters(storyId=${story.id})}" th:text="${story.hasChapters} ? 'Chương truyện' : 'Nội dung'">Chương truyện</a>
-                                        <button type="button" class="btn btn-sm btn-light border" data-bs-toggle="modal"
-                                                th:attr="data-bs-target=|#viewStory${story.id}|">Xem
-                                        </button>
-                                        <button type="button" class="btn btn-sm btn-outline-primary"
-                                                data-bs-toggle="modal"
-                                                th:attr="data-bs-target=|#editStory${story.id}|">Sửa
-                                        </button>
-                                        <button type="button" class="btn btn-sm btn-outline-danger"
-                                                data-bs-toggle="modal"
-                                                th:attr="data-bs-target=|#deleteStory${story.id}|">Xóa
-                                        </button>
+                                    <div class="d-inline-flex align-items-center gap-1">
+                                        <a class="btn btn-sm btn-light border me-1" th:href="@{/admin/chapters(storyId=${story.id})}">
+                                            <i class="bi" th:classappend="${story.hasChapters} ? 'bi-list-ol' : 'bi-file-text'" aria-hidden="true"></i>
+                                            <span class="ms-1" th:text="${story.hasChapters} ? 'Chương' : 'Nội dung'">Chương</span></a>
+                                        <button type="button" class="btn btn-sm btn-icon btn-light border" data-bs-toggle="modal"
+                                                th:attr="data-bs-target=|#viewStory${story.id}|" title="Xem chi tiết" aria-label="Xem chi tiết">
+                                            <i class="bi bi-eye" aria-hidden="true"></i></button>
+                                        <button type="button" class="btn btn-sm btn-icon btn-outline-primary" data-bs-toggle="modal"
+                                                th:attr="data-bs-target=|#editStory${story.id}|" title="Sửa" aria-label="Sửa">
+                                            <i class="bi bi-pencil" aria-hidden="true"></i></button>
+                                        <button type="button" class="btn btn-sm btn-icon btn-outline-danger" data-bs-toggle="modal"
+                                                th:attr="data-bs-target=|#deleteStory${story.id}|" title="Chuyển vào thùng rác" aria-label="Xóa">
+                                            <i class="bi bi-trash3" aria-hidden="true"></i></button>
                                     </div>
                                 </td>
                             </tr>
                             <tr th:if="${#lists.isEmpty(stories)}">
-                                <td colspan="9" class="text-center text-secondary py-4"
-                                    th:text="${#strings.isEmpty(keyword) ? 'Chưa có dữ liệu.' : 'Không tìm thấy truyện phù hợp.'}"></td>
+                                <td colspan="5" class="text-center text-secondary py-5">
+                                    <i class="bi bi-journal-x fs-3 d-block mb-2" aria-hidden="true"></i>
+                                    <span th:text="${#strings.isEmpty(keyword) ? 'Chưa có dữ liệu.' : 'Không tìm thấy truyện phù hợp.'}"></span>
+                                </td>
                             </tr>
                             </tbody>
                         </table>
@@ -171,15 +198,21 @@
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
             <form class="modal-content" method="post" th:action="@{/admin/stories/{id}/delete(id=${story.id})}">
                 <div class="modal-header">
-                    <h2 class="modal-title fs-5" th:id="|deleteStoryTitle${story.id}|">Xóa truyện</h2>
+                    <h2 class="modal-title fs-5" th:id="|deleteStoryTitle${story.id}|">Chuyển truyện vào thùng rác</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
                 </div>
                 <div class="modal-body">
-                    <p>Chuyển <strong th:text="${story.title}"></strong> vào thùng rác?</p>
+                    <p class="mb-3">Truyện <strong th:text="${story.title}"></strong> sẽ ẩn khỏi danh sách và khỏi app.</p>
+                    <th:block th:with="counts=${deleteCounts.get(story.id)}">
+                        <p class="fw-semibold mb-2" th:unless="${counts.isEmpty()}">Dữ liệu đi kèm cũng vào thùng rác:</p>
+                        <div th:unless="${counts.isEmpty()}"><div th:replace="~{fragments/delete-summary :: list(${counts})}"></div></div>
+                        <p class="text-secondary mb-0" th:if="${counts.isEmpty()}">Truyện chưa có chương hay dữ liệu đi kèm.</p>
+                    </th:block>
+                    <div class="alert alert-info small mt-3 mb-0">Có thể khôi phục trong <strong>Thùng rác truyện</strong>. Khôi phục truyện sẽ đưa các mục trên về cùng.</div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
-                    <button type="submit" class="btn btn-danger">Xóa</button>
+                    <button type="submit" class="btn btn-danger">Chuyển vào thùng rác</button>
                 </div>
             </form>
         </div>

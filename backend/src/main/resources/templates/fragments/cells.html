@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Ô hiển thị truyện: ảnh bìa nhỏ, tên, dòng phụ -->
+<div th:fragment="story(story, note)" class="d-flex align-items-center gap-3">
+    <th:block th:if="${story != null}">
+        <img class="story-cover" th:if="${not #strings.isEmpty(story.coverImage)}" th:src="@{${story.coverImage}}" alt="" loading="lazy">
+        <span class="story-cover story-cover-empty" th:if="${#strings.isEmpty(story.coverImage)}"><i class="bi bi-image" aria-hidden="true"></i></span>
+        <div class="story-info">
+            <div class="fw-semibold text-dark story-title" th:text="${story.title}"></div>
+            <div class="small text-secondary" th:if="${note != null}" th:text="${note}"></div>
+        </div>
+    </th:block>
+    <span class="text-secondary" th:if="${story == null}">Truyện đã bị xóa</span>
+</div>
+
+<!-- Ô hiển thị người dùng: chữ cái đầu, họ tên, tên đăng nhập -->
+<div th:fragment="user(user)" class="d-flex align-items-center gap-2">
+    <th:block th:if="${user != null}"
+              th:with="fullName=${#strings.trim((user.lastName == null ? '' : user.lastName) + ' ' + (user.firstName == null ? '' : user.firstName))}">
+        <span class="avatar rounded-circle bg-brand-soft" aria-hidden="true"
+              th:text="${#strings.toUpperCase(#strings.substring(#strings.isEmpty(user.firstName) ? user.username : user.firstName, 0, 1))}"></span>
+        <div class="user-info">
+            <div class="fw-semibold text-dark text-truncate" th:text="${#strings.isEmpty(fullName) ? user.username : fullName}"></div>
+            <div class="small text-secondary text-truncate" th:text="|@${user.username}|"></div>
+        </div>
+    </th:block>
+    <span class="text-secondary" th:if="${user == null}">Người dùng đã bị xóa</span>
+</div>
+</body>
+</html>

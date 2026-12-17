@@ -1,5 +1,6 @@
 package com.yomii_app.backend.controller;
 
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import com.yomii_app.backend.entity.ReadingHistory;
 import com.yomii_app.backend.service.ReadingHistoryService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,10 +47,12 @@ public class ReadingHistoryController {
     //khôi phục
     @PostMapping("/admin/reading-histories/{readingHistoryId}/restore")
     public String restoreReadingHistory(
-            @PathVariable("readingHistoryId") Long readingHistoryId) {
-
-        readingHistoryService.restoreReadingHistory(readingHistoryId);
-
+            @PathVariable("readingHistoryId") Long readingHistoryId, RedirectAttributes redirectAttributes) {
+        try {
+            readingHistoryService.restoreReadingHistory(readingHistoryId);
+        } catch (IllegalStateException e) {
+            redirectAttributes.addFlashAttribute("formError", e.getMessage());
+        }
         return "redirect:/admin/reading-histories-trash";
     }
 

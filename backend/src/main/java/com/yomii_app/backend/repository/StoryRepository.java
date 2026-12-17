@@ -36,12 +36,21 @@ public interface StoryRepository extends JpaRepository<Story, Long>,
     long countByDeletedAtIsNull();
     long countByCoverImage(String coverImage);
     List<Story> findTop5ByDeletedAtIsNullOrderByCreateAtDescIdDesc();
+    List<Story> findTop5ByDeletedAtIsNullOrderByViewCountDescIdDesc();
+
+    // Tổng lượt xem của các truyện đang dùng
+    @Query("select coalesce(sum(s.viewCount), 0) from Story s where s.deletedAt is null")
+    long sumViewCount();
 
     //search: tìm tên không phân biệt hoa/thường, loại truyện trong thùng rác.
     @EntityGraph(attributePaths = "categories")
     List<Story> findByDeletedAtIsNullAndTitleContainingIgnoreCase(String keyword);
 
     boolean existsByCategories_Id(Long categoryId);
+
+    // Số truyện đang dùng của từng thể loại: mỗi dòng là [id thể loại, số truyện]
+    @Query("select c.id, count(s) from Story s join s.categories c where s.deletedAt is null group by c.id")
+    List<Object[]> countStoriesPerCategory();
 
     @EntityGraph(attributePaths = "categories")
     List<Story> findByDeletedAtIsNull();

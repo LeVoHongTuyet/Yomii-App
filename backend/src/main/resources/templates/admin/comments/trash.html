@@ -11,6 +11,7 @@
     <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
             <a class="small text-decoration-none d-inline-block mb-3" th:href="@{/admin/comments}">Quay lại danh sách bình luận</a>
             <h1 class="h4 page-heading fw-bold mb-4">Thùng rác bình luận</h1>
+            <div th:if="${formError}" class="alert alert-danger" role="alert" th:text="${formError}"></div>
             <section class="card" aria-label="bình luận đã xóa">
                 <div class="table-responsive">
                     <table class="table align-middle mb-0">

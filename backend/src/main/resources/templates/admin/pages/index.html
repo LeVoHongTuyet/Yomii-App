@@ -11,18 +11,22 @@
     <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
                 <div>
-                    <a class="small text-decoration-none d-block mb-2" th:if="${selectedChapter != null}" th:href="@{/admin/pages}">← Tất cả truyện</a>
-                    <h1 class="h4 page-heading fw-bold mb-0" th:text="${selectedChapter != null} ? 'Danh sách trang truyện' : 'Chọn chương để quản lý ảnh'">Danh sách trang truyện</h1>
+                    <a class="small text-decoration-none d-inline-block mb-2" th:if="${selectedChapter != null}" th:href="@{/admin/pages}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Tất cả truyện</a>
+                    <h1 class="h4 page-heading fw-bold mb-1" th:text="${selectedChapter != null} ? 'Danh sách trang truyện' : 'Trang truyện'">Danh sách trang truyện</h1>
+                    <p class="text-secondary small mb-0" th:if="${selectedChapter == null}">Chọn một chương truyện tranh để quản lý ảnh.</p>
                 </div>
                 <div class="d-flex gap-2">
                     <a class="btn btn-light bg-white border" th:href="@{/admin/pages-trash}"><i class="bi bi-trash3" aria-hidden="true"></i><span class="ms-1">Thùng rác</span></a>
-                    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#createChapterPage">Thêm nhiều ảnh</button>
+                    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#createChapterPage"><i class="bi bi-images" aria-hidden="true"></i><span class="ms-1">Thêm nhiều ảnh</span></button>
                 </div>
             </div>
             <div class="alert alert-danger" th:if="${error}" th:text="${error}" role="alert"></div>
             <div class="alert alert-danger" th:if="${formError != null}" th:text="${formError}" role="alert"></div>
             <!-- Chưa chọn chương: mỗi truyện tranh một khung, bấm vào chương để quản lý ảnh -->
-            <div class="row g-3 mb-4" data-list-filter="Tìm tên truyện..." th:if="${selectedChapter == null}">
+            <div class="card mb-3" th:if="${selectedChapter == null}">
+                <div class="card-body py-3 d-flex flex-wrap align-items-center gap-2 list-toolbar" id="pageStoryToolbar"></div>
+            </div>
+            <div class="row g-3 mb-4" data-list-filter="Tìm tên truyện..." data-list-toolbar-target="#pageStoryToolbar" data-count-label="truyện" th:if="${selectedChapter == null}">
                 <div class="col-lg-6" data-filter-item th:each="story : ${stories}">
                     <section class="card h-100">
                         <div class="card-body d-flex gap-3">

@@ -1,5 +1,6 @@
 package com.yomii_app.backend.controller;
 
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import com.yomii_app.backend.dto.request.FavoriteCreationRequest;
 import com.yomii_app.backend.dto.request.FavoriteUpdateRequest;
 import com.yomii_app.backend.entity.Favorite;
@@ -109,10 +110,12 @@ public class FavoriteController {
     //khôi phục
     @PostMapping("/admin/favorites/{favoriteId}/restore")
     public String restoreFavorite(
-            @PathVariable("favoriteId") Long favoriteId) {
-
-        favoriteService.restoreFavorite(favoriteId);
-
+            @PathVariable("favoriteId") Long favoriteId, RedirectAttributes redirectAttributes) {
+        try {
+            favoriteService.restoreFavorite(favoriteId);
+        } catch (IllegalStateException e) {
+            redirectAttributes.addFlashAttribute("formError", e.getMessage());
+        }
         return "redirect:/admin/favorites-trash";
     }
 

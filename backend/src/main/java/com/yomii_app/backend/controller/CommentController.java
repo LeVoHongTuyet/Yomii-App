@@ -1,5 +1,6 @@
 package com.yomii_app.backend.controller;
 
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import com.yomii_app.backend.dto.request.CommentUpdateRequest;
 import com.yomii_app.backend.entity.Comment;
 import com.yomii_app.backend.service.CommentService;
@@ -80,10 +81,12 @@ public class CommentController {
     //khôi phục
     @PostMapping("/admin/comments/{commentId}/restore")
     public String restoreComment(
-            @PathVariable("commentId") Long commentId) {
-
-        commentService.restoreComment(commentId);
-
+            @PathVariable("commentId") Long commentId, RedirectAttributes redirectAttributes) {
+        try {
+            commentService.restoreComment(commentId);
+        } catch (IllegalStateException e) {
+            redirectAttributes.addFlashAttribute("formError", e.getMessage());
+        }
         return "redirect:/admin/comments-trash";
     }
 

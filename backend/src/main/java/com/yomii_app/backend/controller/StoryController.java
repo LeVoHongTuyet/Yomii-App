@@ -104,6 +104,10 @@ public class StoryController {
             model.addAttribute("stories", keyword.isBlank() ? storyService.getStories() : storyService.searchStories(keyword));
         }
         model.addAttribute("categories", storyService.getSelectableCategories());
+        // Dữ liệu đi kèm từng truyện, hiện trong hộp xác nhận xóa
+        @SuppressWarnings("unchecked")
+        var stories = (java.util.List<com.yomii_app.backend.entity.Story>) model.getAttribute("stories");
+        model.addAttribute("deleteCounts", stories.stream().collect(java.util.stream.Collectors.toMap(item -> item.getId(), item -> storyService.countStoryData(item, "active"))));
 
         return "admin/stories/index";
     }
@@ -201,17 +205,23 @@ public class StoryController {
     //khôi phục
     @PostMapping("/admin/stories/{storyId}/restore")
     public String restoreStory(
-            @PathVariable("storyId") Long storyId) {
-
-        storyService.restoreStory(storyId);
-
+            @PathVariable("storyId") Long storyId, RedirectAttributes redirectAttributes) {
+        try {
+            storyService.restoreStory(storyId);
+        } catch (IllegalStateException e) {
+            redirectAttributes.addFlashAttribute("formError", e.getMessage());
+        }
         return "redirect:/admin/stories-trash";
     }
 
     //thùng rác
     @GetMapping({"/admin/stories-trash", "/admin/stories-trash.html"})
     public String getStoryTrash(Model model) {
-        model.addAttribute("stories", storyService.getDeletedStories());
+        var stories = storyService.getDeletedStories();
+        model.addAttribute("stories", stories);
+        // Dữ liệu quay về khi khôi phục và dữ liệu mất khi xóa vĩnh viễn
+        model.addAttribute("restoreCounts", stories.stream().collect(java.util.stream.Collectors.toMap(item -> item.getId(), item -> storyService.countStoryData(item, "restore"))));
+        model.addAttribute("forceCounts", stories.stream().collect(java.util.stream.Collectors.toMap(item -> item.getId(), item -> storyService.countStoryData(item, "all"))));
         return "admin/stories/trash";
     }
 }

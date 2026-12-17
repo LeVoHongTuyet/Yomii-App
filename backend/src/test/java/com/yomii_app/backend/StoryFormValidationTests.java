@@ -49,6 +49,10 @@ class StoryFormValidationTests {
         service = new StoryService();
         ReflectionTestUtils.setField(service, "storyRepository", repository);
         ReflectionTestUtils.setField(service, "chapterRepository", mock(com.yomii_app.backend.repository.ChapterRepository.class));
+        ReflectionTestUtils.setField(service, "chapterPageRepository", mock(com.yomii_app.backend.repository.ChapterPageRepository.class));
+        ReflectionTestUtils.setField(service, "favoriteRepository", mock(com.yomii_app.backend.repository.FavoriteRepository.class));
+        ReflectionTestUtils.setField(service, "commentRepository", mock(com.yomii_app.backend.repository.CommentRepository.class));
+        ReflectionTestUtils.setField(service, "readingHistoryRepository", mock(com.yomii_app.backend.repository.ReadingHistoryRepository.class));
         categories = mock(CategoryRepository.class);
         action = new Category(); action.setId(11L); action.setName("Hành động"); action.setStatus(true);
         adventure = new Category(); adventure.setId(12L); adventure.setName("Phiêu lưu"); adventure.setStatus(true);

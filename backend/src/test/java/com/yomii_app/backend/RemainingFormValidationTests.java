@@ -56,6 +56,7 @@ class RemainingFormValidationTests {
         chapterService = new ChapterService();
         ReflectionTestUtils.setField(chapterService, "chapterRepository", chapterRepository);
         ReflectionTestUtils.setField(chapterService, "storyRepository", storyRepository);
+        ReflectionTestUtils.setField(chapterService, "chapterPageRepository", mock(ChapterPageRepository.class));
         when(storyRepository.findByIdForChapterUpdate(anyLong()))
                 .thenAnswer(call -> storyRepository.findById(call.getArgument(0)));
         userRepository = mock(UserRepository.class);

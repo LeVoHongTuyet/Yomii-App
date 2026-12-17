@@ -17,49 +17,49 @@
                 </div>
             </div>
             <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
-            <form class="d-flex align-items-center gap-2 mb-3" method="get" th:action="@{/admin/favorites}">
-                <label class="form-label mb-0" for="favoriteSort">Sắp xếp</label>
-                <select class="form-select w-auto" id="favoriteSort" name="sort" onchange="this.form.submit()">
-                    <option value="desc" th:selected="${sort != 'asc'}">Lượt thích: cao đến thấp</option>
-                    <option value="asc" th:selected="${sort == 'asc'}">Lượt thích: thấp đến cao</option>
-                </select>
-                <noscript><button class="btn btn-light border" type="submit">Lọc</button></noscript>
-            </form>
             <section class="card" data-list-filter="Tìm tên truyện..." data-page-size="10" aria-label="Lượt yêu thích theo truyện">
+                <div class="card-body border-bottom d-flex flex-wrap align-items-center gap-2 list-toolbar" data-list-toolbar>
+                    <form class="d-flex align-items-center gap-2 ms-lg-auto" method="get" th:action="@{/admin/favorites}">
+                        <label class="small text-secondary text-nowrap mb-0" for="favoriteSort">Sắp xếp</label>
+                        <select class="form-select" id="favoriteSort" name="sort" onchange="this.form.submit()">
+                            <option value="desc" th:selected="${sort != 'asc'}">Lượt thích: cao đến thấp</option>
+                            <option value="asc" th:selected="${sort == 'asc'}">Lượt thích: thấp đến cao</option>
+                        </select>
+                        <noscript><button class="btn btn-light border" type="submit">Lọc</button></noscript>
+                    </form>
+                </div>
                 <div class="table-responsive">
-                    <table class="table align-middle mb-0">
+                    <table class="table table-hover align-middle mb-0 story-table">
                         <caption class="visually-hidden">Lượt yêu thích theo truyện</caption>
                         <thead><tr>
+                            <th scope="col">#</th>
                             <th scope="col">Truyện</th>
                             <th scope="col" class="text-end">Lượt thích</th>
                             <th scope="col" class="text-end">Thao tác</th>
                         </tr></thead>
                         <tbody>
-                        <tr th:each="story : ${favoriteStories}" th:with="total=${favoriteCounts.getOrDefault(story.id, 0L)}">
-                            <td>
-                                <div class="d-flex align-items-center gap-3">
-                                    <img class="favorite-cover" th:if="${not #strings.isEmpty(story.coverImage)}" th:src="@{${story.coverImage}}" alt="">
-                                    <span class="favorite-cover cover" th:if="${#strings.isEmpty(story.coverImage)}"><i class="bi bi-book" aria-hidden="true"></i></span>
-                                    <div>
-                                        <span class="fw-semibold text-break" th:text="${story.title}"></span>
-                                        <div class="small text-secondary" th:if="${story.deletedAt != null}">Trong thùng rác</div>
-                                    </div>
-                                </div>
-                            </td>
-                            <td class="text-end" th:text="${total}"></td>
+                        <tr th:each="story, row : ${favoriteStories}" th:with="total=${favoriteCounts.getOrDefault(story.id, 0L)}">
+                            <td class="text-secondary small" style="width:3rem" th:text="${row.count}"></td>
+                            <td><div th:replace="~{fragments/cells :: story(${story}, ${story.deletedAt != null ? 'Trong thùng rác' : (story.authorName == null ? null : story.authorName)})}"></div></td>
+                            <td class="text-end"><span class="badge rounded-pill fs-6" th:classappend="${total > 0 ? 'badge-soft-danger' : 'badge-soft-muted'}">
+                                <i class="bi" th:classappend="${total > 0 ? 'bi-heart-fill' : 'bi-heart'}" aria-hidden="true"></i> <span th:text="${total}"></span></span></td>
                             <td class="actions text-end">
                                 <button type="button" class="btn btn-sm btn-light border" th:if="${total > 0}"
-                                        data-bs-toggle="modal" th:attr="data-bs-target=|#likers${story.id}|">Người thích</button>
+                                        data-bs-toggle="modal" th:attr="data-bs-target=|#likers${story.id}|"><i class="bi bi-people" aria-hidden="true"></i><span class="ms-1">Người thích</span></button>
                                 <span class="text-secondary" th:if="${total == 0}">—</span>
                             </td>
                         </tr>
                         <tr th:if="${#lists.isEmpty(favoriteStories)}">
-                            <td colspan="3" class="text-center text-secondary py-4">Chưa có dữ liệu.</td>
+                            <td colspan="4" class="text-center text-secondary py-5">
+                                <i class="bi bi-inbox fs-3 d-block mb-2" aria-hidden="true"></i>Chưa có dữ liệu.
+                            </td>
                         </tr>
                         </tbody>
                     </table>
                 </div>
-                <div class="px-3 py-3 border-top small text-secondary" th:text="|${#lists.size(favorites)} lượt yêu thích|"></div>
+                <div class="px-3 py-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-2" data-list-footer>
+                    <span class="small text-secondary" th:text="|${#lists.size(favorites)} lượt yêu thích|"></span>
+                </div>
             </section>
             <footer th:replace="~{fragments/footer :: footer}"></footer>
         </main>

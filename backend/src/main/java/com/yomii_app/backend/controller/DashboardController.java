@@ -11,22 +11,38 @@ public class DashboardController {
     private final ChapterRepository chapters;
     private final UserRepository users;
     private final CategoryRepository categories;
+    private final CommentRepository comments;
+    private final FavoriteRepository favorites;
+    private final ReadingHistoryRepository readingHistories;
 
     public DashboardController(StoryRepository stories, ChapterRepository chapters,
-                               UserRepository users, CategoryRepository categories) {
+                               UserRepository users, CategoryRepository categories,
+                               CommentRepository comments, FavoriteRepository favorites,
+                               ReadingHistoryRepository readingHistories) {
         this.stories = stories;
         this.chapters = chapters;
         this.users = users;
         this.categories = categories;
+        this.comments = comments;
+        this.favorites = favorites;
+        this.readingHistories = readingHistories;
     }
 
     @GetMapping({"/admin", "/admin/", "/admin/dashboard", "/admin/dashboard.html"})
     public String getDashboardPage(Model model) {
+        // Số liệu chính
         model.addAttribute("storyCount", stories.countByDeletedAtIsNull());
         model.addAttribute("chapterCount", chapters.countByDeletedAtIsNullAndStory_DeletedAtIsNull());
         model.addAttribute("userCount", users.countByDeletedAtIsNull());
+        model.addAttribute("viewCount", stories.sumViewCount());
+        // Hoạt động của người đọc
+        model.addAttribute("commentCount", comments.countByDeletedAtIsNull());
+        model.addAttribute("favoriteCount", favorites.countByDeletedAtIsNull());
+        model.addAttribute("readingCount", readingHistories.countByDeletedAtIsNull());
         model.addAttribute("categoryCount", categories.countByDeletedAtIsNull());
+        // Danh sách truyện
         model.addAttribute("recentStories", stories.findTop5ByDeletedAtIsNullOrderByCreateAtDescIdDesc());
+        model.addAttribute("topStories", stories.findTop5ByDeletedAtIsNullOrderByViewCountDescIdDesc());
         return "admin/dashboard";
     }
 }

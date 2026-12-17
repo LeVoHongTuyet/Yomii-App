@@ -13,5 +13,10 @@ public interface CommentRepository extends JpaRepository<Comment, Long>{
     List<Comment> findByDeletedAtIsNotNull();
 
     boolean existsByStory_Id(Long storyId);
+    long countByDeletedAtIsNull();
+    List<Comment> findByStory_Id(Long storyId);
+    long countByStory_Id(Long storyId);
+    long countByStory_IdAndDeletedAtIsNull(Long storyId);
+    long countByStory_IdAndDeletedAt(Long storyId, java.time.LocalDateTime deletedAt);
     boolean existsByUser_Id(String userId);
 }

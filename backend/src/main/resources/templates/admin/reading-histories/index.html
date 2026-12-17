@@ -16,37 +16,49 @@
                 </div>
             </div>
             <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
-            <section class="card" data-list-filter="Tìm người dùng hoặc truyện..." data-page-size="10" aria-label="Danh sách lịch sử đọc">
+            <section class="card" data-list-filter="Tìm theo người dùng hoặc truyện..." data-page-size="10" aria-label="Danh sách lịch sử đọc">
+                <div class="card-body border-bottom d-flex flex-wrap align-items-center gap-2 list-toolbar" data-list-toolbar></div>
                 <div class="table-responsive">
-                    <table class="table align-middle mb-0">
+                    <table class="table table-hover align-middle mb-0 story-table">
                         <caption class="visually-hidden">Danh sách lịch sử đọc</caption>
                         <thead><tr>
                             <th scope="col">Người dùng</th>
                             <th scope="col">Truyện</th>
-                            <th scope="col">Chương truyện</th>
-                            <th scope="col">Trang đang đọc</th>
+                            <th scope="col">Đang đọc</th>
+                            <th scope="col">Cập nhật</th>
                             <th scope="col" class="text-end">Thao tác</th>
                         </tr></thead>
                         <tbody>
                         <tr th:each="readingHistory : ${readingHistories}">
-                            <td th:text="${readingHistory.user != null ? readingHistory.user.username : '—'}"></td>
-                            <td th:text="${readingHistory.story != null ? readingHistory.story.title : '—'}"></td>
-                            <td th:text="${readingHistory.chapter != null ? readingHistory.chapter.title : '—'}"></td>
-                            <td th:text="${readingHistory.pageNumber}"></td>
-                            <td class="actions text-end"><div class="d-inline-flex gap-2">
-                                <button type="button" class="btn btn-sm btn-light border" data-bs-toggle="modal"
-                                        th:attr="data-bs-target=|#viewReadingHistory${readingHistory.id}|">Xem</button>
-                                <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal"
-                                        th:attr="data-bs-target=|#deleteReadingHistory${readingHistory.id}|">Xóa</button>
+                            <td><div th:replace="~{fragments/cells :: user(${readingHistory.user})}"></div></td>
+                            <td><div th:replace="~{fragments/cells :: story(${readingHistory.story}, null)}"></div></td>
+                            <td>
+                                <div th:if="${readingHistory.chapter != null}" class="fw-semibold text-dark"
+                                     th:text="|Chương ${readingHistory.chapter.chapterNumber}: ${readingHistory.chapter.title}|"></div>
+                                <div th:if="${readingHistory.chapter == null}" class="text-secondary">Chương đã bị xóa</div>
+                                <div class="small text-secondary" th:if="${readingHistory.pageNumber != null}" th:text="|Trang ${readingHistory.pageNumber}|"></div>
+                            </td>
+                            <td class="small text-secondary text-nowrap"
+                                th:with="time=${readingHistory.updateAt != null ? readingHistory.updateAt : readingHistory.createAt}"
+                                th:text="${time == null ? '—' : #temporals.format(time, 'dd/MM/yyyy HH:mm')}"></td>
+                            <td class="actions text-end"><div class="d-inline-flex gap-1">
+                                <button type="button" class="btn btn-sm btn-icon btn-light border" data-bs-toggle="modal"
+                                        th:attr="data-bs-target=|#viewReadingHistory${readingHistory.id}|" title="Xem chi tiết" aria-label="Xem chi tiết"><i class="bi bi-eye" aria-hidden="true"></i></button>
+                                <button type="button" class="btn btn-sm btn-icon btn-outline-danger" data-bs-toggle="modal"
+                                        th:attr="data-bs-target=|#deleteReadingHistory${readingHistory.id}|" title="Chuyển vào thùng rác" aria-label="Chuyển vào thùng rác"><i class="bi bi-trash3" aria-hidden="true"></i></button>
                             </div></td>
                         </tr>
                         <tr th:if="${#lists.isEmpty(readingHistories)}">
-                            <td colspan="5" class="text-center text-secondary py-4">Chưa có dữ liệu.</td>
+                            <td colspan="5" class="text-center text-secondary py-5">
+                                <i class="bi bi-inbox fs-3 d-block mb-2" aria-hidden="true"></i>Chưa có dữ liệu.
+                            </td>
                         </tr>
                         </tbody>
                     </table>
                 </div>
-                <div class="px-3 py-3 border-top small text-secondary" th:text="|${#lists.size(readingHistories)} lịch sử đọc|"></div>
+                <div class="px-3 py-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-2" data-list-footer>
+                    <span class="small text-secondary" th:text="|${#lists.size(readingHistories)} lịch sử đọc|"></span>
+                </div>
             </section>
             <footer th:replace="~{fragments/footer :: footer}"></footer>
         </main>

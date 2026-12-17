@@ -55,26 +55,74 @@ class PermanentDeleteTests {
         return chapters.saveAndFlush(chapter);
     }
 
-    @Test void storyWithChaptersAndFavoritesIsKeptWithAMessage() throws Exception {
-        trashedChapter();
+    @Test void storyIsDeletedWithItsChaptersPagesAndFavorites() throws Exception {
+        var chapter = trashedChapter();
+        var page = new ChapterPage();
+        page.setChapter(chapter);
+        pages.saveAndFlush(page);
         var favorite = new Favorite();
         favorite.setStory(story);
         favorites.saveAndFlush(favorite);
         mvc.perform(post("/admin/stories/{id}/force", story.getId()).with(csrf()))
                 .andExpect(redirectedUrl("/admin/stories-trash"))
-                .andExpect(flash().attribute("formError", containsString("chương, lượt yêu thích")));
-        assertTrue(stories.existsById(story.getId()));
+                .andExpect(flash().attributeCount(0));
+        assertFalse(stories.existsById(story.getId()));
+        assertFalse(chapters.existsById(chapter.getId()));
+        assertFalse(pages.existsById(page.getId()));
+        assertFalse(favorites.existsById(favorite.getId()));
     }
 
-    @Test void chapterWithPagesIsKeptWithAMessage() throws Exception {
+    @Test void chapterIsDeletedWithItsPages() throws Exception {
         var chapter = trashedChapter();
         var page = new ChapterPage();
         page.setChapter(chapter);
         pages.saveAndFlush(page);
         mvc.perform(post("/admin/chapters/{id}/force", chapter.getId()).with(csrf()))
                 .andExpect(redirectedUrl("/admin/chapters-trash"))
-                .andExpect(flash().attribute("formError", containsString("trang truyện")));
-        assertTrue(chapters.existsById(chapter.getId()));
+                .andExpect(flash().attributeCount(0));
+        assertFalse(chapters.existsById(chapter.getId()));
+        assertFalse(pages.existsById(page.getId()));
+    }
+
+    @Test void trashingAStoryMovesItsDataAndRestoreBringsOnlyThatBack() throws Exception {
+        var active = new Story();
+        active.setTitle("Truyện B");
+        stories.saveAndFlush(active);
+        var chapter = new Chapter();
+        chapter.setTitle("Chương 1");
+        chapter.setChapterNumber(1L);
+        chapter.setStory(active);
+        chapters.saveAndFlush(chapter);
+        var oldChapter = new Chapter();
+        oldChapter.setTitle("Chương 2");
+        oldChapter.setChapterNumber(2L);
+        oldChapter.setStory(active);
+        oldChapter.setDeletedAt(LocalDateTime.of(2020, 1, 1, 0, 0));
+        chapters.saveAndFlush(oldChapter);
+        var page = new ChapterPage();
+        page.setChapter(chapter);
+        pages.saveAndFlush(page);
+        var favorite = new Favorite();
+        favorite.setStory(active);
+        favorites.saveAndFlush(favorite);
+
+        mvc.perform(post("/admin/stories/{id}/delete", active.getId()).with(csrf()));
+        var time = stories.findById(active.getId()).orElseThrow().getDeletedAt();
+        assertNotNull(time);
+        assertEquals(time, chapters.findById(chapter.getId()).orElseThrow().getDeletedAt());
+        assertEquals(time, pages.findById(page.getId()).orElseThrow().getDeletedAt());
+        assertEquals(time, favorites.findById(favorite.getId()).orElseThrow().getDeletedAt());
+
+        mvc.perform(post("/admin/favorites/{id}/restore", favorite.getId()).with(csrf()))
+                .andExpect(flash().attribute("formError", containsString("khôi phục truyện trước")));
+        assertNotNull(favorites.findById(favorite.getId()).orElseThrow().getDeletedAt());
+
+        mvc.perform(post("/admin/stories/{id}/restore", active.getId()).with(csrf()));
+        assertNull(stories.findById(active.getId()).orElseThrow().getDeletedAt());
+        assertNull(chapters.findById(chapter.getId()).orElseThrow().getDeletedAt());
+        assertNull(pages.findById(page.getId()).orElseThrow().getDeletedAt());
+        assertNull(favorites.findById(favorite.getId()).orElseThrow().getDeletedAt());
+        assertNotNull(chapters.findById(oldChapter.getId()).orElseThrow().getDeletedAt());
     }
 
     @Test void userWithFavoritesIsKeptWithAMessage() throws Exception {

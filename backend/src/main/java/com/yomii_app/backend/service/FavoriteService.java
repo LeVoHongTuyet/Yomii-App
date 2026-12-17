@@ -79,6 +79,9 @@ public class FavoriteService {
 
     public void restoreFavorite(Long favoriteId) {
         Favorite favorite = getFavorite(favoriteId);
+        if (favorite.getStory() != null && favorite.getStory().getDeletedAt() != null) {
+            throw new IllegalStateException("Truyện đang trong thùng rác. Hãy khôi phục truyện trước.");
+        }
 
         favorite.setDeletedAt(null);
 

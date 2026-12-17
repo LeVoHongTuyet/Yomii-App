@@ -11,27 +11,58 @@
                 return !row.querySelector('td[colspan]');
             });
         }
-        if (!items.length) return;
+        if (!items.length) {
+            // Không có gì để tìm thì ẩn luôn thanh công cụ đặt bên ngoài
+            const outside = list.dataset.listToolbarTarget && document.querySelector(list.dataset.listToolbarTarget);
+            if (outside) outside.closest(".card").hidden = true;
+            return;
+        }
         const pageSize = Number(list.dataset.pageSize) || items.length;
         let page = 0;
 
         const input = document.createElement('input');
         input.type = 'search';
-        input.className = 'form-control mb-3';
-        input.style.maxWidth = '360px';
+        input.className = 'form-control';
         input.placeholder = list.dataset.listFilter;
         input.setAttribute('aria-label', list.dataset.listFilter);
-        list.before(input);
 
         const pager = document.createElement('div');
-        pager.className = 'd-flex align-items-center gap-2 my-3 small text-secondary';
+        pager.className = 'd-flex align-items-center gap-2 small text-secondary';
         const previous = button('Trước', -1);
         const next = button('Sau', 1);
         const status = document.createElement('span');
         status.setAttribute('role', 'status');
-        pager.append(previous, next, status);
-        list.after(pager);
-        if (list.classList.contains('card')) pager.classList.add('justify-content-end');
+        pager.append(status, previous, next);
+
+        const toolbar = list.querySelector('[data-list-toolbar]')
+            || (list.dataset.listToolbarTarget && document.querySelector(list.dataset.listToolbarTarget));
+        const footer = list.querySelector('[data-list-footer]');
+        if (toolbar) {
+            // Ô tìm có icon kính lúp, đặt trong thanh công cụ của card
+            const group = document.createElement('div');
+            group.className = 'input-group list-search';
+            group.innerHTML = '<span class="input-group-text bg-white"><i class="bi bi-search" aria-hidden="true"></i></span>';
+            input.classList.add('border-start-0');
+            group.append(input);
+            toolbar.prepend(group);
+            if (list.dataset.countLabel) {
+                const count = document.createElement('span');
+                count.className = 'small text-secondary ms-auto';
+                count.textContent = items.length + ' ' + list.dataset.countLabel;
+                toolbar.append(count);
+            }
+        } else {
+            input.classList.add('mb-3');
+            input.style.maxWidth = '360px';
+            list.before(input);
+        }
+        if (footer) {
+            footer.append(pager);
+        } else {
+            pager.classList.add('my-3');
+            list.after(pager);
+            if (list.classList.contains('card')) pager.classList.add('justify-content-end');
+        }
 
         function button(label, step) {
             const control = document.createElement('button');

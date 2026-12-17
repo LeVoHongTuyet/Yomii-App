@@ -89,6 +89,7 @@ public class ChapterController {
         model.addAttribute("selectedStory", selectedStory);
         var chapters = storyId == null ? chapterService.getChapters() : chapterService.getChapters(storyId);
         model.addAttribute("chapters", chapters);
+        model.addAttribute("deleteCounts", chapters.stream().collect(java.util.stream.Collectors.toMap(item -> item.getId(), item -> chapterService.countChapterData(item, "active"))));
         // Số chương của từng truyện, dùng cho màn hình chọn truyện
         model.addAttribute("chapterCounts", chapters.stream()
                 .filter(chapter -> chapter.getStory() != null)
@@ -176,7 +177,10 @@ public class ChapterController {
     //thùng rác
     @GetMapping({"/admin/chapters-trash", "/admin/chapters-trash.html"})
     public String getChapterTrash(Model model) {
-        model.addAttribute("chapters", chapterService.getDeletedChapters());
+        var chapters = chapterService.getDeletedChapters();
+        model.addAttribute("chapters", chapters);
+        model.addAttribute("restoreCounts", chapters.stream().collect(java.util.stream.Collectors.toMap(item -> item.getId(), item -> chapterService.countChapterData(item, "restore"))));
+        model.addAttribute("forceCounts", chapters.stream().collect(java.util.stream.Collectors.toMap(item -> item.getId(), item -> chapterService.countChapterData(item, "all"))));
         return "admin/chapters/trash";
     }
     private Long validStoryContext(Long storyId) {

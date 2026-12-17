@@ -82,7 +82,12 @@ public class ReadingHistoryService {
 
     public void restoreReadingHistory(Long readingHistoryId) {
         ReadingHistory readingHistory = getReadingHistory(readingHistoryId);
-
+        if (readingHistory.getStory() != null && readingHistory.getStory().getDeletedAt() != null) {
+            throw new IllegalStateException("Truyện đang trong thùng rác. Hãy khôi phục truyện trước.");
+        }
+        if (readingHistory.getChapter() != null && readingHistory.getChapter().getDeletedAt() != null) {
+            throw new IllegalStateException("Chương đang trong thùng rác. Hãy khôi phục chương trước.");
+        }
         readingHistory.setDeletedAt(null);
 
         readingHistoryRepository.save(readingHistory);

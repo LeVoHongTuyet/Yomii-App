@@ -22,6 +22,10 @@
 
 
                 boolean existsByStory_Id(Long storyId);
+                List<Chapter> findByStory_Id(Long storyId);
+                long countByStory_Id(Long storyId);
+                long countByStory_IdAndDeletedAtIsNull(Long storyId);
+                long countByStory_IdAndDeletedAt(Long storyId, java.time.LocalDateTime deletedAt);
 
                 List<Chapter> findByDeletedAtIsNull();
                 List<Chapter> findByDeletedAtIsNotNull();

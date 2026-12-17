@@ -10,16 +10,23 @@
     <header th:replace="~{fragments/header :: header('Danh sách chương truyện', null, null)}"></header>
     <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
-                <div><a class="small text-decoration-none d-block mb-2" th:if="${selectedStory != null}" th:href="@{/admin/chapters}">← Tất cả truyện</a><h1 class="h4 page-heading fw-bold mb-0" th:text="${selectedStory != null} ? 'Danh sách chương truyện' : 'Chọn truyện để xem chương'">Danh sách chương truyện</h1></div>
+                <div>
+                    <a class="small text-decoration-none d-inline-block mb-2" th:if="${selectedStory != null}" th:href="@{/admin/chapters}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Tất cả truyện</a>
+                    <h1 class="h4 page-heading fw-bold mb-1" th:text="${selectedStory != null} ? 'Danh sách chương truyện' : 'Chương truyện'">Danh sách chương truyện</h1>
+                    <p class="text-secondary small mb-0" th:if="${selectedStory == null}">Chọn một truyện để xem và quản lý chương.</p>
+                </div>
                 <div class="d-flex gap-2">
                     <a class="btn btn-light bg-white border" th:href="@{/admin/chapters-trash}"><i class="bi bi-trash3" aria-hidden="true"></i><span class="ms-1">Thùng rác</span></a>
-                    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#createChapter" th:if="${selectedStory == null or selectedStory.hasChapters}">Thêm chương truyện</button>
+                    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#createChapter" th:if="${selectedStory == null or selectedStory.hasChapters}"><i class="bi bi-plus-lg" aria-hidden="true"></i><span class="ms-1">Thêm chương truyện</span></button>
                 </div>
             </div>
             <div class="alert alert-success" role="status" th:if="${successMessage != null}" th:text="${successMessage}"></div>
             <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
             <!-- Chưa chọn truyện: mỗi truyện một thẻ, bấm vào để xem chương -->
-            <div class="row g-3 mb-4" data-list-filter="Tìm tên truyện..." th:if="${selectedStory == null}">
+            <div class="card mb-3" th:if="${selectedStory == null}">
+                <div class="card-body py-3 d-flex flex-wrap align-items-center gap-2 list-toolbar" id="chapterStoryToolbar"></div>
+            </div>
+            <div class="row g-3 mb-4" data-list-filter="Tìm tên truyện..." data-list-toolbar-target="#chapterStoryToolbar" data-count-label="truyện" th:if="${selectedStory == null}">
                 <div class="col-sm-6 col-xl-4" data-filter-item th:each="story : ${stories}">
                     <a class="card story-pick h-100 text-decoration-none" th:href="@{/admin/chapters(storyId=${story.id})}">
                         <div class="card-body d-flex gap-3">
@@ -98,11 +105,18 @@
         <form class="modal-content" method="post" th:action="@{/admin/chapters/{id}/delete(id=${chapter.id})}">
             <input type="hidden" name="returnStoryId" th:value="${returnStoryId}">
             <div class="modal-header">
-                <h2 class="modal-title fs-5" th:id="|deleteChapterTitle${chapter.id}|">Xóa chương truyện</h2>
+                <h2 class="modal-title fs-5" th:id="|deleteChapterTitle${chapter.id}|">Chuyển chương vào thùng rác</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body">
-                <p>Chuyển <strong th:text="${chapter.title}"></strong> vào thùng rác?</p>
+                <p class="mb-3"><strong th:text="|Chương ${chapter.chapterNumber}: ${chapter.title}|"></strong>
+                    <span th:if="${chapter.story != null}">của truyện <strong th:text="${chapter.story.title}"></strong></span>
+                    sẽ ẩn khỏi danh sách và khỏi app.</p>
+                <th:block th:with="counts=${deleteCounts.get(chapter.id)}">
+                    <p class="fw-semibold mb-2" th:unless="${counts.isEmpty()}">Dữ liệu đi kèm cũng vào thùng rác:</p>
+                    <div th:unless="${counts.isEmpty()}"><div th:replace="~{fragments/delete-summary :: list(${counts})}"></div></div>
+                </th:block>
+                <div class="alert alert-info small mt-3 mb-0">Có thể khôi phục trong <strong>Thùng rác chương</strong>.</div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>

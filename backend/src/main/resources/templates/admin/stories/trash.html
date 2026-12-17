@@ -50,7 +50,12 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body">
-                <p>Khôi phục <strong th:text="${story.title}"></strong> về danh sách?</p>
+                <p class="mb-3">Truyện <strong th:text="${story.title}"></strong> sẽ quay về danh sách và hiện lại trên app.</p>
+                <th:block th:with="counts=${restoreCounts.get(story.id)}">
+                    <p class="fw-semibold mb-2" th:unless="${counts.isEmpty()}">Dữ liệu bị xóa cùng truyện cũng quay về:</p>
+                    <div th:unless="${counts.isEmpty()}"><div th:replace="~{fragments/delete-summary :: list(${counts})}"></div></div>
+                </th:block>
+                <p class="small text-secondary mt-3 mb-0">Mục đã xóa riêng trước đó vẫn nằm trong thùng rác.</p>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
@@ -65,12 +70,17 @@
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <form class="modal-content" method="post" th:action="@{/admin/stories/{id}/force(id=${story.id})}">
             <div class="modal-header">
-                <h2 class="modal-title fs-5" th:id="|forceStoryTitle${story.id}|">Xóa vĩnh viễn</h2>
+                <h2 class="modal-title fs-5" th:id="|forceStoryTitle${story.id}|">Xóa vĩnh viễn truyện</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body">
-                <p>Xóa vĩnh viễn <strong th:text="${story.title}"></strong>?</p>
-                <p class="small text-danger mb-0">Không thể khôi phục sau thao tác này.</p>
+                <div class="alert alert-danger mb-3"><strong>Không thể hoàn tác.</strong> Dữ liệu sẽ bị xóa khỏi database.</div>
+                <p class="mb-3">Truyện <strong th:text="${story.title}"></strong> sẽ bị xóa vĩnh viễn<span th:if="${story.coverImage != null}"> cùng ảnh bìa</span>.</p>
+                <th:block th:with="counts=${forceCounts.get(story.id)}">
+                    <p class="fw-semibold mb-2" th:unless="${counts.isEmpty()}">Dữ liệu bị xóa theo (tính cả mục trong thùng rác):</p>
+                    <div th:unless="${counts.isEmpty()}"><div th:replace="~{fragments/delete-summary :: list(${counts})}"></div></div>
+                    <p class="text-secondary mb-0" th:if="${counts.isEmpty()}">Truyện không có dữ liệu đi kèm.</p>
+                </th:block>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
