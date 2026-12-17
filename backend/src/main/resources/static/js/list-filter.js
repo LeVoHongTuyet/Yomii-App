@@ -68,7 +68,13 @@
             const control = document.createElement('button');
             control.type = 'button';
             control.className = 'btn btn-sm btn-light border';
-            control.textContent = label;
+            const arrow = document.createElement("i");
+            arrow.className = "bi " + (step < 0 ? "bi-chevron-left" : "bi-chevron-right");
+            arrow.setAttribute("aria-hidden", "true");
+            const text = document.createElement("span");
+            text.textContent = label;
+            text.className = step < 0 ? "ms-1" : "me-1";
+            if (step < 0) control.append(arrow, text); else control.append(text, arrow);
             control.addEventListener('click', function () {
                 page += step;
                 render();

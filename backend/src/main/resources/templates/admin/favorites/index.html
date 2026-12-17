@@ -13,7 +13,7 @@
                 <h1 class="h4 page-heading fw-bold mb-0">Danh sách yêu thích</h1>
                 <div class="d-flex gap-2">
                     <a class="btn btn-light bg-white border" th:href="@{/admin/favorites-trash}"><i class="bi bi-trash3" aria-hidden="true"></i><span class="ms-1">Thùng rác</span></a>
-                    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#createFavorite">Thêm yêu thích</button>
+                    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#createFavorite"><i class="bi bi-heart" aria-hidden="true"></i><span class="ms-1">Thêm yêu thích</span></button>
                 </div>
             </div>
             <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
@@ -25,7 +25,7 @@
                             <option value="desc" th:selected="${sort != 'asc'}">Lượt thích: cao đến thấp</option>
                             <option value="asc" th:selected="${sort == 'asc'}">Lượt thích: thấp đến cao</option>
                         </select>
-                        <noscript><button class="btn btn-light border" type="submit">Lọc</button></noscript>
+                        <noscript><button class="btn btn-light border" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i><span class="ms-1">Lọc</span></button></noscript>
                     </form>
                 </div>
                 <div class="table-responsive">
@@ -81,12 +81,12 @@
                             <li class="list-group-item d-flex align-items-center gap-2 px-0" data-filter-item
                                 th:if="${favorite.story != null and favorite.story.id == story.id}">
                                 <span class="me-auto text-break" th:text="${favorite.user != null ? favorite.user.username : '—'}"></span>
-                                <button type="button" class="btn btn-sm btn-light border" data-bs-toggle="modal"
-                                        th:attr="data-bs-target=|#viewFavorite${favorite.id}|">Xem</button>
-                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal"
-                                        th:attr="data-bs-target=|#editFavorite${favorite.id}|">Sửa</button>
-                                <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal"
-                                        th:attr="data-bs-target=|#deleteFavorite${favorite.id}|">Xóa</button>
+                                <button type="button" class="btn btn-sm btn-icon btn-light border" data-bs-toggle="modal"
+                                        th:attr="data-bs-target=|#viewFavorite${favorite.id}|" title="Xem chi tiết" aria-label="Xem chi tiết"><i class="bi bi-eye" aria-hidden="true"></i></button>
+                                <button type="button" class="btn btn-sm btn-icon btn-outline-primary" data-bs-toggle="modal"
+                                        th:attr="data-bs-target=|#editFavorite${favorite.id}|" title="Sửa" aria-label="Sửa"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                                <button type="button" class="btn btn-sm btn-icon btn-outline-danger" data-bs-toggle="modal"
+                                        th:attr="data-bs-target=|#deleteFavorite${favorite.id}|" title="Chuyển vào thùng rác" aria-label="Chuyển vào thùng rác"><i class="bi bi-trash3" aria-hidden="true"></i></button>
                             </li>
                         </th:block>
                     </ul>
@@ -118,7 +118,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
-                <button type="submit" class="btn btn-danger">Xóa</button>
+                <button type="submit" class="btn btn-danger"><i class="bi bi-trash3" aria-hidden="true"></i><span class="ms-1">Xóa</span></button>
             </div>
         </form>
     </div>

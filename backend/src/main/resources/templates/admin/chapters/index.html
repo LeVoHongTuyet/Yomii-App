@@ -49,6 +49,7 @@
                     <div>
                         <h2 class="h3 fw-bold mb-2" th:text="${selectedStory.title}"></h2>
                         <span class="badge bg-brand-soft" th:text="${selectedStory.type == 'NOVEL'} ? 'Truyện chữ' : 'Truyện tranh'"></span>
+                        <span class="badge" th:classappend="${selectedStory.status == 'Hoàn thành'} ? 'badge-soft-success' : 'badge-soft-warning'" th:text="${selectedStory.status}"></span>
                         <span class="badge text-bg-warning" th:unless="${selectedStory.hasChapters}">Truyện ngắn · 1 tập</span>
                         <p class="small text-secondary mt-2 mb-0" th:unless="${selectedStory.hasChapters}">Truyện này chỉ có một phần nên không thêm chương. Bấm <strong th:text="${selectedStory.type == 'NOVEL'} ? 'Sửa' : 'Trang ảnh'"></strong> để nhập nội dung.</p>
                         <span class="small text-secondary ms-2" th:if="${selectedStory.authorName != null}" th:text="${selectedStory.authorName}"></span>
@@ -70,14 +71,14 @@
                             <td th:text="${chapter.title}"></td>
                             <td th:text="${chapter.chapterNumber}"></td>
                             <td th:text="${chapter.published == true ? 'Đã đăng' : 'Bản nháp'}"></td>
-                            <td class="actions text-end"><div class="d-inline-flex gap-2">
-                                <a class="btn btn-sm btn-light border" th:if="${chapter.story != null and chapter.story.type == 'COMIC'}" th:href="@{/admin/pages(chapterId=${chapter.id})}">Trang ảnh</a>
-                                <button type="button" class="btn btn-sm btn-light border" data-bs-toggle="modal"
-                                        th:attr="data-bs-target=|#viewChapter${chapter.id}|">Xem</button>
-                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal"
-                                        th:attr="data-bs-target=|#editChapter${chapter.id}|">Sửa</button>
-                                <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" th:if="${chapter.story == null or chapter.story.hasChapters}"
-                                        th:attr="data-bs-target=|#deleteChapter${chapter.id}|">Xóa</button>
+                            <td class="actions text-end"><div class="d-inline-flex gap-1">
+                                <a class="btn btn-sm btn-light border" th:if="${chapter.story != null and chapter.story.type == 'COMIC'}" th:href="@{/admin/pages(chapterId=${chapter.id})}"><i class="bi bi-images" aria-hidden="true"></i><span class="ms-1">Trang ảnh</span></a>
+                                <button type="button" class="btn btn-sm btn-icon btn-light border" data-bs-toggle="modal"
+                                        th:attr="data-bs-target=|#viewChapter${chapter.id}|" title="Xem chi tiết" aria-label="Xem chi tiết"><i class="bi bi-eye" aria-hidden="true"></i></button>
+                                <button type="button" class="btn btn-sm btn-icon btn-outline-primary" data-bs-toggle="modal"
+                                        th:attr="data-bs-target=|#editChapter${chapter.id}|" title="Sửa" aria-label="Sửa"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                                <button type="button" class="btn btn-sm btn-icon btn-outline-danger" data-bs-toggle="modal" th:if="${chapter.story == null or chapter.story.hasChapters}"
+                                        th:attr="data-bs-target=|#deleteChapter${chapter.id}|" title="Chuyển vào thùng rác" aria-label="Chuyển vào thùng rác"><i class="bi bi-trash3" aria-hidden="true"></i></button>
                             </div></td>
                         </tr>
                         <tr th:if="${#lists.isEmpty(chapters)}">
@@ -120,7 +121,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
-                <button type="submit" class="btn btn-danger">Xóa</button>
+                <button type="submit" class="btn btn-danger"><i class="bi bi-trash3" aria-hidden="true"></i><span class="ms-1">Xóa</span></button>
             </div>
         </form>
     </div>
@@ -128,6 +129,7 @@
 <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
 <script th:src="@{/js/list-filter.js}" defer></script>
 <script th:src="@{/js/novels.js}"></script>
+<script th:src="@{/js/chapter-confirm.js}" defer></script>
 
 
 </body>

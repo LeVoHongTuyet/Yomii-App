@@ -89,7 +89,7 @@
                   <td class="text-end fw-semibold" th:text="${story.viewCount == null ? 0 : #numbers.formatInteger(story.viewCount, 1, 'POINT')}"></td>
                   <td class="text-end actions">
                     <a class="btn btn-sm btn-light border" th:if="${story.hasChapters}" th:href="@{/admin/chapters(storyId=${story.id})}"><i class="bi bi-list-ol" aria-hidden="true"></i><span class="ms-1">Chương</span></a>
-                    <a class="btn btn-sm btn-light border" th:unless="${story.hasChapters}" th:href="@{/admin/stories}"><i class="bi bi-file-text" aria-hidden="true"></i><span class="ms-1">Quản lý</span></a>
+                    <a class="btn btn-sm btn-light border" th:unless="${story.hasChapters}" th:href="@{/admin/chapters(storyId=${story.id})}"><i class="bi bi-file-text" aria-hidden="true"></i><span class="ms-1">Nội dung</span></a>
                   </td>
                 </tr>
                 <tr th:if="${#lists.isEmpty(recentStories)}"><td colspan="4" class="text-center text-secondary py-5">Chưa có truyện.</td></tr>
@@ -105,9 +105,9 @@
               <h2 class="h6 fw-semibold mb-0" id="topStoriesHeading">Xem nhiều nhất</h2>
             </div>
             <ol class="list-group list-group-flush rank-list">
-              <li class="list-group-item d-flex align-items-center gap-3 py-2" th:each="story, row : ${topStories}">
+              <li class="list-group-item list-group-item-action position-relative d-flex align-items-center gap-3 py-2" th:each="story, row : ${topStories}">
                 <span class="rank" th:classappend="${row.index < 3 ? 'rank-top' : ''}" th:text="${row.count}"></span>
-                <span class="flex-grow-1 text-truncate" th:text="${story.title}"></span>
+                <a class="flex-grow-1 text-truncate text-decoration-none text-dark stretched-link" th:href="@{/admin/chapters(storyId=${story.id})}" th:text="${story.title}"></a>
                 <span class="small text-secondary text-nowrap"><i class="bi bi-eye" aria-hidden="true"></i>
                   <span th:text="${story.viewCount == null ? 0 : #numbers.formatInteger(story.viewCount, 1, 'POINT')}"></span></span>
               </li>

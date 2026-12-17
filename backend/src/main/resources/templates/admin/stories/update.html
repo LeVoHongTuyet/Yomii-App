@@ -25,8 +25,10 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label" th:for="|editStorycoverImage${story.id}|">Ảnh bìa</label>
-                        <img th:if="${not #strings.isEmpty(story.coverImage)}" th:src="@{${story.coverImage}}" alt="Ảnh bìa" loading="lazy" style="display:block;max-width:100%;max-height:180px;margin-bottom:12px;">
-                        <input class="form-control" th:id="|editStorycoverImage${story.id}|" name="coverFile" type="file" accept="image/jpeg,image/png">
+                        <div class="image-preview" data-image-preview>
+                            <img th:if="${not #strings.isEmpty(story.coverImage)}" th:src="@{${story.coverImage}}" alt="Ảnh bìa" loading="lazy">
+                        </div>
+                        <input class="form-control" th:id="|editStorycoverImage${story.id}|" name="coverFile" type="file" accept="image/jpeg,image/png" data-image-preview-input>
                         <div class="form-text">Để trống để giữ ảnh hiện tại. Ảnh mới phải là JPG hoặc PNG, tối đa 5 MB.</div>
                     </div>
                     <div class="mb-3">
@@ -56,7 +58,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
-                <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+                <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i><span class="ms-1">Lưu thay đổi</span></button>
             </div>
         </form>
     </div>

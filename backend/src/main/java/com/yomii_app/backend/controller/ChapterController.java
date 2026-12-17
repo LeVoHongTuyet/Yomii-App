@@ -44,11 +44,11 @@ public class ChapterController {
                     chapterService.createChapter(request);
                     boolean empty = request.getContent() == null || request.getContent().isBlank();
                     redirectAttributes.addFlashAttribute("successMessage",
-                            empty ? "Đã lưu chương truyện, chưa có ảnh hay nội dung nào." : "Đã lưu chương truyện.");
+                            (empty ? "Đã lưu chương truyện, chưa có ảnh hay nội dung nào." : "Đã lưu chương truyện.") + reopenNote(request));
                 } else {
                     chapterWithPagesService.create(request, images);
                     redirectAttributes.addFlashAttribute("successMessage",
-                            "Đã lưu chương truyện và " + images.size() + " ảnh.");
+                            "Đã lưu chương truyện và " + images.size() + " ảnh." + reopenNote(request));
                 }
                 return chapterListRedirect(returnStoryId);
             } catch (IllegalArgumentException | IllegalStateException e) {
@@ -59,6 +59,11 @@ public class ChapterController {
         }
         model.addAttribute("openModal", "createChapter");
         return getChapters(validStoryContext(returnStoryId), model);
+    }
+
+    private static String reopenNote(ChapterCreationRequest request) {
+        return Boolean.TRUE.equals(request.getConfirmCompleted()) && Boolean.TRUE.equals(request.getReopenStory())
+                ? " Truyện đã chuyển về Đang cập nhật." : "";
     }
 
     //mở trang danh sách

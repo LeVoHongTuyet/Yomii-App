@@ -90,6 +90,6 @@ class AdminLayoutTests {
         String html = mvc.perform(get("/admin/")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertTrue(html.contains("Truyện từ database"));
         assertTrue(html.contains("href=" + Q + "/admin/chapters?storyId=7" + Q));
-        assertFalse(html.contains("storyId=8"));
+        assertTrue(html.contains("href=" + Q + "/admin/chapters?storyId=8" + Q));
     }
 }

@@ -85,8 +85,12 @@ public class CategoryController {
 
     //xóa mềm
     @PostMapping("/admin/categories/{categoryId}/delete")
-    public String deleteSoftCategory(@PathVariable("categoryId") Long categoryId) {
-        categoryService.deleteCategory(categoryId);
+    public String deleteSoftCategory(@PathVariable("categoryId") Long categoryId, RedirectAttributes redirectAttributes) {
+        try {
+            categoryService.deleteCategory(categoryId);
+        } catch (IllegalStateException e) {
+            redirectAttributes.addFlashAttribute("formError", e.getMessage());
+        }
         return "redirect:/admin/categories";
     }
 

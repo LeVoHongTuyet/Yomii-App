@@ -77,19 +77,19 @@
                                 <div class="d-flex gap-1">
                                     <form method="post" th:action="@{/admin/pages/{id}/move(id=${chapterPage.id})}">
                                         <input type="hidden" name="direction" value="up">
-                                        <button type="submit" class="btn btn-sm btn-light border" th:disabled="${pageIndex.first}" aria-label="Đưa trang lên">←</button>
+                                        <button type="submit" class="btn btn-sm btn-light border" th:disabled="${pageIndex.first}" aria-label="Đưa trang lên"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
                                     </form>
                                     <form method="post" th:action="@{/admin/pages/{id}/move(id=${chapterPage.id})}">
                                         <input type="hidden" name="direction" value="down">
-                                        <button type="submit" class="btn btn-sm btn-light border" th:disabled="${pageIndex.last}" aria-label="Đưa trang xuống">→</button>
+                                        <button type="submit" class="btn btn-sm btn-light border" th:disabled="${pageIndex.last}" aria-label="Đưa trang xuống"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
                                     </form>
                                 </div>
                             </div>
                             <div class="d-flex gap-2">
                                 <button type="button" class="btn btn-sm btn-outline-primary flex-fill" data-bs-toggle="modal"
-                                        th:attr="data-bs-target=|#editChapterPage${chapterPage.id}|">Sửa</button>
+                                        th:attr="data-bs-target=|#editChapterPage${chapterPage.id}|"><i class="bi bi-pencil" aria-hidden="true"></i><span class="ms-1">Sửa</span></button>
                                 <button type="button" class="btn btn-sm btn-outline-danger flex-fill" data-bs-toggle="modal"
-                                        th:attr="data-bs-target=|#deleteChapterPage${chapterPage.id}|">Xóa</button>
+                                        th:attr="data-bs-target=|#deleteChapterPage${chapterPage.id}|"><i class="bi bi-trash3" aria-hidden="true"></i><span class="ms-1">Xóa</span></button>
                             </div>
                         </div>
                     </div>
@@ -120,7 +120,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
-                <button type="submit" class="btn btn-danger">Xóa</button>
+                <button type="submit" class="btn btn-danger"><i class="bi bi-trash3" aria-hidden="true"></i><span class="ms-1">Xóa</span></button>
             </div>
         </form>
     </div>
@@ -128,6 +128,7 @@
 <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
 <script th:src="@{/js/list-filter.js}" defer></script>
 <script th:src="@{/js/pages.js}" defer></script>
+<script th:src="@{/js/image-preview.js}" defer></script>
 
 </body>
 </html>

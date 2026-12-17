@@ -9,28 +9,51 @@
   <div class="workspace">
     <header th:replace="~{fragments/header :: header('Thùng rác bình luận', 'Bình luận', '/admin/comments')}"></header>
     <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
-            <a class="small text-decoration-none d-inline-block mb-3" th:href="@{/admin/comments}">Quay lại danh sách bình luận</a>
-            <h1 class="h4 page-heading fw-bold mb-4">Thùng rác bình luận</h1>
-            <div th:if="${formError}" class="alert alert-danger" role="alert" th:text="${formError}"></div>
-            <section class="card" aria-label="bình luận đã xóa">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+                <div>
+                    <a class="small text-decoration-none d-inline-block mb-2" th:href="@{/admin/comments}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Bình luận</a>
+                    <h1 class="h4 page-heading fw-bold mb-1">Thùng rác bình luận</h1>
+                    <p class="text-secondary small mb-0">Mục trong thùng rác không hiện trên app. Khôi phục để dùng lại, hoặc xóa vĩnh viễn.</p>
+                </div>
+            </div>
+            <div class="alert alert-success" role="status" th:if="${successMessage != null}" th:text="${successMessage}"></div>
+            <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
+            <section class="card" data-list-filter="Tìm người dùng, truyện, nội dung..." data-page-size="10" aria-label="bình luận đã xóa">
+                <div class="card-body border-bottom d-flex flex-wrap align-items-center gap-2 list-toolbar" data-list-toolbar th:unless="${#lists.isEmpty(comments)}"></div>
                 <div class="table-responsive">
-                    <table class="table align-middle mb-0">
+                    <table class="table table-hover align-middle mb-0 story-table">
                         <caption class="visually-hidden">bình luận đã xóa</caption>
-                        <thead><tr><th scope="col">bình luận</th><th scope="col">Ngày xóa</th><th scope="col" class="text-end">Thao tác</th></tr></thead>
+                        <thead><tr>
+                            <th scope="col">Người dùng</th>
+                            <th scope="col">Truyện</th>
+                            <th scope="col">Bình luận</th>
+                            <th scope="col">Ngày xóa</th>
+                            <th scope="col" class="text-end">Thao tác</th>
+                        </tr></thead>
                         <tbody>
                         <tr th:each="comment : ${comments}">
-                            <td th:text="${comment.content}"></td>
-                            <td class="text-secondary text-nowrap" th:text="${#temporals.format(comment.deletedAt, 'dd/MM/yyyy HH:mm')}"></td>
-                            <td class="actions text-end"><div class="d-inline-flex gap-2">
-                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" th:attr="data-bs-target=|#restoreComment${comment.id}|">Khôi phục</button>
-                                <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" th:attr="data-bs-target=|#forceComment${comment.id}|">Xóa vĩnh viễn</button>
+                            <td><div th:replace="~{fragments/cells :: user(${comment.user})}"></div></td>
+                            <td><div th:replace="~{fragments/cells :: story(${comment.story}, null)}"></div><span class="badge badge-soft-warning mt-1" th:if="${comment.story != null and comment.story.deletedAt != null}"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Truyện đang trong thùng rác</span></td>
+                            <td><div class="text-clamp-2" th:text="${comment.content}"></div></td>
+                            <td class="text-nowrap"><div class="text-dark" th:text="${#temporals.format(comment.deletedAt, 'dd/MM/yyyy')}"></div><div class="small text-secondary" th:text="${#temporals.format(comment.deletedAt, 'HH:mm')}"></div></td>
+                            <td class="actions text-end"><div class="d-inline-flex gap-1">
+                                <button type="button" class="btn btn-sm btn-icon btn-outline-primary" data-bs-toggle="modal" th:attr="data-bs-target=|#restoreComment${comment.id}|" title="Khôi phục" aria-label="Khôi phục"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button>
+                                <button type="button" class="btn btn-sm btn-icon btn-outline-danger" data-bs-toggle="modal" th:attr="data-bs-target=|#forceComment${comment.id}|" title="Xóa vĩnh viễn" aria-label="Xóa vĩnh viễn"><i class="bi bi-x-octagon" aria-hidden="true"></i></button>
                             </div></td>
                         </tr>
-                        <tr th:if="${#lists.isEmpty(comments)}"><td colspan="3" class="text-center text-secondary py-4">Thùng rác trống.</td></tr>
+                        <tr th:if="${#lists.isEmpty(comments)}">
+                            <td colspan="5" class="text-center text-secondary py-5">
+                                <span class="trash-empty mb-3"><i class="bi bi-trash3" aria-hidden="true"></i></span>
+                                <div class="fw-semibold text-dark">Thùng rác trống</div>
+                                <div class="small">Mục bình luận bị xóa sẽ nằm ở đây.</div>
+                            </td>
+                        </tr>
                         </tbody>
                     </table>
                 </div>
-                <div class="px-3 py-3 border-top small text-secondary" th:text="|${#lists.size(comments)} bình luận đã xóa|"></div>
+                <div class="px-3 py-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-2" data-list-footer>
+                    <span class="small text-secondary" th:text="|${#lists.size(comments)} bình luận trong thùng rác|"></span>
+                </div>
             </section>
             <footer th:replace="~{fragments/footer :: footer}"></footer>
         </main>
@@ -50,7 +73,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
-                <button type="submit" class="btn btn-primary">Khôi phục</button>
+                <button type="submit" class="btn btn-primary"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span class="ms-1">Khôi phục</span></button>
             </div>
         </form>
     </div>
@@ -70,11 +93,12 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
-                <button type="submit" class="btn btn-danger">Xóa vĩnh viễn</button>
+                <button type="submit" class="btn btn-danger"><i class="bi bi-x-octagon" aria-hidden="true"></i><span class="ms-1">Xóa vĩnh viễn</span></button>
             </div>
         </form>
     </div>
 </div>
 <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+<script th:src="@{/js/list-filter.js}" defer></script>
 </body>
 </html>

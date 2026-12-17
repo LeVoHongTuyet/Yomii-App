@@ -6,18 +6,19 @@
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <form class="modal-content" data-chapter-content method="post" enctype="multipart/form-data" th:action="@{/admin/chapters(_csrf=${_csrf != null ? _csrf.token : null})}">
             <input type="hidden" name="returnStoryId" th:value="${returnStoryId}">
+            <input type="hidden" name="confirmCompleted" value="false" data-confirm-completed>
             <div class="modal-header">
                 <h2 class="modal-title fs-5" id="createChapterTitle">Thêm chương truyện</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
-            <div class="modal-body">
+            <div class="modal-body" data-chapter-main>
                 <div class="alert alert-success" role="status" th:if="${openModal == 'createChapter' and successMessage != null}" th:text="${successMessage}"></div>
                 <div class="alert alert-danger" role="alert" th:if="${openModal == 'createChapter' and formError != null}" th:text="${formError}"></div>
                     <div class="mb-3">
                         <label class="form-label" for="createChapterstoryId">Truyện</label>
                         <select class="form-select" id="createChapterstoryId" name="storyId" required>
                             <option value="" disabled th:selected="${createForm.storyId == null}">Chọn truyện</option>
-                            <option th:each="choice : ${stories}" th:if="${choice.hasChapters}" th:value="${choice.id}" th:attr="data-story-type=${choice.type}" th:text="${choice.title}" th:selected="${createForm.storyId != null and choice.id == createForm.storyId}"></option>
+                            <option th:each="choice : ${stories}" th:if="${choice.hasChapters}" th:value="${choice.id}" th:attr="data-story-type=${choice.type},data-story-status=${choice.status}" th:text="${choice.title}" th:selected="${createForm.storyId != null and choice.id == createForm.storyId}"></option>
                         </select>
                     </div>
                     <div class="mb-3">
@@ -48,9 +49,33 @@
                         </select>
                     </div>
             </div>
-            <div class="modal-footer">
+            <div class="modal-footer" data-chapter-main>
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
-                <button type="submit" class="btn btn-primary">Lưu</button>
+                <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i><span class="ms-1">Lưu</span></button>
+            </div>
+            <!-- Bước xác nhận khi truyện đã hoàn thành -->
+            <div class="modal-body text-center py-4" data-completed-confirm hidden>
+                <span class="confirm-icon mb-3"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></span>
+                <h3 class="h5 fw-bold mb-2">Truyện đã hoàn thành</h3>
+                <p class="text-secondary mb-3"><strong class="text-dark" data-completed-title></strong> đang ở trạng thái Hoàn thành.
+                    Bạn vẫn muốn thêm chương này?</p>
+                <fieldset class="text-start">
+                    <legend class="form-label mb-2">Bạn có muốn chuyển trạng thái truyện không?</legend>
+                    <label class="form-check choice-card mb-2">
+                        <input class="form-check-input" type="radio" name="reopenStory" value="false" checked>
+                        <span class="fw-semibold d-block">Giữ "Hoàn thành"</span>
+                        <span class="small text-secondary">Bổ sung chương còn thiếu hoặc ngoại truyện.</span>
+                    </label>
+                    <label class="form-check choice-card mb-0">
+                        <input class="form-check-input" type="radio" name="reopenStory" value="true">
+                        <span class="fw-semibold d-block">Chuyển về "Đang cập nhật"</span>
+                        <span class="small text-secondary">Truyện sẽ ra tiếp chương mới.</span>
+                    </label>
+                </fieldset>
+            </div>
+            <div class="modal-footer justify-content-center" data-completed-confirm hidden>
+                <button type="button" class="btn btn-light border" data-completed-back><i class="bi bi-arrow-left" aria-hidden="true"></i><span class="ms-1">Quay lại</span></button>
+                <button type="button" class="btn btn-primary" data-completed-ok><i class="bi bi-plus-lg" aria-hidden="true"></i><span class="ms-1">Vẫn thêm chương</span></button>
             </div>
         </form>
     </div>

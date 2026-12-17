@@ -4,6 +4,7 @@ import com.yomii_app.backend.dto.request.ChapterCreationRequest;
 import com.yomii_app.backend.dto.request.ChapterUpdateRequest;
 import com.yomii_app.backend.entity.Chapter;
 import com.yomii_app.backend.entity.ChapterPage;
+import com.yomii_app.backend.entity.Story;
 import com.yomii_app.backend.repository.ChapterRepository;
 import com.yomii_app.backend.repository.ChapterPageRepository;
 import com.yomii_app.backend.repository.ReadingHistoryRepository;
@@ -43,6 +44,13 @@ public class ChapterService {
         validateChapter(request.getStoryId(), request.getTitle(), request.getChapterNumber(), request.getPublished());
         if (!storyService.getStory(request.getStoryId()).getHasChapters()) {
             throw new IllegalArgumentException("Truyện 1 tập chỉ có một nội dung, không thêm chương được.");
+        }
+        Story target = storyService.getStory(request.getStoryId());
+        if ("Hoàn thành".equals(target.getStatus()) && !Boolean.TRUE.equals(request.getConfirmCompleted())) {
+            throw new IllegalStateException("Truyện \"" + target.getTitle() + "\" đã hoàn thành. Hãy xác nhận trước khi thêm chương.");
+        }
+        if ("Hoàn thành".equals(target.getStatus()) && Boolean.TRUE.equals(request.getReopenStory())) {
+            target.setStatus("Đang cập nhật");
         }
         validateChapterContent(request.getStoryId(), request.getContent(), request.getPublished());
         validateUniqueChapterNumber(request.getStoryId(), request.getChapterNumber(), null);

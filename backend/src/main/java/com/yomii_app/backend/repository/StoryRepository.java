@@ -48,6 +48,9 @@ public interface StoryRepository extends JpaRepository<Story, Long>,
 
     boolean existsByCategories_Id(Long categoryId);
 
+    // Số truyện chưa bị xóa đang gắn thể loại này
+    long countByCategories_IdAndDeletedAtIsNull(Long categoryId);
+
     // Số truyện đang dùng của từng thể loại: mỗi dòng là [id thể loại, số truyện]
     @Query("select c.id, count(s) from Story s join s.categories c where s.deletedAt is null group by c.id")
     List<Object[]> countStoriesPerCategory();

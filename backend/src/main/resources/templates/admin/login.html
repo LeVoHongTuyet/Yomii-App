@@ -1,26 +1,71 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head('Đăng nhập')}"></head>
-<body class="bg-light">
-<main class="container min-vh-100 d-flex align-items-center justify-content-center py-4">
-  <section class="card shadow-sm w-100 p-4" style="max-width: 420px" aria-labelledby="loginTitle">
-    <div class="small text-primary fw-bold mb-2">YOMII ADMIN</div>
-    <h1 id="loginTitle" class="h4 fw-bold mb-2">Đăng nhập quản trị</h1>
-    <p class="text-secondary small mb-4">Đăng nhập bằng tài khoản quản trị của bạn.</p>
-    <div th:if="${param.error != null}" class="alert alert-danger" role="alert">Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản không có quyền quản trị.</div>
-    <div th:if="${param.logout != null}" class="alert alert-success" role="status">Bạn đã đăng xuất.</div>
-    <form method="post" th:action="@{/admin/login}">
-      <div class="mb-3">
-        <label for="username" class="form-label">Tên đăng nhập</label>
-        <input id="username" name="username" class="form-control" autocomplete="username" maxlength="30" required autofocus>
+<body class="login-page">
+<main class="min-vh-100 d-flex align-items-center justify-content-center p-3">
+  <div class="login-shell card overflow-hidden w-100">
+    <div class="row g-0">
+      <!-- Cột thương hiệu, ẩn trên màn hình nhỏ -->
+      <div class="col-lg-5 login-brand d-none d-lg-flex flex-column justify-content-between p-5">
+        <div class="d-flex align-items-center gap-3">
+          <span class="avatar rounded-3 bg-white bg-opacity-10 fs-4"><i class="bi bi-book-half" aria-hidden="true"></i></span>
+          <div><div class="fs-3 fw-bold lh-1">yomii~</div><div class="small text-white-50 mt-1">Admin</div></div>
+        </div>
+        <div>
+          <h2 class="h3 fw-bold text-white mb-3">Quản lý truyện tranh và truyện chữ ở một nơi.</h2>
+          <ul class="list-unstyled login-points mb-0">
+            <li><i class="bi bi-journal-text" aria-hidden="true"></i>Truyện, chương và trang ảnh</li>
+            <li><i class="bi bi-people" aria-hidden="true"></i>Người dùng và bình luận</li>
+            <li><i class="bi bi-bar-chart" aria-hidden="true"></i>Lượt xem và hoạt động người đọc</li>
+          </ul>
+        </div>
+        <div class="small text-white-50">© 2026 Yomii</div>
       </div>
-      <div class="mb-4">
-        <label for="password" class="form-label">Mật khẩu</label>
-        <input id="password" name="password" type="password" class="form-control" autocomplete="current-password" required>
+      <!-- Cột form -->
+      <div class="col-lg-7 d-flex align-items-center">
+        <section class="login-form w-100 mx-auto p-4 p-sm-5" aria-labelledby="loginTitle">
+          <div class="d-flex d-lg-none align-items-center gap-2 mb-4">
+            <span class="avatar rounded-3 login-mark"><i class="bi bi-book-half" aria-hidden="true"></i></span>
+            <span class="fs-4 fw-bold text-brand">yomii~</span>
+          </div>
+          <h1 id="loginTitle" class="h3 fw-bold mb-1">Đăng nhập</h1>
+          <p class="text-secondary mb-4">Dùng tài khoản quản trị để vào trang quản lý.</p>
+          <div th:if="${param.error != null}" class="alert alert-danger d-flex gap-2 align-items-start small" role="alert">
+            <i class="bi bi-exclamation-circle mt-1" aria-hidden="true"></i>
+            <span>Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản không có quyền quản trị.</span>
+          </div>
+          <div th:if="${param.logout != null}" class="alert alert-success d-flex gap-2 align-items-center small" role="status">
+            <i class="bi bi-check-circle" aria-hidden="true"></i><span>Bạn đã đăng xuất.</span>
+          </div>
+          <form method="post" th:action="@{/admin/login}">
+            <div class="mb-3">
+              <label for="username" class="form-label">Tên đăng nhập</label>
+              <div class="input-group login-input">
+                <span class="input-group-text"><i class="bi bi-person" aria-hidden="true"></i></span>
+                <input id="username" name="username" class="form-control" autocomplete="username" maxlength="30"
+                       placeholder="Nhập tên đăng nhập" required autofocus>
+              </div>
+            </div>
+            <div class="mb-4">
+              <label for="password" class="form-label">Mật khẩu</label>
+              <div class="input-group login-input">
+                <span class="input-group-text"><i class="bi bi-lock" aria-hidden="true"></i></span>
+                <input id="password" name="password" type="password" class="form-control" autocomplete="current-password"
+                       placeholder="Nhập mật khẩu" required>
+                <button class="btn" type="button" id="togglePassword" aria-label="Hiện mật khẩu" aria-pressed="false">
+                  <i class="bi bi-eye" aria-hidden="true"></i>
+                </button>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+              <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Đăng nhập
+            </button>
+          </form>
+        </section>
       </div>
-      <button type="submit" class="btn btn-primary w-100">Đăng nhập</button>
-    </form>
-  </section>
+    </div>
+  </div>
 </main>
+<script th:src="@{/js/login.js}" defer></script>
 </body>
 </html>

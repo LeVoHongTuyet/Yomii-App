@@ -9,32 +9,51 @@
   <div class="workspace">
     <header th:replace="~{fragments/header :: header('Thùng rác truyện', 'Truyện', '/admin/stories')}"></header>
     <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
-            <a class="small text-decoration-none d-inline-block mb-3" th:href="@{/admin/stories}">Quay lại danh sách truyện</a>
-            <h1 class="h4 page-heading fw-bold mb-4">Thùng rác truyện</h1>
-            <div th:if="${formError}" class="alert alert-danger" role="alert" th:text="${formError}"></div>
-            <section class="card" aria-label="truyện đã xóa">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+                <div>
+                    <a class="small text-decoration-none d-inline-block mb-2" th:href="@{/admin/stories}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Truyện</a>
+                    <h1 class="h4 page-heading fw-bold mb-1">Thùng rác truyện</h1>
+                    <p class="text-secondary small mb-0">Mục trong thùng rác không hiện trên app. Khôi phục để dùng lại, hoặc xóa vĩnh viễn.</p>
+                </div>
+            </div>
+            <div class="alert alert-success" role="status" th:if="${successMessage != null}" th:text="${successMessage}"></div>
+            <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
+            <section class="card" data-list-filter="Tìm tên truyện..." data-page-size="10" aria-label="truyện đã xóa">
+                <div class="card-body border-bottom d-flex flex-wrap align-items-center gap-2 list-toolbar" data-list-toolbar th:unless="${#lists.isEmpty(stories)}"></div>
                 <div class="table-responsive">
-                    <table class="table align-middle mb-0">
+                    <table class="table table-hover align-middle mb-0 story-table">
                         <caption class="visually-hidden">truyện đã xóa</caption>
-                        <thead><tr><th scope="col">truyện</th><th scope="col">Thể loại</th><th scope="col">Ngày xóa</th><th scope="col" class="text-end">Thao tác</th></tr></thead>
+                        <thead><tr>
+                            <th scope="col">Truyện</th>
+                            <th scope="col">Loại truyện</th>
+                            <th scope="col">Dữ liệu đi kèm</th>
+                            <th scope="col">Ngày xóa</th>
+                            <th scope="col" class="text-end">Thao tác</th>
+                        </tr></thead>
                         <tbody>
                         <tr th:each="story : ${stories}">
-                            <td th:text="${story.title}"></td>
-                            <td><div class="d-flex flex-wrap gap-1">
-                                <span class="badge bg-brand-soft text-dark" th:each="category : ${story.categories}" th:text="${category.name}"></span>
-                                <span class="text-secondary small" th:if="${#sets.isEmpty(story.categories)}">Chưa phân loại</span>
-                            </div></td>
-                            <td class="text-secondary text-nowrap" th:text="${#temporals.format(story.deletedAt, 'dd/MM/yyyy HH:mm')}"></td>
-                            <td class="actions text-end"><div class="d-inline-flex gap-2">
-                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" th:attr="data-bs-target=|#restoreStory${story.id}|">Khôi phục</button>
-                                <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" th:attr="data-bs-target=|#forceStory${story.id}|">Xóa vĩnh viễn</button>
+                            <td><div th:replace="~{fragments/cells :: story(${story}, ${#strings.isEmpty(story.authorName) ? 'Chưa rõ tác giả' : story.authorName})}"></div></td>
+                            <td><span class="type-badge" th:classappend="${story.type == 'NOVEL'} ? 'type-novel' : 'type-comic'"><i class="bi" th:classappend="${story.type == 'NOVEL'} ? 'bi-journal-text' : 'bi-images'" aria-hidden="true"></i><span th:text="${story.type == 'NOVEL'} ? 'Truyện chữ' : 'Truyện tranh'"></span></span></td>
+                            <td><th:block th:with="counts=${restoreCounts.get(story.id)}"><div class="d-flex flex-wrap gap-1" th:unless="${counts.isEmpty()}"><span class="badge badge-soft-muted" th:each="entry : ${counts}" th:text="|${entry.value} ${#strings.toLowerCase(entry.key)}|"></span></div><span class="small text-secondary" th:if="${counts.isEmpty()}">Không có</span></th:block></td>
+                            <td class="text-nowrap"><div class="text-dark" th:text="${#temporals.format(story.deletedAt, 'dd/MM/yyyy')}"></div><div class="small text-secondary" th:text="${#temporals.format(story.deletedAt, 'HH:mm')}"></div></td>
+                            <td class="actions text-end"><div class="d-inline-flex gap-1">
+                                <button type="button" class="btn btn-sm btn-icon btn-outline-primary" data-bs-toggle="modal" th:attr="data-bs-target=|#restoreStory${story.id}|" title="Khôi phục" aria-label="Khôi phục"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button>
+                                <button type="button" class="btn btn-sm btn-icon btn-outline-danger" data-bs-toggle="modal" th:attr="data-bs-target=|#forceStory${story.id}|" title="Xóa vĩnh viễn" aria-label="Xóa vĩnh viễn"><i class="bi bi-x-octagon" aria-hidden="true"></i></button>
                             </div></td>
                         </tr>
-                        <tr th:if="${#lists.isEmpty(stories)}"><td colspan="4" class="text-center text-secondary py-4">Thùng rác trống.</td></tr>
+                        <tr th:if="${#lists.isEmpty(stories)}">
+                            <td colspan="5" class="text-center text-secondary py-5">
+                                <span class="trash-empty mb-3"><i class="bi bi-trash3" aria-hidden="true"></i></span>
+                                <div class="fw-semibold text-dark">Thùng rác trống</div>
+                                <div class="small">Mục truyện bị xóa sẽ nằm ở đây.</div>
+                            </td>
+                        </tr>
                         </tbody>
                     </table>
                 </div>
-                <div class="px-3 py-3 border-top small text-secondary" th:text="|${#lists.size(stories)} truyện đã xóa|"></div>
+                <div class="px-3 py-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-2" data-list-footer>
+                    <span class="small text-secondary" th:text="|${#lists.size(stories)} truyện trong thùng rác|"></span>
+                </div>
             </section>
             <footer th:replace="~{fragments/footer :: footer}"></footer>
         </main>
@@ -59,7 +78,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
-                <button type="submit" class="btn btn-primary">Khôi phục</button>
+                <button type="submit" class="btn btn-primary"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span class="ms-1">Khôi phục</span></button>
             </div>
         </form>
     </div>
@@ -84,11 +103,12 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
-                <button type="submit" class="btn btn-danger">Xóa vĩnh viễn</button>
+                <button type="submit" class="btn btn-danger"><i class="bi bi-x-octagon" aria-hidden="true"></i><span class="ms-1">Xóa vĩnh viễn</span></button>
             </div>
         </form>
     </div>
 </div>
 <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+<script th:src="@{/js/list-filter.js}" defer></script>
 </body>
 </html>

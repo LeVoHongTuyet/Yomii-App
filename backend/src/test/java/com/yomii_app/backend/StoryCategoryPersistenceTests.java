@@ -94,8 +94,8 @@ class StoryCategoryPersistenceTests {
         assertEquals(Set.of(active), service.getSelectableCategories().stream()
                 .map(Category::getId).collect(java.util.stream.Collectors.toSet()));
         create(Set.of(active));
-        categoryService.deleteCategory(active);
-        assertThrows(IllegalStateException.class, () -> categoryService.deleteForceCategory(active));
+        assertThrows(IllegalStateException.class, () -> categoryService.deleteCategory(active));
+        assertNull(categories.findById(active).orElseThrow().getDeletedAt());
         assertTrue(categories.existsById(active));
     }
 }

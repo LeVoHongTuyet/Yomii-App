@@ -78,6 +78,11 @@ public class CategoryService {
 
     public void deleteCategory(Long categoryId){
         Category category = getCategory(categoryId);
+        long used = storyRepository.countByCategories_IdAndDeletedAtIsNull(categoryId);
+        if (used > 0) {
+            throw new IllegalStateException("Thể loại \"" + category.getName() + "\" đang được " + used
+                    + " truyện sử dụng. Hãy gỡ thể loại khỏi các truyện đó, hoặc chuyển trạng thái sang Ẩn.");
+        }
         category.setDeletedAt(LocalDateTime.now());
         categoryRepository.save(category);
     }

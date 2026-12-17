@@ -125,4 +125,22 @@ class ReviewFixTests {
         assertEquals("truyen-trung", storyService.createStory(request).getSlug());
         assertEquals("truyen-trung-2", storyService.createStory(request).getSlug());
     }
+    @Test void categoryUsedByAStoryCannotBeTrashedUntilTheStoryIsGone() {
+        var category = new CategoryCreationRequest();
+        category.setStatus(true);
+        category.setName("Kinh dị");
+        Long categoryId = categoryService.createCategory(category).getId();
+        var request = new com.yomii_app.backend.dto.request.StoryCreationRequest();
+        request.setTitle("Truyện dùng thể loại");
+        request.setStatus("Đang cập nhật");
+        request.setPublished(false);
+        request.setType("COMIC");
+        request.setHasChapters(true);
+        request.setCategoryIds(java.util.Set.of(categoryId));
+        Long storyId = storyService.createStory(request).getId();
+        IllegalStateException error = assertThrows(IllegalStateException.class, () -> categoryService.deleteCategory(categoryId));
+        assertTrue(error.getMessage().contains("1 truyện"));
+        storyService.deleteStory(storyId);
+        assertDoesNotThrow(() -> categoryService.deleteCategory(categoryId));
+    }
 }

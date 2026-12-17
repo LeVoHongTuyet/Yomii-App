@@ -104,6 +104,27 @@ class NovelTests {
         assertThrows(IllegalArgumentException.class, () -> chapters.createChapter(chapter(id, "Chữ")));
     }
 
+    @Test void completedStoryNeedsConfirmationBeforeAddingChapterAndKeepsItsStatus() {
+        var completed = request(true, null);
+        completed.setStatus("Hoàn thành");
+        Long id = stories.createStory(completed).getId();
+        var chapter = chapter(id, "Chương bổ sung");
+        IllegalStateException error = assertThrows(IllegalStateException.class, () -> chapters.createChapter(chapter));
+        assertTrue(error.getMessage().contains("đã hoàn thành"));
+        chapter.setConfirmCompleted(true);
+        assertNotNull(chapters.createChapter(chapter).getId());
+        entityManager.flush(); entityManager.clear();
+        assertEquals("Hoàn thành", stories.getStory(id).getStatus());
+
+        var next = chapter(id, "Chương mới");
+        next.setChapterNumber(2L);
+        next.setConfirmCompleted(true);
+        next.setReopenStory(true);
+        chapters.createChapter(next);
+        entityManager.flush(); entityManager.clear();
+        assertEquals("Đang cập nhật", stories.getStory(id).getStatus());
+    }
+
     @Test void chapteredNovelStoresTextInChapterAndRejectsImageUploads() {
         Long id = stories.createStory(request(true, null)).getId();
         String text = "Nội dung chương\n".repeat(6000);
@@ -204,7 +225,7 @@ class NovelTests {
         MockMvc mvc = mvc(controller);
         String html = mvc.perform(get("/admin/stories")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertTrue(html.contains("Truyện chữ 1 tập"));
+        assertTrue(html.contains("Truyện chữ") && html.contains("Truyện ngắn · 1 tập"));
         String failed = mvc.perform(post("/admin/stories/" + novel.getId() + "/update")
                         .param("title", " ").param("status", "Đang cập nhật").param("published", "false")
                         .param("type", "NOVEL").param("hasChapters", "false").param("content", "Giữ lại chữ\nDòng 2")

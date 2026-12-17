@@ -24,7 +24,8 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label" for="createStorycoverImage">Ảnh bìa</label>
-                        <input class="form-control" id="createStorycoverImage" name="coverFile" type="file" accept="image/jpeg,image/png">
+                        <div class="image-preview" data-image-preview></div>
+                        <input class="form-control" id="createStorycoverImage" name="coverFile" type="file" accept="image/jpeg,image/png" data-image-preview-input>
                         <div class="form-text">Chọn ảnh JPG hoặc PNG, tối đa 5 MB.</div>
                     </div>
                     <div class="mb-3">
@@ -54,7 +55,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
-                <button type="submit" class="btn btn-primary">Lưu</button>
+                <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i><span class="ms-1">Lưu</span></button>
             </div>
         </form>
     </div>

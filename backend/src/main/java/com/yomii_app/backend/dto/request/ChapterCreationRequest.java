@@ -9,6 +9,26 @@ public class ChapterCreationRequest {
     private String title;
     private Long chapterNumber;
     private Boolean isPublished;
+    // Người quản trị đã xác nhận thêm chương vào truyện đã hoàn thành
+    private Boolean confirmCompleted;
+    // Thêm chương vào truyện đã hoàn thành thì chuyển truyện về Đang cập nhật
+    private Boolean reopenStory;
+
+    public Boolean getReopenStory() {
+        return reopenStory;
+    }
+
+    public void setReopenStory(Boolean reopenStory) {
+        this.reopenStory = reopenStory;
+    }
+
+    public Boolean getConfirmCompleted() {
+        return confirmCompleted;
+    }
+
+    public void setConfirmCompleted(Boolean confirmCompleted) {
+        this.confirmCompleted = confirmCompleted;
+    }
 
     public Long getStoryId() {
         return storyId;
