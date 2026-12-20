@@ -71,10 +71,13 @@ public class CommentController {
     //xóa vĩnh viễn
     @PostMapping("/admin/comments/{commentId}/force")
     public String deleteForceComment(
-            @PathVariable("commentId") Long commentId) {
-
-        commentService.deleteForceComment(commentId);
-
+            @PathVariable("commentId") Long commentId, RedirectAttributes redirectAttributes) {
+        // Bản ghi đã được khôi phục ở tab khác: báo lỗi thay vì trang 500 (Q12)
+        try {
+            commentService.deleteForceComment(commentId);
+        } catch (IllegalStateException e) {
+            redirectAttributes.addFlashAttribute("formError", e.getMessage());
+        }
         return "redirect:/admin/comments-trash";
     }
 

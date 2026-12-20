@@ -1,5 +1,7 @@
 package com.yomii_app.backend.service;
 
+import com.yomii_app.backend.exception.ResourceNotFoundException;
+
 import com.yomii_app.backend.dto.request.ChapterPageCreationRequest;
 import com.yomii_app.backend.dto.request.ChapterPageUpdateRequest;
 import com.yomii_app.backend.entity.Chapter;
@@ -33,7 +35,7 @@ public class ChapterPageService {
             throw new IllegalArgumentException("Vui lòng chọn truyện và chương truyện.");
         }
         Chapter chapter = chapterRepository.findByIdForUpdate(chapterId)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chương truyện."));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chương truyện."));
         checkChapter(chapter);
         if (!chapter.getStory().getId().equals(storyId)) {
             throw new IllegalArgumentException("Chương đã chọn không thuộc truyện này.");
@@ -96,7 +98,7 @@ public class ChapterPageService {
     @Transactional
     public ChapterPage createChapterPage(ChapterPageCreationRequest request) {
         Chapter chapter = chapterRepository.findByIdForUpdate(request.getChapterId())
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chương truyện."));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chương truyện."));
         checkChapter(chapter);
         ChapterPage page = new ChapterPage();
         page.setChapter(chapter);
@@ -109,13 +111,20 @@ public class ChapterPageService {
         return chapterPageRepository.findByDeletedAtIsNullOrderByChapter_IdAscPageNumberAsc();
     }
 
+    // Số trang đang dùng của từng chương, đếm trong DB thay vì tải mọi trang
+    public java.util.Map<Long, Long> countPagesByChapter() {
+        java.util.Map<Long, Long> counts = new java.util.LinkedHashMap<>();
+        chapterPageRepository.countActiveByChapter().forEach(row -> counts.put((Long) row[0], (Long) row[1]));
+        return counts;
+    }
+
     public List<ChapterPage> getChapterPages(Long chapterId) {
         return chapterPageRepository.findByChapter_IdAndDeletedAtIsNullOrderByPageNumberAsc(chapterId);
     }
 
     public ChapterPage getChapterPage(Long id) {
         return chapterPageRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy trang truyện."));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy trang truyện."));
     }
 
     public int getNextPageNumber(Long chapterId) {
@@ -241,10 +250,10 @@ public class ChapterPageService {
     private Chapter lockChapterOfPage(Long pageId) {
         Long chapterId = chapterPageRepository.findChapterId(pageId);
         if (chapterId == null) {
-            throw new IllegalArgumentException("Không tìm thấy trang truyện hoặc chương truyện.");
+            throw new ResourceNotFoundException("Không tìm thấy trang truyện hoặc chương truyện.");
         }
         return chapterRepository.findByIdForUpdate(chapterId)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chương truyện."));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chương truyện."));
     }
 
     private void checkChapter(Chapter chapter) {

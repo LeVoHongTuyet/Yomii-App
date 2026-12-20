@@ -58,7 +58,7 @@ public class ChapterController {
             model.addAttribute("formError", getBindingError(result));
         }
         model.addAttribute("openModal", "createChapter");
-        return getChapters(validStoryContext(returnStoryId), model);
+        return getChapters(validStoryContext(returnStoryId), 0, model);
     }
 
     private static String reopenNote(ChapterCreationRequest request) {
@@ -68,7 +68,8 @@ public class ChapterController {
 
     //mở trang danh sách
     @GetMapping({"/admin/chapters", "/admin/chapters.html"})
-    public String getChapters(@RequestParam(value = "storyId", required = false) Long storyId, Model model) {
+    public String getChapters(@RequestParam(value = "storyId", required = false) Long storyId,
+                              @RequestParam(value = "page", defaultValue = "0") int page, Model model) {
         Story selectedStory = null;
         if (storyId != null) {
             try {
@@ -92,14 +93,16 @@ public class ChapterController {
         }
         model.addAttribute("returnStoryId", storyId);
         model.addAttribute("selectedStory", selectedStory);
-        var chapters = storyId == null ? chapterService.getChapters() : chapterService.getChapters(storyId);
+        // Chưa chọn truyện: chỉ cần số chương của từng truyện, không tải chương nào.
+        // Đã chọn truyện: tải từng trang ADMIN_PAGE_SIZE chương, kèm modal xem/sửa/xóa của trang đó.
+        var chapterPaging = storyId == null ? null : chapterService.getChapterPage(storyId, page);
+        var chapters = chapterPaging == null ? java.util.List.<com.yomii_app.backend.entity.Chapter>of()
+                : chapterPaging.getContent();
+        model.addAttribute("chapterPaging", chapterPaging);
         model.addAttribute("chapters", chapters);
         model.addAttribute("deleteCounts", chapters.stream().collect(java.util.stream.Collectors.toMap(item -> item.getId(), item -> chapterService.countChapterData(item, "active"))));
         // Số chương của từng truyện, dùng cho màn hình chọn truyện
-        model.addAttribute("chapterCounts", chapters.stream()
-                .filter(chapter -> chapter.getStory() != null)
-                .collect(java.util.stream.Collectors.groupingBy(chapter -> chapter.getStory().getId(),
-                        java.util.stream.Collectors.counting())));
+        model.addAttribute("chapterCounts", storyId == null ? chapterService.countChaptersByStory() : java.util.Map.of());
         model.addAttribute("stories", storyService.getStories().stream()
                 .toList());
         return "admin/chapters/index";
@@ -135,7 +138,13 @@ public class ChapterController {
             model.addAttribute("formError", getBindingError(result));
         }
         model.addAttribute("openModal", "editChapter" + chapterId);
-        return getChapters(validStoryContext(returnStoryId), model);
+        // Mở lại đúng truyện và đúng trang có chương đang sửa để modal sửa vẫn có trên trang
+        Long context = validStoryContext(returnStoryId);
+        if (context == null) {
+            var chapter = chapterService.getChapter(chapterId);
+            context = chapter.getStory() == null ? null : validStoryContext(chapter.getStory().getId());
+        }
+        return getChapters(context, chapterService.pageOfChapter(chapterId), model);
     }
 
     //xóa mềm

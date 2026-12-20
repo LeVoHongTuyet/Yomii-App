@@ -34,6 +34,26 @@ final class Trash {
         return changed;
     }
 
+    // Khôi phục những mục bị xóa đúng mốc thời gian đó. Mục nào còn vướng một bản ghi khác đang trong
+    // thùng rác (heldBy trả về mốc xóa của bản ghi đó) thì chuyển sang mốc ấy để quay về cùng bản ghi đó.
+    static <T> List<T> restore(List<T> items, Function<T, LocalDateTime> getDeletedAt,
+                               BiConsumer<T, LocalDateTime> setDeletedAt, LocalDateTime time,
+                               Function<T, LocalDateTime> heldBy) {
+        List<T> changed = items.stream().filter(item -> time.equals(getDeletedAt.apply(item))).toList();
+        changed.forEach(item -> setDeletedAt.accept(item, heldBy.apply(item)));
+        return changed;
+    }
+
+    // Mốc xóa đầu tiên khác null trong các bản ghi liên quan (người dùng, truyện, chương), dùng cho heldBy
+    static LocalDateTime heldBy(LocalDateTime... times) {
+        for (LocalDateTime time : times) {
+            if (time != null) {
+                return time;
+            }
+        }
+        return null;
+    }
+
     // Cách đếm dữ liệu đi kèm cho hộp xác nhận:
     // ACTIVE = đang dùng (sẽ vào thùng rác), SAME_TIME = bị xóa cùng lúc (sẽ quay về), ALL = tất cả (sẽ mất)
     enum Scope { ACTIVE, SAME_TIME, ALL }

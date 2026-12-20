@@ -238,10 +238,13 @@ class NovelTests {
         var chapterController = new ChapterController();
         ReflectionTestUtils.setField(chapterController, "storyService", stories);
         ReflectionTestUtils.setField(chapterController, "chapterService", chapters);
-        String chapterHtml = mvc(chapterController).perform(get("/admin/chapters"))
+        // Form sửa chương chỉ dựng khi đã chọn truyện (Q3)
+        String chapterHtml = mvc(chapterController).perform(get("/admin/chapters").param("storyId", chaptered.getId().toString()))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertTrue(chapterHtml.contains("data-story-type=\"NOVEL\""));
         assertTrue(chapterHtml.contains("Đoạn đầu\nĐoạn sau"));
+        chapterHtml = mvc(chapterController).perform(get("/admin/chapters").param("storyId", novel.getId().toString()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         // Nội dung 1 tập hiển thị ở trang đọc và được escape
         assertTrue(chapterHtml.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
         assertFalse(chapterHtml.contains("<script>alert(1)</script>"));

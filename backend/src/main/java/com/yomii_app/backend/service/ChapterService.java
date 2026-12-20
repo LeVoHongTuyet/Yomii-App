@@ -1,5 +1,7 @@
 package com.yomii_app.backend.service;
 
+import com.yomii_app.backend.exception.ResourceNotFoundException;
+
 import com.yomii_app.backend.dto.request.ChapterCreationRequest;
 import com.yomii_app.backend.dto.request.ChapterUpdateRequest;
 import com.yomii_app.backend.entity.Chapter;
@@ -73,8 +75,48 @@ public class ChapterService {
         return chapterRepository.findByStory_IdAndDeletedAtIsNullOrderByChapterNumberAsc(storyId);
     }
 
+    // Số chương mỗi trang trong danh sách quản trị
+    public static final int ADMIN_PAGE_SIZE = 50;
+
+    // Một trang chương của truyện; số trang vượt quá thì trả trang cuối
+    public org.springframework.data.domain.Page<Chapter> getChapterPage(Long storyId, int page) {
+        var sort = org.springframework.data.domain.Sort.by("chapterNumber", "id");
+        var result = chapterRepository.findByStory_IdAndDeletedAtIsNull(storyId,
+                org.springframework.data.domain.PageRequest.of(Math.max(page, 0), ADMIN_PAGE_SIZE, sort));
+        if (result.getTotalPages() > 0 && result.getNumber() >= result.getTotalPages()) {
+            result = chapterRepository.findByStory_IdAndDeletedAtIsNull(storyId,
+                    org.springframework.data.domain.PageRequest.of(result.getTotalPages() - 1, ADMIN_PAGE_SIZE, sort));
+        }
+        return result;
+    }
+
+    // Trang chứa chương này, để mở lại form sửa ở đúng trang khi lưu lỗi
+    public int pageOfChapter(Long chapterId) {
+        Chapter chapter = chapterRepository.findById(chapterId).orElse(null);
+        if (chapter == null || chapter.getStory() == null || chapter.getChapterNumber() == null) {
+            return 0;
+        }
+        long before = chapterRepository.countBefore(chapter.getStory().getId(), chapter.getChapterNumber(), chapter.getId());
+        return (int) (before / ADMIN_PAGE_SIZE);
+    }
+
+    // Số chương đang dùng của từng truyện, đếm trong DB thay vì tải mọi chương
+    public Map<Long, Long> countChaptersByStory() {
+        Map<Long, Long> counts = new LinkedHashMap<>();
+        chapterRepository.countActiveByStory().forEach(row -> counts.put((Long) row[0], (Long) row[1]));
+        return counts;
+    }
+
+    // Chương truyện tranh đang dùng, sắp theo số chương
+    public List<Chapter> getComicChapters() {
+        return chapterRepository.findActiveComicChapters().stream()
+                .sorted(java.util.Comparator.comparing(Chapter::getChapterNumber,
+                        java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
+                .toList();
+    }
+
     public Chapter getChapter(Long id){
-        return chapterRepository.findById(id).orElseThrow(()->new IllegalArgumentException("Không tìm thấy chương truyện."));
+        return chapterRepository.findById(id).orElseThrow(()->new ResourceNotFoundException("Không tìm thấy chương truyện."));
     }
 
     @Transactional
@@ -100,16 +142,25 @@ public class ChapterService {
             throw new IllegalArgumentException("Không thể chuyển chương giữa truyện tranh và truyện chữ.");
         }
 
-        chapter.setContent("NOVEL".equals(storyService.getStory(request.getStoryId()).getType()) ? request.getContent() : null);
-        chapter.setStory(storyService.getStory(request.getStoryId()));
+        Story target = storyService.getStory(request.getStoryId());
+        boolean storyChanged = chapter.getStory() == null
+                || !chapter.getStory().getId().equals(target.getId());
+        chapter.setContent("NOVEL".equals(target.getType()) ? request.getContent() : null);
+        chapter.setStory(target);
         chapter.setTitle(request.getTitle().strip());
         chapter.setChapterNumber(request.getChapterNumber());
         chapter.setPublished(request.getPublished());
 
+        if (storyChanged) {
+            // Lịch sử đi theo chương, kể cả bản ghi đang trong thùng rác.
+            var histories = readingHistoryRepository.findByChapter_Id(chapterId);
+            histories.forEach(history -> history.setStory(target));
+            readingHistoryRepository.saveAll(histories);
+        }
         return chapterRepository.save(chapter);
     }
 
-    // Chuyển chương vào thùng rác, kéo theo các trang của chương
+    // Chuyển chương vào thùng rác, kéo theo các trang và lịch sử đọc của chương (Q13)
     @Transactional
     public void deleteChapter(Long chapterId){
         Chapter chapter = getChapter(chapterId);
@@ -122,6 +173,9 @@ public class ChapterService {
         chapterRepository.save(chapter);
         chapterPageRepository.saveAll(Trash.moveIn(chapterPageRepository.findByChapter_Id(chapterId),
                 ChapterPage::getDeletedAt, ChapterPage::setDeletedAt, now));
+        readingHistoryRepository.saveAll(Trash.moveIn(readingHistoryRepository.findByChapter_Id(chapterId),
+                com.yomii_app.backend.entity.ReadingHistory::getDeletedAt,
+                com.yomii_app.backend.entity.ReadingHistory::setDeletedAt, now));
     }
 
     // Số dữ liệu đi kèm chương, dùng cho hộp xác nhận (scope giống StoryService.countStoryData)
@@ -134,9 +188,11 @@ public class ChapterService {
             case "restore" -> time == null ? 0 : chapterPageRepository.countByChapter_IdAndDeletedAt(chapterId, time);
             default -> chapterPageRepository.countByChapter_Id(chapterId);
         });
-        if ("all".equals(scope)) {
-            StoryService.putCount(counts, "Lịch sử đọc", readingHistoryRepository.countByChapter_Id(chapterId));
-        }
+        StoryService.putCount(counts, "Lịch sử đọc", switch (scope) {
+            case "active" -> readingHistoryRepository.countByChapter_IdAndDeletedAtIsNull(chapterId);
+            case "restore" -> time == null ? 0 : readingHistoryRepository.countByChapter_IdAndDeletedAt(chapterId, time);
+            default -> readingHistoryRepository.countByChapter_Id(chapterId);
+        });
         return counts;
     }
 
@@ -197,6 +253,11 @@ public class ChapterService {
         chapterRepository.save(chapter);
         chapterPageRepository.saveAll(Trash.restore(chapterPageRepository.findByChapter_Id(chapterId),
                 ChapterPage::getDeletedAt, ChapterPage::setDeletedAt, time));
+        // Lịch sử của người dùng còn trong thùng rác thì chờ người dùng được khôi phục
+        readingHistoryRepository.saveAll(Trash.restore(readingHistoryRepository.findByChapter_Id(chapterId),
+                com.yomii_app.backend.entity.ReadingHistory::getDeletedAt,
+                com.yomii_app.backend.entity.ReadingHistory::setDeletedAt, time,
+                item -> Trash.heldBy(item.getUser() == null ? null : item.getUser().getDeletedAt())));
     }
 
     private void validateUniqueChapterNumber(Long storyId, Long number, Long excludedId) {
@@ -204,7 +265,7 @@ public class ChapterService {
             throw new IllegalArgumentException("Vui lòng chọn truyện và số chương từ 1 trở lên.");
         }
         storyRepository.findByIdForChapterUpdate(storyId)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy truyện."));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy truyện."));
         boolean duplicate = excludedId == null
                 ? chapterRepository.existsByStory_IdAndChapterNumber(storyId, number)
                 : chapterRepository.existsByStory_IdAndChapterNumberAndIdNot(storyId, number, excludedId);

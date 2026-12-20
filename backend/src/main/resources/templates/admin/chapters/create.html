@@ -4,7 +4,7 @@
 <div th:fragment="modal" class="modal fade" id="createChapter"
      tabindex="-1" aria-labelledby="createChapterTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-        <form class="modal-content" data-chapter-content method="post" enctype="multipart/form-data" th:action="@{/admin/chapters(_csrf=${_csrf != null ? _csrf.token : null})}">
+        <form class="modal-content" data-chapter-content method="post" enctype="multipart/form-data" th:action="@{/admin/chapters}">
             <input type="hidden" name="returnStoryId" th:value="${returnStoryId}">
             <input type="hidden" name="confirmCompleted" value="false" data-confirm-completed>
             <div class="modal-header">

@@ -21,7 +21,7 @@
                     </button>
                 </div>
             </div>
-            <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
+            <div class="alert alert-danger" role="alert" th:if="${formError != null and openModal == null}" th:text="${formError}"></div>
             <section class="card" data-list-filter="Tìm tên thể loại..." data-page-size="10" aria-label="Danh sách thể loại">
                 <div class="card-body border-bottom d-flex flex-wrap align-items-center gap-2 list-toolbar" data-list-toolbar></div>
                 <div class="table-responsive">

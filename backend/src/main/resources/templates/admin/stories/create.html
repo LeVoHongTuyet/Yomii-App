@@ -4,7 +4,8 @@
 <div th:fragment="modal" class="modal fade" id="createStory"
      tabindex="-1" aria-labelledby="createStoryTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-        <form class="modal-content" data-story-format method="post" enctype="multipart/form-data" th:action="@{/admin/stories(_csrf=${_csrf != null ? _csrf.token : null})}">
+        <form class="modal-content" data-story-format method="post" enctype="multipart/form-data" th:action="@{/admin/stories}">
+            <input type="hidden" name="listQuery" th:value="${listQuery}">
             <div class="modal-header">
                 <h2 class="modal-title fs-5" id="createStoryTitle">Thêm truyện</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>

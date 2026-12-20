@@ -5,7 +5,8 @@
      th:with="failed=${editStoryId != null and editStoryId == story.id}, form=${failed ? editForm : story}"
      tabindex="-1" th:attr="aria-labelledby=|editStoryTitle${story.id}|" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-        <form class="modal-content" data-story-format method="post" enctype="multipart/form-data" th:action="@{/admin/stories/{id}/update(id=${story.id},_csrf=${_csrf != null ? _csrf.token : null})}">
+        <form class="modal-content" data-story-format method="post" enctype="multipart/form-data" th:action="@{/admin/stories/{id}/update(id=${story.id})}">
+            <input type="hidden" name="listQuery" th:value="${listQuery}">
             <div class="modal-header">
                 <h2 class="modal-title fs-5" th:id="|editStoryTitle${story.id}|">Sửa truyện</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>

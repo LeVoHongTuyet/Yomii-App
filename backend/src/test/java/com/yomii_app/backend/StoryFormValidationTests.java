@@ -126,6 +126,9 @@ class StoryFormValidationTests {
         Story other = story(2L, "Truyện khác");
         when(repository.findById(1L)).thenReturn(Optional.of(original));
         when(repository.findByDeletedAtIsNull()).thenReturn(List.of(original, other));
+        // Báo lỗi thì danh sách được dựng lại theo trang (Q7)
+        when(repository.findByDeletedAtIsNull(any(org.springframework.data.domain.Pageable.class)))
+                .thenAnswer(call -> new org.springframework.data.domain.PageImpl<>(List.of(original, other), call.getArgument(0), 2));
         String html = mvc.perform(post("/admin/stories/1/update")
                         .param("title", "Tên mới").param("authorName", "A".repeat(151))
                         .param("description", "Mô tả mới").param("status", "Hoàn thành")

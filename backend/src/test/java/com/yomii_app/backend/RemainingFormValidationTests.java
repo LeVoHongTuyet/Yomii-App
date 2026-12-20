@@ -57,6 +57,7 @@ class RemainingFormValidationTests {
         ReflectionTestUtils.setField(chapterService, "chapterRepository", chapterRepository);
         ReflectionTestUtils.setField(chapterService, "storyRepository", storyRepository);
         ReflectionTestUtils.setField(chapterService, "chapterPageRepository", mock(ChapterPageRepository.class));
+        ReflectionTestUtils.setField(chapterService, "readingHistoryRepository", mock(com.yomii_app.backend.repository.ReadingHistoryRepository.class));
         when(storyRepository.findByIdForChapterUpdate(anyLong()))
                 .thenAnswer(call -> storyRepository.findById(call.getArgument(0)));
         userRepository = mock(UserRepository.class);
@@ -69,7 +70,7 @@ class RemainingFormValidationTests {
         commentService = new CommentService();
         ReflectionTestUtils.setField(commentService, "commentRepository", commentRepository);
         favoriteRepository = mock(FavoriteRepository.class);
-        when(favoriteRepository.save(any(Favorite.class))).thenAnswer(call -> call.getArgument(0));
+        when(favoriteRepository.saveAndFlush(any(Favorite.class))).thenAnswer(call -> call.getArgument(0));
         favoriteService = new FavoriteService();
         ReflectionTestUtils.setField(favoriteService, "favoriteRepository", favoriteRepository);
         readingHistoryRepository = mock(ReadingHistoryRepository.class);
@@ -96,6 +97,9 @@ class RemainingFormValidationTests {
         chapter.setTitle("Chương cũ"); chapter.setChapterNumber(1L); chapter.setPublished(true);
         when(chapterRepository.findById(21L)).thenReturn(Optional.of(chapter));
         when(chapterRepository.findByDeletedAtIsNull()).thenReturn(List.of(chapter));
+        // Danh sách chương theo truyện được chia trang (Q3)
+        when(chapterRepository.findByStory_IdAndDeletedAtIsNull(eq(1L), any()))
+                .thenAnswer(call -> new org.springframework.data.domain.PageImpl<>(List.of(chapter), call.getArgument(1), 1));
         var page = new ChapterPage(); page.setPageNumber(1); page.setChapter(chapter);
         when(pageService.getChapterPages(21L)).thenReturn(List.of(page));
         var category = new Category(); category.setId(11L); category.setName("Thể loại cũ"); category.setStatus(true);
@@ -158,7 +162,7 @@ class RemainingFormValidationTests {
         mvc.perform(post("/admin/favorites"))
                 .andExpect(status().isOk()).andExpect(model().attributeExists("formError"))
                 .andExpect(model().attribute("openModal", "createFavorite"));
-        verify(favoriteRepository, never()).save(any());
+        verify(favoriteRepository, never()).saveAndFlush(any());
     }
 
     @Test void categoryAcceptsValidCreateAndUpdateForms() throws Exception {
@@ -243,7 +247,7 @@ class RemainingFormValidationTests {
                         .param("userId", "user-1")
                         .param("storyId", "1"))
                 .andExpect(redirectedUrl("/admin/favorites"));
-        verify(favoriteRepository, times(2)).save(any());
+        verify(favoriteRepository, times(2)).saveAndFlush(any());
     }
 
     @Test void readingHistoryAdminDoesNotAllowManualCreateOrUpdate() throws Exception {
@@ -306,6 +310,12 @@ class RemainingFormValidationTests {
         assertThrows(IllegalArgumentException.class, () -> commentService.validateComment("user-1", 1L, "  ", true));
         assertThrows(IllegalArgumentException.class, () -> commentService.validateComment("user-1", 1L, "A".repeat(256), true));
         assertThrows(IllegalArgumentException.class, () -> userService.validateUser("12345", null, null, null));
+        // Q10: cùng quy tắc với app, 8–72 ký tự và tối đa 72 byte
+        assertThrows(IllegalArgumentException.class, () -> userService.validateUser("1234567", null, null, null));
+        assertDoesNotThrow(() -> userService.validateUser("12345678", null, null, null));
+        assertDoesNotThrow(() -> userService.validateUser("a".repeat(72), null, null, null));
+        assertThrows(IllegalArgumentException.class, () -> userService.validateUser("a".repeat(73), null, null, null));
+        assertThrows(IllegalArgumentException.class, () -> userService.validateUser("ệ".repeat(30), null, null, null));
         assertThrows(IllegalArgumentException.class, () -> userService.validateUser("secret123", null, null, LocalDate.now().plusDays(1)));
         assertThrows(IllegalArgumentException.class, () -> favoriteService.validateFavorite("user-1", 999L));
         user.setDeletedAt(LocalDateTime.now());

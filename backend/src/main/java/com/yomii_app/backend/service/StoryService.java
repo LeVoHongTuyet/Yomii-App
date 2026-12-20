@@ -1,5 +1,7 @@
 package com.yomii_app.backend.service;
 
+import com.yomii_app.backend.exception.ResourceNotFoundException;
+
 import com.yomii_app.backend.dto.request.StoryCreationRequest;
 import com.yomii_app.backend.dto.request.StoryUpdateRequest;
 import com.yomii_app.backend.entity.Category;
@@ -155,12 +157,14 @@ public class StoryService {
     }
 
     private String toSlug(String name) {
-        return Normalizer.normalize(name, Normalizer.Form.NFD)
+        String slug = Normalizer.normalize(name, Normalizer.Form.NFD)
                 .replaceAll("\\p{M}+", "")
                 .toLowerCase(Locale.ROOT)
                 .replace('đ', 'd')
                 .replaceAll("[^a-z0-9]+", "-")
                 .replaceAll("^-+|-+$", "");
+        // Tên không có chữ Latin hay số (vd. "ヨミ物語") thì dùng "truyen", uniqueSlug thêm -2, -3... (Q8)
+        return slug.isEmpty() ? "truyen" : slug;
     }
 
 
@@ -190,7 +194,7 @@ public class StoryService {
     }
 
     public Story getStory(Long id){
-        return storyRepository.findById(id).orElseThrow(()->new IllegalArgumentException("Không tìm thấy truyện đã chọn."));
+        return storyRepository.findById(id).orElseThrow(()->new ResourceNotFoundException("Không tìm thấy truyện đã chọn."));
     }
 
     @Transactional
@@ -360,12 +364,20 @@ public class StoryService {
                 Chapter::getDeletedAt, Chapter::setDeletedAt, time));
         chapterPageRepository.saveAll(Trash.restore(chapterPageRepository.findByChapter_Story_Id(storyId),
                 ChapterPage::getDeletedAt, ChapterPage::setDeletedAt, time));
+        // Mục của người dùng còn trong thùng rác thì chờ người dùng được khôi phục (Q5)
         favoriteRepository.saveAll(Trash.restore(favoriteRepository.findByStory_Id(storyId),
-                Favorite::getDeletedAt, Favorite::setDeletedAt, time));
+                Favorite::getDeletedAt, Favorite::setDeletedAt, time, item -> userDeletedAt(item.getUser())));
         commentRepository.saveAll(Trash.restore(commentRepository.findByStory_Id(storyId),
-                Comment::getDeletedAt, Comment::setDeletedAt, time));
+                Comment::getDeletedAt, Comment::setDeletedAt, time, item -> userDeletedAt(item.getUser())));
+        // Lịch sử của chương vẫn còn trong thùng rác (xóa riêng trước đó) thì chờ chương (Q13)
         readingHistoryRepository.saveAll(Trash.restore(readingHistoryRepository.findByStory_Id(storyId),
-                ReadingHistory::getDeletedAt, ReadingHistory::setDeletedAt, time));
+                ReadingHistory::getDeletedAt, ReadingHistory::setDeletedAt, time,
+                item -> Trash.heldBy(userDeletedAt(item.getUser()),
+                        item.getChapter() == null ? null : item.getChapter().getDeletedAt())));
+    }
+
+    private static LocalDateTime userDeletedAt(com.yomii_app.backend.entity.User user) {
+        return user == null ? null : user.getDeletedAt();
     }
 
     // Truyện được phép trùng tên, nhưng slug phải khác nhau

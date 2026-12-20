@@ -37,10 +37,13 @@ public class ReadingHistoryController {
     //xóa vĩnh viễn
     @PostMapping("/admin/reading-histories/{readingHistoryId}/force")
     public String deleteForceReadingHistory(
-            @PathVariable("readingHistoryId") Long readingHistoryId) {
-
-        readingHistoryService.deleteForceReadingHistory(readingHistoryId);
-
+            @PathVariable("readingHistoryId") Long readingHistoryId, RedirectAttributes redirectAttributes) {
+        // Bản ghi đã được khôi phục ở tab khác: báo lỗi thay vì trang 500 (Q12)
+        try {
+            readingHistoryService.deleteForceReadingHistory(readingHistoryId);
+        } catch (IllegalStateException e) {
+            redirectAttributes.addFlashAttribute("formError", e.getMessage());
+        }
         return "redirect:/admin/reading-histories-trash";
     }
 

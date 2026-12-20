@@ -21,8 +21,9 @@ Trang đăng nhập: http://localhost:8080/yomiiapp/admin/login
 - Sau đăng nhập chuyển về dashboard. Thanh đầu trang hiển thị tên đăng nhập
   và nút Đăng xuất. Đăng xuất hủy phiên; phiên cũng hết hạn sau 30 phút không hoạt động.
 - Các endpoint dữ liệu cũ bên ngoài `/admin` cũng yêu cầu quyền ADMIN.
-- Form POST có CSRF token. Form upload ảnh gửi thêm token trên URL để token
-  được kiểm tra trước khi xử lý multipart; không tắt CSRF khi thêm chức năng mới.
+- Form POST có CSRF token trong ô ẩn, kể cả form upload ảnh (UploadLimitFilter đọc
+  multipart trước Spring Security nên token trong body vẫn được kiểm tra). Không đặt
+  token trên URL và không tắt CSRF khi thêm chức năng mới.
 - Khi cập nhật mật khẩu trong quản lý người dùng, hệ thống lưu BCrypt.
   Mật khẩu mới tối đa 72 byte UTF-8.
 

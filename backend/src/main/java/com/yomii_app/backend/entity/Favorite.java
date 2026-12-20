@@ -10,7 +10,10 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
 
+// Mỗi người dùng chỉ yêu thích một truyện một lần (kể cả trong thùng rác), chặn cả khi bấm Lưu 2 lần cùng lúc (Q16)
 @Entity
+@jakarta.persistence.Table(uniqueConstraints = @jakarta.persistence.UniqueConstraint(
+        name = "uk_favorite_user_story", columnNames = {"user_id", "story_id"}))
 public class Favorite {
     private LocalDateTime deletedAt;
 

@@ -28,12 +28,13 @@ public class FavoriteController {
     @PostMapping("/admin/favorites")
     public String createFavorite(
             @ModelAttribute("createForm") FavoriteCreationRequest request,
-            BindingResult result, Model model) {
+            BindingResult result, @RequestParam(value = "sort", defaultValue = "desc") String sort,
+            Model model) {
 
         if (!result.hasErrors()) {
             try {
                 favoriteService.createFavorite(request);
-                return "redirect:/admin/favorites";
+                return listRedirect(sort);
             } catch (IllegalArgumentException | IllegalStateException e) {
                 model.addAttribute("formError", e.getMessage());
             }
@@ -41,7 +42,12 @@ public class FavoriteController {
             model.addAttribute("formError", getBindingError(result));
         }
         model.addAttribute("openModal", "createFavorite");
-        return getFavorites("desc", model);
+        return getFavorites(sort, model);
+    }
+
+    // Lưu thành công thì quay về danh sách với kiểu sắp xếp đang chọn (Q20)
+    static String listRedirect(String sort) {
+        return "asc".equals(sort) ? "redirect:/admin/favorites?sort=asc" : "redirect:/admin/favorites";
     }
 
     //mở trang danh sách
@@ -73,13 +79,14 @@ public class FavoriteController {
     public String updateFavorite(
             @PathVariable("favoriteId") Long favoriteId,
             @ModelAttribute("editForm") FavoriteUpdateRequest request,
-            BindingResult result, Model model) {
+            BindingResult result, @RequestParam(value = "sort", defaultValue = "desc") String sort,
+            Model model) {
         model.addAttribute("editId", favoriteId);
 
         if (!result.hasErrors()) {
             try {
                 favoriteService.updateFavorite(favoriteId, request);
-                return "redirect:/admin/favorites";
+                return listRedirect(sort);
             } catch (IllegalArgumentException | IllegalStateException e) {
                 model.addAttribute("formError", e.getMessage());
             }
@@ -87,7 +94,7 @@ public class FavoriteController {
             model.addAttribute("formError", getBindingError(result));
         }
         model.addAttribute("openModal", "editFavorite" + favoriteId);
-        return getFavorites("desc", model);
+        return getFavorites(sort, model);
     }
 
     //xóa mềm
@@ -100,10 +107,13 @@ public class FavoriteController {
     //xóa vĩnh viễn
     @PostMapping("/admin/favorites/{favoriteId}/force")
     public String deleteForceFavorite(
-            @PathVariable("favoriteId") Long favoriteId) {
-
-        favoriteService.deleteForceFavorite(favoriteId);
-
+            @PathVariable("favoriteId") Long favoriteId, RedirectAttributes redirectAttributes) {
+        // Bản ghi đã được khôi phục ở tab khác: báo lỗi thay vì trang 500 (Q12)
+        try {
+            favoriteService.deleteForceFavorite(favoriteId);
+        } catch (IllegalStateException e) {
+            redirectAttributes.addFlashAttribute("formError", e.getMessage());
+        }
         return "redirect:/admin/favorites-trash";
     }
 

@@ -15,7 +15,7 @@
                     <a class="btn btn-light bg-white border" th:href="@{/admin/users-trash}"><i class="bi bi-trash3" aria-hidden="true"></i><span class="ms-1">Thùng rác</span></a>
                 </div>
             </div>
-            <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
+            <div class="alert alert-danger" role="alert" th:if="${formError != null and openModal == null}" th:text="${formError}"></div>
             <section class="card" data-list-filter="Tìm theo tên hoặc tên đăng nhập..." data-page-size="10" aria-label="Danh sách người dùng">
                 <div class="card-body border-bottom d-flex flex-wrap align-items-center gap-2 list-toolbar" data-list-toolbar></div>
                 <div class="table-responsive">
@@ -76,6 +76,7 @@
             </div>
             <div class="modal-body">
                 <p>Chuyển <strong th:text="${user.username}"></strong> vào thùng rác?</p>
+                <p class="small text-secondary mb-0">Bình luận, lượt yêu thích và lịch sử đọc của người dùng này cũng vào thùng rác, và sẽ quay về khi khôi phục người dùng.</p>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>

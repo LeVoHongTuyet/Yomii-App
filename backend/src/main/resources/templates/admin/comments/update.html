@@ -12,21 +12,17 @@
             </div>
             <div class="modal-body">
                 <div class="alert alert-danger" role="alert" th:if="${failed and formError != null}" th:text="${formError}"></div>
+                    <!-- Bình luận luôn thuộc người viết và truyện ban đầu, chỉ xem (Q15) -->
                     <div class="mb-3">
-                        <label class="form-label" th:for="|editCommentuserId${comment.id}|">Người dùng</label>
-                        <select class="form-select" th:id="|editCommentuserId${comment.id}|" name="userId" required>
-                            <option value="" disabled th:selected="${failed ? editForm.userId == null : comment.user == null}">Chọn người dùng</option>
-                            <option th:if="${not failed and comment.user != null and comment.user.deletedAt != null}" th:value="${comment.user.id}" selected th:text="${comment.user.username + ' (trong thùng rác)' }"></option>
-                            <option th:each="choice : ${users}" th:value="${choice.id}" th:text="${choice.username}" th:selected="${failed ? (editForm.userId != null and choice.id == editForm.userId) : (comment.user != null and choice.id == comment.user.id)}"></option>
-                        </select>
+                        <label class="form-label" th:for="|editCommentuser${comment.id}|">Người dùng</label>
+                        <input class="form-control" th:id="|editCommentuser${comment.id}|" type="text" readonly
+                               th:value="${comment.user == null ? 'Không rõ' : comment.user.username + (comment.user.deletedAt != null ? ' (trong thùng rác)' : '')}">
                     </div>
                     <div class="mb-3">
-                        <label class="form-label" th:for="|editCommentstoryId${comment.id}|">Truyện</label>
-                        <select class="form-select" th:id="|editCommentstoryId${comment.id}|" name="storyId" required>
-                            <option value="" disabled th:selected="${failed ? editForm.storyId == null : comment.story == null}">Chọn truyện</option>
-                            <option th:if="${not failed and comment.story != null and comment.story.deletedAt != null}" th:value="${comment.story.id}" selected th:text="${comment.story.title + ' (trong thùng rác)' }"></option>
-                            <option th:each="choice : ${stories}" th:value="${choice.id}" th:text="${choice.title}" th:selected="${failed ? (editForm.storyId != null and choice.id == editForm.storyId) : (comment.story != null and choice.id == comment.story.id)}"></option>
-                        </select>
+                        <label class="form-label" th:for="|editCommentstory${comment.id}|">Truyện</label>
+                        <input class="form-control" th:id="|editCommentstory${comment.id}|" type="text" readonly
+                               th:value="${comment.story == null ? 'Không rõ' : comment.story.title + (comment.story.deletedAt != null ? ' (trong thùng rác)' : '')}">
+                        <div class="form-text">Không đổi được người viết và truyện của bình luận.</div>
                     </div>
                     <div class="mb-3">
                         <label class="form-label" th:for="|editCommentcontent${comment.id}|">Nội dung</label>

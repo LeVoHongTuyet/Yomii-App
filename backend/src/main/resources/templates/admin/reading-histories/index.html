@@ -76,7 +76,10 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body">
-                <p>Chuyển <strong th:text="${readingHistory.id}"></strong> vào thùng rác?</p>
+                <p>Chuyển lịch sử đọc truyện
+                    <strong class="text-break" th:text="${readingHistory.story != null ? readingHistory.story.title : 'Truyện đã bị xóa'}"></strong>
+                    của <strong class="text-break" th:text="${readingHistory.user != null ? readingHistory.user.username : 'Người dùng đã bị xóa'}"></strong>
+                    vào thùng rác?</p>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>

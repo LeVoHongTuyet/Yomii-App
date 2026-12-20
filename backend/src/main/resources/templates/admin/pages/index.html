@@ -21,7 +21,7 @@
                 </div>
             </div>
             <div class="alert alert-danger" th:if="${error}" th:text="${error}" role="alert"></div>
-            <div class="alert alert-danger" th:if="${formError != null}" th:text="${formError}" role="alert"></div>
+            <div class="alert alert-danger" th:if="${formError != null and openModal == null}" th:text="${formError}" role="alert"></div>
             <!-- Chưa chọn chương: mỗi truyện tranh một khung, bấm vào chương để quản lý ảnh -->
             <div class="card mb-3" th:if="${selectedChapter == null}">
                 <div class="card-body py-3 d-flex flex-wrap align-items-center gap-2 list-toolbar" id="pageStoryToolbar"></div>

@@ -4,7 +4,7 @@
 <div th:fragment="modal" class="modal fade" th:each="chapterPage : ${pages}" th:id="|editChapterPage${chapterPage.id}|"
      tabindex="-1" th:attr="aria-labelledby=|editChapterPageTitle${chapterPage.id}|" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-        <form class="modal-content" method="post" enctype="multipart/form-data" th:action="@{/admin/pages/{id}/update(id=${chapterPage.id},_csrf=${_csrf != null ? _csrf.token : null})}">
+        <form class="modal-content" method="post" enctype="multipart/form-data" th:action="@{/admin/pages/{id}/update(id=${chapterPage.id})}">
             <div class="modal-header">
                 <h2 class="modal-title fs-5" th:id="|editChapterPageTitle${chapterPage.id}|">Sửa trang truyện</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>

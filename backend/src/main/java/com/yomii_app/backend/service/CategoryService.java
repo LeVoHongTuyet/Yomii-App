@@ -1,5 +1,7 @@
 package com.yomii_app.backend.service;
 
+import com.yomii_app.backend.exception.ResourceNotFoundException;
+
 import com.yomii_app.backend.dto.request.CategoryCreationRequest;
 import com.yomii_app.backend.dto.request.CategoryUpdateRequest;
 import com.yomii_app.backend.dto.request.UserUpdateRequest;
@@ -38,12 +40,14 @@ public class CategoryService {
         return categoryRepository.save(category);
     }
     private String toSlug(String name) {
-        return Normalizer.normalize(name, Normalizer.Form.NFD)
+        String slug = Normalizer.normalize(name, Normalizer.Form.NFD)
                 .replaceAll("\\p{M}+", "")
                 .toLowerCase(Locale.ROOT)
                 .replace('đ', 'd')
                 .replaceAll("[^a-z0-9]+", "-")
                 .replaceAll("^-+|-+$", "");
+        // Tên không có chữ Latin hay số (vd. "ヨミ物語") thì dùng "the-loai", uniqueSlug thêm -2, -3... (Q8)
+        return slug.isEmpty() ? "the-loai" : slug;
     }
 
 
@@ -57,7 +61,7 @@ public class CategoryService {
     }
 
     public Category getCategory(Long id){
-        return categoryRepository.findById(id).orElseThrow(()->new IllegalArgumentException("Không tìm thấy dữ liệu đã chọn."));
+        return categoryRepository.findById(id).orElseThrow(()->new ResourceNotFoundException("Không tìm thấy dữ liệu đã chọn."));
     }
 
     public Category updateCategory(Long categoryId, CategoryUpdateRequest request){

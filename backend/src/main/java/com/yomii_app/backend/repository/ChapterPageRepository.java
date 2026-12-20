@@ -19,6 +19,11 @@ public interface ChapterPageRepository extends JpaRepository<ChapterPage, Long>{
     // Chỉ tính trang đang sử dụng, không tính trang trong thùng rác
     long countByChapter_IdAndDeletedAtIsNull(Long chapterId);
 
+    // Số trang đang dùng của từng chương: [chapterId, số trang]
+    @Query("select p.chapter.id, count(p) from ChapterPage p where p.deletedAt is null and p.chapter is not null"
+            + " group by p.chapter.id")
+    List<Object[]> countActiveByChapter();
+
     @Query("select p.chapter.id from ChapterPage p where p.id = :pageId")
     Long findChapterId(@Param("pageId") Long pageId);
 

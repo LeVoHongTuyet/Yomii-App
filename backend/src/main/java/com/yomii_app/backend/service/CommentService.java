@@ -29,11 +29,10 @@ public class CommentService {
     }
 
     public Comment updateComment(Long commentId, CommentUpdateRequest request){
-        validateComment(request.getUserId(), request.getStoryId(), request.getContent(), request.getStatus());
         Comment comment = getComment(commentId);
-
-        comment.setUser(userService.getUser(request.getUserId()));
-        comment.setStory(storyService.getStory(request.getStoryId()));
+        // Bình luận luôn thuộc người viết và truyện ban đầu: admin chỉ sửa nội dung, trạng thái (Q15).
+        // userId, storyId gửi lên (nếu có) bị bỏ qua.
+        validateContent(request.getContent(), request.getStatus());
         comment.setContent(request.getContent().strip());
         comment.setStatus(request.getStatus());
 
@@ -66,6 +65,9 @@ public class CommentService {
         if (comment.getStory() != null && comment.getStory().getDeletedAt() != null) {
             throw new IllegalStateException("Truyện đang trong thùng rác. Hãy khôi phục truyện trước.");
         }
+        if (comment.getUser() != null && comment.getUser().getDeletedAt() != null) {
+            throw new IllegalStateException("Người dùng đang trong thùng rác. Hãy khôi phục người dùng trước.");
+        }
 
         comment.setDeletedAt(null);
 
@@ -79,6 +81,16 @@ public class CommentService {
         if (storyId == null || storyId < 1) {
             throw new IllegalArgumentException("Vui lòng chọn truyện.");
         }
+        validateContent(content, status);
+        if (userService.getUser(userId).getDeletedAt() != null) {
+            throw new IllegalArgumentException("Vui lòng chọn người dùng chưa bị xóa.");
+        }
+        if (storyService.getStory(storyId).getDeletedAt() != null) {
+            throw new IllegalArgumentException("Vui lòng chọn truyện chưa bị xóa.");
+        }
+    }
+
+    private void validateContent(String content, Boolean status) {
         if (content == null || content.isBlank()) {
             throw new IllegalArgumentException("Nội dung bình luận không được để trống hoặc chỉ có khoảng trắng.");
         }
@@ -87,12 +99,6 @@ public class CommentService {
         }
         if (status == null) {
             throw new IllegalArgumentException("Vui lòng chọn trạng thái bình luận.");
-        }
-        if (userService.getUser(userId).getDeletedAt() != null) {
-            throw new IllegalArgumentException("Vui lòng chọn người dùng chưa bị xóa.");
-        }
-        if (storyService.getStory(storyId).getDeletedAt() != null) {
-            throw new IllegalArgumentException("Vui lòng chọn truyện chưa bị xóa.");
         }
     }
 }

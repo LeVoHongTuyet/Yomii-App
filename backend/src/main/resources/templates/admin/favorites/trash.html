@@ -67,7 +67,10 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body">
-                <p>Khôi phục <strong th:text="${favorite.id}"></strong> về danh sách?</p>
+                <p>Khôi phục lượt yêu thích truyện
+                    <strong class="text-break" th:text="${favorite.story != null ? favorite.story.title : 'Truyện đã bị xóa'}"></strong>
+                    của <strong class="text-break" th:text="${favorite.user != null ? favorite.user.username : 'Người dùng đã bị xóa'}"></strong>
+                    về danh sách?</p>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
@@ -86,7 +89,9 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body">
-                <p>Xóa vĩnh viễn <strong th:text="${favorite.id}"></strong>?</p>
+                <p>Xóa vĩnh viễn lượt yêu thích truyện
+                    <strong class="text-break" th:text="${favorite.story != null ? favorite.story.title : 'Truyện đã bị xóa'}"></strong>
+                    của <strong class="text-break" th:text="${favorite.user != null ? favorite.user.username : 'Người dùng đã bị xóa'}"></strong>?</p>
                 <p class="small text-danger mb-0">Không thể khôi phục sau thao tác này.</p>
             </div>
             <div class="modal-footer">

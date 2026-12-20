@@ -28,6 +28,7 @@ public class StoryController {
             @ModelAttribute("createForm") StoryCreationRequest request,
             BindingResult result,
             @RequestParam(value = "coverFile", required = false) MultipartFile coverFile,
+            @RequestParam(value = "listQuery", required = false) String listQuery,
             Model model, RedirectAttributes redirectAttributes) {
 
         request.setCoverImage(null);
@@ -36,7 +37,7 @@ public class StoryController {
             model.addAttribute("formError", getBindingError(result));
             model.addAttribute("openModal", "createStory");
             model.addAttribute("chooseCoverAgain", coverFile != null && !coverFile.isEmpty());
-            return getStories(model);
+            return reloadList(listQuery, model);
         }
         String newCover = null;
         try {
@@ -62,7 +63,7 @@ public class StoryController {
             model.addAttribute("formError", e.getMessage());
             model.addAttribute("openModal", "createStory");
             model.addAttribute("chooseCoverAgain", coverFile != null && !coverFile.isEmpty());
-            return getStories(model);
+            return reloadList(listQuery, model);
         }
     }
 
@@ -74,12 +75,17 @@ public class StoryController {
             @RequestParam(value = "format", defaultValue = "") String format,
             @RequestParam(value = "status", defaultValue = "") String status,
             @RequestParam(value = "published", defaultValue = "") String published, Model model) {
+        // Giá trị lạ (gõ tay trên URL) được bỏ qua như chưa chọn, để ô lọc và danh sách khớp nhau (Q9)
+        category = category.strip().matches("\\d{1,18}") ? category.strip() : "";
+        format = java.util.Set.of("comic", "novel", "short").contains(format) ? format : "";
+        status = java.util.Set.of("Đang cập nhật", "Hoàn thành").contains(status) ? status : "";
+        published = "true".equals(published) || "false".equals(published) ? published : "";
         model.addAttribute("keyword", keyword.strip());
         model.addAttribute("filterCategory", category);
         model.addAttribute("filterFormat", format);
         model.addAttribute("filterStatus", status);
         model.addAttribute("filterPublished", published);
-        Long categoryId = category.matches("\\d{1,18}") ? Long.valueOf(category) : null;
+        Long categoryId = category.isEmpty() ? null : Long.valueOf(category);
         Boolean publishedValue = published.isEmpty() ? null : Boolean.valueOf(published);
         boolean filtered = categoryId != null || !format.isEmpty() || !status.isEmpty() || publishedValue != null;
         var storyPage = filtered
@@ -87,7 +93,55 @@ public class StoryController {
                 : storyService.getStoryPage(keyword.strip(), page);
         model.addAttribute("storyPage", storyPage);
         model.addAttribute("stories", storyPage.getContent());
+        // Form tạo/sửa gửi kèm chuỗi này để báo lỗi hoặc lưu xong vẫn ở đúng trang và bộ lọc (Q7)
+        model.addAttribute("listQuery", listQuery(keyword.strip(), storyPage.getNumber(), category, format, status, published));
         return getStories(model);
+    }
+
+    private static String listQuery(String keyword, int page, String category, String format, String status, String published) {
+        var builder = org.springframework.web.util.UriComponentsBuilder.newInstance();
+        if (!keyword.isEmpty()) builder.queryParam("keyword", keyword);
+        if (page > 0) builder.queryParam("page", page);
+        if (!category.isEmpty()) builder.queryParam("category", category);
+        if (!format.isEmpty()) builder.queryParam("format", format);
+        if (!status.isEmpty()) builder.queryParam("status", status);
+        if (!published.isEmpty()) builder.queryParam("published", published);
+        String query = builder.encode().build().getQuery();
+        return query == null ? "" : query;
+    }
+
+    // Đọc chuỗi lọc form gửi kèm: keyword, page, category, format, status, published (thiếu thì rỗng)
+    private static String[] parseListQuery(String listQuery) {
+        var params = org.springframework.web.util.UriComponentsBuilder
+                .fromUriString("/?" + (listQuery == null ? "" : listQuery)).build().getQueryParams();
+        String[] names = {"keyword", "page", "category", "format", "status", "published"};
+        String[] values = new String[names.length];
+        try {
+            for (int i = 0; i < names.length; i++) {
+                String raw = params.getFirst(names[i]);
+                values[i] = raw == null ? "" : java.net.URLDecoder.decode(raw, java.nio.charset.StandardCharsets.UTF_8).strip();
+            }
+        } catch (IllegalArgumentException broken) {
+            // Chuỗi mã hóa hỏng: bỏ hết bộ lọc
+            java.util.Arrays.fill(values, "");
+        }
+        if (!values[1].matches("\\d{1,9}")) {
+            values[1] = "0";
+        }
+        return values;
+    }
+
+    // Dựng lại danh sách theo chuỗi lọc; chuỗi hỏng hay thiếu thì về trang đầu không lọc
+    private String reloadList(String listQuery, Model model) {
+        String[] v = parseListQuery(listQuery);
+        return searchStories(v[0], Integer.parseInt(v[1]), v[2], v[3], v[4], v[5], model);
+    }
+
+    // Trang danh sách để quay về sau khi lưu, giữ trang và bộ lọc
+    private static String listRedirect(String listQuery) {
+        String[] v = parseListQuery(listQuery);
+        String query = listQuery(v[0], Integer.parseInt(v[1]), v[2], v[3], v[4], v[5]);
+        return "redirect:/admin/stories" + (query.isEmpty() ? "" : "?" + query);
     }
 
     public String getStories(Model model) {
@@ -126,6 +180,7 @@ public class StoryController {
             @ModelAttribute("editForm") StoryUpdateRequest request,
             BindingResult result,
             @RequestParam(value = "coverFile", required = false) MultipartFile coverFile,
+            @RequestParam(value = "listQuery", required = false) String listQuery,
             Model model, RedirectAttributes redirectAttributes) {
 
         model.addAttribute("editStoryId", storyId);
@@ -134,7 +189,7 @@ public class StoryController {
             model.addAttribute("formError", getBindingError(result));
             model.addAttribute("openModal", "editStory" + storyId);
             model.addAttribute("chooseCoverAgain", coverFile != null && !coverFile.isEmpty());
-            return getStories(model);
+            return reloadList(listQuery, model);
         }
         // Không chọn ảnh mới thì giữ ảnh hiện tại
         request.setCoverImage(storyService.getStory(storyId).getCoverImage());
@@ -158,10 +213,10 @@ public class StoryController {
             model.addAttribute("formError", e.getMessage());
             model.addAttribute("openModal", "editStory" + storyId);
             model.addAttribute("chooseCoverAgain", coverFile != null && !coverFile.isEmpty());
-            return getStories(model);
+            return reloadList(listQuery, model);
         }
 
-        return "redirect:/admin/stories";
+        return listRedirect(listQuery);
     }
 
     // Lỗi chuyển kiểu dữ liệu được đưa về form thay vì hiện trang lỗi

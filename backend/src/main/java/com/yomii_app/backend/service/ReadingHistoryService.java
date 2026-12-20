@@ -85,6 +85,9 @@ public class ReadingHistoryService {
         if (readingHistory.getStory() != null && readingHistory.getStory().getDeletedAt() != null) {
             throw new IllegalStateException("Truyện đang trong thùng rác. Hãy khôi phục truyện trước.");
         }
+        if (readingHistory.getUser() != null && readingHistory.getUser().getDeletedAt() != null) {
+            throw new IllegalStateException("Người dùng đang trong thùng rác. Hãy khôi phục người dùng trước.");
+        }
         if (readingHistory.getChapter() != null && readingHistory.getChapter().getDeletedAt() != null) {
             throw new IllegalStateException("Chương đang trong thùng rác. Hãy khôi phục chương trước.");
         }

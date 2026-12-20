@@ -21,7 +21,7 @@
                 </div>
             </div>
             <div class="alert alert-success" role="status" th:if="${successMessage != null}" th:text="${successMessage}"></div>
-            <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
+            <div class="alert alert-danger" role="alert" th:if="${formError != null and openModal == null}" th:text="${formError}"></div>
             <!-- Chưa chọn truyện: mỗi truyện một thẻ, bấm vào để xem chương -->
             <div class="card mb-3" th:if="${selectedStory == null}">
                 <div class="card-body py-3 d-flex flex-wrap align-items-center gap-2 list-toolbar" id="chapterStoryToolbar"></div>
@@ -87,7 +87,26 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="px-3 py-3 border-top small text-secondary" th:text="|${#lists.size(chapters)} chương truyện|"></div>
+                <div class="px-3 py-3 border-top d-flex flex-wrap align-items-center justify-content-between gap-2"
+                     th:with="paging=${chapterPaging}">
+                    <span class="small text-secondary" th:if="${paging != null}"
+                          th:text="${paging.totalElements == 0 ? '0 chương truyện' : 'Hiển thị ' + (paging.number * paging.size + 1) + '–' + (paging.number * paging.size + paging.numberOfElements) + ' / ' + paging.totalElements + ' chương truyện'}"></span>
+                    <nav aria-label="Phân trang chương truyện" th:if="${paging != null and paging.totalPages > 1}"
+                         th:with="start=${T(java.lang.Math).max(0, paging.number - 2)}, end=${T(java.lang.Math).min(paging.totalPages - 1, paging.number + 2)}">
+                        <ul class="pagination pagination-sm flex-wrap mb-0">
+                            <li class="page-item" th:classappend="${paging.first ? 'disabled' : ''}"><a class="page-link"
+                                    th:href="@{/admin/chapters(storyId=${selectedStory.id},page=${paging.number - 1})}"
+                                    th:attr="aria-disabled=${paging.first},tabindex=${paging.first ? -1 : 0}">Trước</a></li>
+                            <li class="page-item" th:each="i : ${#numbers.sequence(start, end)}"
+                                th:classappend="${i == paging.number ? 'active' : ''}"><a class="page-link"
+                                    th:href="@{/admin/chapters(storyId=${selectedStory.id},page=${i})}"
+                                    th:attr="aria-current=${i == paging.number ? 'page' : null}" th:text="${i + 1}"></a></li>
+                            <li class="page-item" th:classappend="${paging.last ? 'disabled' : ''}"><a class="page-link"
+                                    th:href="@{/admin/chapters(storyId=${selectedStory.id},page=${paging.number + 1})}"
+                                    th:attr="aria-disabled=${paging.last},tabindex=${paging.last ? -1 : 0}">Sau</a></li>
+                        </ul>
+                    </nav>
+                </div>
             </section>
             <footer th:replace="~{fragments/footer :: footer}"></footer>
         </main>

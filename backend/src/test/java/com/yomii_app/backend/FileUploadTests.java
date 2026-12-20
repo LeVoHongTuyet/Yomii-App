@@ -222,7 +222,7 @@ class FileUploadTests {
         chapter.setTitle("Chương đã chọn");
         when(stories.getStories()).thenReturn(List.of(story));
         var chapterService = context.getBean(ChapterService.class);
-        when(chapterService.getChapters()).thenReturn(List.of(chapter));
+        when(chapterService.getComicChapters()).thenReturn(List.of(chapter));
         when(chapterService.getChapter(7L)).thenReturn(chapter);
         when(pages.getNextPageNumber(7L)).thenReturn(21);
         String generic = mvc.perform(get("/admin/pages")).andExpect(status().isOk())

@@ -19,8 +19,8 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label" th:for="|editUserpassword${user.id}|">Mật khẩu</label>
-                        <input class="form-control" th:id="|editUserpassword${user.id}|" name="password" type="password" autocomplete="new-password" maxlength="100" pattern=".*\S.*" minlength="6">
-                        <div class="form-text">Để trống để giữ mật khẩu hiện tại.</div>
+                        <input class="form-control" th:id="|editUserpassword${user.id}|" name="password" type="password" autocomplete="new-password" maxlength="72" pattern=".*\S.*" minlength="8">
+                        <div class="form-text">Để trống để giữ mật khẩu hiện tại. Mật khẩu mới từ 8 đến 72 ký tự, giống quy tắc trên app.</div>
                     </div>
                     <div class="mb-3">
                         <label class="form-label" th:for="|editUserfirstName${user.id}|">Tên</label>

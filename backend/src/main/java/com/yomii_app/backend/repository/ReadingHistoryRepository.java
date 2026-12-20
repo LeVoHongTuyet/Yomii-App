@@ -19,7 +19,10 @@ public interface ReadingHistoryRepository extends JpaRepository<ReadingHistory, 
     long countByStory_IdAndDeletedAtIsNull(Long storyId);
     long countByStory_IdAndDeletedAt(Long storyId, java.time.LocalDateTime deletedAt);
     boolean existsByUser_Id(String userId);
+    List<ReadingHistory> findByUser_Id(String userId);
     boolean existsByChapter_Id(Long chapterId);
     List<ReadingHistory> findByChapter_Id(Long chapterId);
     long countByChapter_Id(Long chapterId);
+    long countByChapter_IdAndDeletedAtIsNull(Long chapterId);
+    long countByChapter_IdAndDeletedAt(Long chapterId, java.time.LocalDateTime deletedAt);
 }

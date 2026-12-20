@@ -16,7 +16,7 @@
                     <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#createFavorite"><i class="bi bi-heart" aria-hidden="true"></i><span class="ms-1">Thêm yêu thích</span></button>
                 </div>
             </div>
-            <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
+            <div class="alert alert-danger" role="alert" th:if="${formError != null and openModal == null}" th:text="${formError}"></div>
             <section class="card" data-list-filter="Tìm tên truyện..." data-page-size="10" aria-label="Lượt yêu thích theo truyện">
                 <div class="card-body border-bottom d-flex flex-wrap align-items-center gap-2 list-toolbar" data-list-toolbar>
                     <form class="d-flex align-items-center gap-2 ms-lg-auto" method="get" th:action="@{/admin/favorites}">
@@ -114,7 +114,10 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body">
-                <p>Chuyển <strong th:text="${favorite.id}"></strong> vào thùng rác?</p>
+                <p>Chuyển lượt yêu thích truyện
+                    <strong class="text-break" th:text="${favorite.story != null ? favorite.story.title : 'Truyện đã bị xóa'}"></strong>
+                    của <strong class="text-break" th:text="${favorite.user != null ? favorite.user.username : 'Người dùng đã bị xóa'}"></strong>
+                    vào thùng rác?</p>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>

@@ -1,6 +1,11 @@
 package com.yomii_app.backend.service;
 
+import com.yomii_app.backend.exception.ResourceNotFoundException;
+
 import com.yomii_app.backend.dto.request.UserUpdateRequest;
+import com.yomii_app.backend.entity.Comment;
+import com.yomii_app.backend.entity.Favorite;
+import com.yomii_app.backend.entity.ReadingHistory;
 import com.yomii_app.backend.entity.User;
 import com.yomii_app.backend.repository.CommentRepository;
 import com.yomii_app.backend.repository.FavoriteRepository;
@@ -31,12 +36,15 @@ public class UserService {
     @Autowired
     private ReadingHistoryRepository readingHistoryRepository;
 
+    @Autowired
+    private FileUploadService fileUploadService;
+
     public List<User> getUsers(){
         return userRepository.findByDeletedAtIsNull();
     }
 
     public User getUser(String id){
-        return userRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Không tìm thấy dữ liệu đã chọn."));
+        return userRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy dữ liệu đã chọn."));
     }
 
     public User updateUser(String userId, UserUpdateRequest request){
@@ -58,13 +66,25 @@ public class UserService {
 
     public void deleteUser(String userId){
         User user = getUser(userId);
-        user.setDeletedAt(LocalDateTime.now());
+        if (user.getDeletedAt() != null) {
+            return;
+        }
+        // Bình luận, yêu thích, lịch sử đọc vào thùng rác cùng người dùng (Q5)
+        LocalDateTime now = Trash.now();
+        user.setDeletedAt(now);
         userRepository.save(user);
+        favoriteRepository.saveAll(Trash.moveIn(favoriteRepository.findByUser_Id(userId),
+                Favorite::getDeletedAt, Favorite::setDeletedAt, now));
+        commentRepository.saveAll(Trash.moveIn(commentRepository.findByUser_Id(userId),
+                Comment::getDeletedAt, Comment::setDeletedAt, now));
+        readingHistoryRepository.saveAll(Trash.moveIn(readingHistoryRepository.findByUser_Id(userId),
+                ReadingHistory::getDeletedAt, ReadingHistory::setDeletedAt, now));
     }
     public List<User> getDeletedUsers() {
         return userRepository.findByDeletedAtIsNotNull();
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public void deleteForceUser(String userId) {
         User user = getUser(userId);
 
@@ -85,21 +105,45 @@ public class UserService {
         }
 
         userRepository.delete(user);
+        // Ảnh đại diện và ảnh bìa chỉ thuộc user này: xóa file sau khi xóa user thành công (Q11)
+        for (String image : new String[]{user.getAvatarImage(), user.getCoverImage()}) {
+            if (image != null && image.matches("/uploads/(avatars|backgrounds)/[^/]+")) {
+                fileUploadService.deleteImageAfterCommit(image);
+            }
+        }
     }
 
     public void restoreUser(String userId) {
         User user = getUser(userId);
-
+        LocalDateTime time = user.getDeletedAt();
+        if (time == null) {
+            return;
+        }
         user.setDeletedAt(null);
-
         userRepository.save(user);
+        // Đưa về những mục bị xóa cùng người dùng; mục của truyện còn trong thùng rác thì chờ truyện được khôi phục
+        favoriteRepository.saveAll(Trash.restore(favoriteRepository.findByUser_Id(userId),
+                Favorite::getDeletedAt, Favorite::setDeletedAt, time, item -> storyDeletedAt(item.getStory())));
+        commentRepository.saveAll(Trash.restore(commentRepository.findByUser_Id(userId),
+                Comment::getDeletedAt, Comment::setDeletedAt, time, item -> storyDeletedAt(item.getStory())));
+        // Lịch sử của chương còn trong thùng rác thì chờ chương được khôi phục (Q13)
+        readingHistoryRepository.saveAll(Trash.restore(readingHistoryRepository.findByUser_Id(userId),
+                ReadingHistory::getDeletedAt, ReadingHistory::setDeletedAt, time,
+                item -> Trash.heldBy(storyDeletedAt(item.getStory()),
+                        item.getChapter() == null ? null : item.getChapter().getDeletedAt())));
+    }
+
+    private static LocalDateTime storyDeletedAt(com.yomii_app.backend.entity.Story story) {
+        return story == null ? null : story.getDeletedAt();
     }
     // Kiểm tra dữ liệu form trước khi thay đổi bản ghi
     public void validateUser(String password, String firstName,
                              String lastName, java.time.LocalDate dob) {
         if (password != null && !password.isEmpty()
-                && (password.isBlank() || password.length() < 6 || password.length() > 100)) {
-            throw new IllegalArgumentException("Mật khẩu từ 6 đến 100 ký tự và không được chỉ có khoảng trắng.");
+                // Cùng quy tắc với app (đăng ký, đổi mật khẩu): 8–72 ký tự, BCrypt chỉ nhận tối đa 72 byte (Q10)
+                && (password.isBlank() || password.length() < 8 || password.length() > 72
+                    || password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72)) {
+            throw new IllegalArgumentException("Mật khẩu từ 8 đến 72 ký tự (chữ có dấu tính nhiều hơn 1) và không được chỉ có khoảng trắng.");
         }
         if (firstName != null && firstName.length() > 100) {
             throw new IllegalArgumentException("Tên tối đa 100 ký tự.");

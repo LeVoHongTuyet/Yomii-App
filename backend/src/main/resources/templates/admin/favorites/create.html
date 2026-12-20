@@ -5,6 +5,7 @@
      tabindex="-1" aria-labelledby="createFavoriteTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <form class="modal-content" method="post" th:action="@{/admin/favorites}">
+            <input type="hidden" name="sort" th:value="${sort}">
             <div class="modal-header">
                 <h2 class="modal-title fs-5" id="createFavoriteTitle">Thêm yêu thích</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>

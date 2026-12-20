@@ -29,7 +29,16 @@ public class FavoriteService {
         favorite.setUser(userService.getUser(request.getUserId()));
         favorite.setStory(storyService.getStory(request.getStoryId()));
 
-        return favoriteRepository.save(favorite);
+        return saveUnique(favorite);
+    }
+
+    // Hai request cùng lúc đều qua được checkNotDuplicate: ràng buộc unique trong DB chặn bản thứ hai (Q16)
+    private Favorite saveUnique(Favorite favorite) {
+        try {
+            return favoriteRepository.saveAndFlush(favorite);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            throw new IllegalArgumentException("Người dùng đã yêu thích truyện này (kể cả trong thùng rác).");
+        }
     }
 
     public List<Favorite> getFavorites(){
@@ -41,8 +50,11 @@ public class FavoriteService {
     }
 
     public Favorite updateFavorite(Long favoriteId, FavoriteUpdateRequest request){
-        validateFavorite(request.getUserId(), request.getStoryId());
         Favorite favorite = getFavorite(favoriteId);
+        // Giữ nguyên người dùng hoặc truyện đang trong thùng rác thì vẫn lưu được (Q4)
+        validateFavorite(request.getUserId(), request.getStoryId(),
+                favorite.getUser() == null ? null : favorite.getUser().getId(),
+                favorite.getStory() == null ? null : favorite.getStory().getId());
         // Chỉ kiểm tra trùng khi đổi người dùng hoặc truyện
         if (favorite.getUser() == null || favorite.getStory() == null
                 || !favorite.getUser().getId().equals(request.getUserId())
@@ -53,7 +65,7 @@ public class FavoriteService {
         favorite.setUser(userService.getUser(request.getUserId()));
         favorite.setStory(storyService.getStory(request.getStoryId()));
 
-        return favoriteRepository.save(favorite);
+        return saveUnique(favorite);
     }
 
     public void deleteFavorite(Long favoriteId){
@@ -82,6 +94,9 @@ public class FavoriteService {
         if (favorite.getStory() != null && favorite.getStory().getDeletedAt() != null) {
             throw new IllegalStateException("Truyện đang trong thùng rác. Hãy khôi phục truyện trước.");
         }
+        if (favorite.getUser() != null && favorite.getUser().getDeletedAt() != null) {
+            throw new IllegalStateException("Người dùng đang trong thùng rác. Hãy khôi phục người dùng trước.");
+        }
 
         favorite.setDeletedAt(null);
 
@@ -89,16 +104,20 @@ public class FavoriteService {
     }
     // Kiểm tra dữ liệu form trước khi thay đổi bản ghi
     public void validateFavorite(String userId, Long storyId) {
+        validateFavorite(userId, storyId, null, null);
+    }
+
+    private void validateFavorite(String userId, Long storyId, String currentUserId, Long currentStoryId) {
         if (userId == null || userId.isBlank()) {
             throw new IllegalArgumentException("Vui lòng chọn người dùng.");
         }
         if (storyId == null || storyId < 1) {
             throw new IllegalArgumentException("Vui lòng chọn truyện.");
         }
-        if (userService.getUser(userId).getDeletedAt() != null) {
+        if (!userId.equals(currentUserId) && userService.getUser(userId).getDeletedAt() != null) {
             throw new IllegalArgumentException("Vui lòng chọn người dùng chưa bị xóa.");
         }
-        if (storyService.getStory(storyId).getDeletedAt() != null) {
+        if (!storyId.equals(currentStoryId) && storyService.getStory(storyId).getDeletedAt() != null) {
             throw new IllegalArgumentException("Vui lòng chọn truyện chưa bị xóa.");
         }
     }

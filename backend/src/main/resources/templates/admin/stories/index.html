@@ -20,6 +20,9 @@
                 </div>
             </div>
             <div class="alert alert-danger" th:if="${error}" th:text="${error}" role="alert"></div>
+            <!-- Lỗi của form tạo/sửa đã hiện trong modal; ở đây chỉ hiện lỗi của các nút xóa -->
+            <div class="alert alert-danger" role="alert" th:if="${formError != null and openModal == null}"
+                 th:text="${formError}"></div>
             <div class="alert alert-success" role="status" th:if="${successMessage != null}"
                  th:text="${successMessage}"></div>
             <section class="card" aria-label="Danh sách truyện">

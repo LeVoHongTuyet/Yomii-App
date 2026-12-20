@@ -92,9 +92,11 @@ class AdminAuthenticationTests {
         var page = mvc.perform(get("/admin/pages").with(user("admin").roles("ADMIN")))
                 .andReturn();
         String html = page.getResponse().getContentAsString();
-        var token = java.util.regex.Pattern.compile("action=\"/admin/pages\\?_csrf=([^\"]+)\"").matcher(html);
-        assertTrue(token.find(), "Multipart action must carry CSRF token before body parsing");
-        mvc.perform(multipart("/admin/pages?_csrf=" + token.group(1))
+        // Q17: token nằm trong body (ô ẩn), không lộ trên URL
+        assertFalse(html.contains("?_csrf="), "CSRF token must not be in form URLs");
+        var token = java.util.regex.Pattern.compile("id=\"createPagesForm\"[^>]*>\\s*<input type=\"hidden\" name=\"_csrf\" value=\"([^\"]+)\"").matcher(html);
+        assertTrue(token.find(), "Multipart form must carry CSRF token in a hidden field");
+        mvc.perform(multipart("/admin/pages").param("_csrf", token.group(1))
                         .session((MockHttpSession) page.getRequest().getSession(false))
                         .with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk());

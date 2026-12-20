@@ -69,23 +69,20 @@ public class ChapterPageController {
         }
         model.addAttribute("selectedChapter", selectedChapter);
         model.addAttribute("selectedStory", selectedChapter == null ? null : selectedChapter.getStory());
-        var pages = selectedChapter == null ? chapterPageService.getChapterPages()
+        // Chưa chọn chương: chỉ cần số ảnh của từng chương, không tải ảnh nào (và không dựng modal cho từng ảnh).
+        // Đã chọn chương: tải đủ ảnh của chương đó vì nút đổi thứ tự cần cả danh sách.
+        var pages = selectedChapter == null ? java.util.List.<ChapterPage>of()
                 : chapterPageService.getChapterPages(chapterId);
         model.addAttribute("pages", pages);
         // Số ảnh của từng chương, dùng cho màn hình chọn chương
-        model.addAttribute("pageCounts", pages.stream()
-                .filter(page -> page.getChapter() != null)
-                .collect(java.util.stream.Collectors.groupingBy(page -> page.getChapter().getId(),
-                        java.util.stream.Collectors.counting())));
+        model.addAttribute("pageCounts", selectedChapter == null ? chapterPageService.countPagesByChapter()
+                : java.util.Map.of(chapterId, (long) pages.size()));
         model.addAttribute("nextPageNumber", selectedChapter == null ? null
                 : chapterPageService.getNextPageNumber(chapterId));
         model.addAttribute("stories", storyService.getStories().stream()
                 .filter(story -> "COMIC".equals(story.getType())).toList());
-        model.addAttribute("chapters", chapterService.getChapters().stream()
-                .filter(chapter -> chapter.getStory() != null && "COMIC".equals(chapter.getStory().getType()))
-                .sorted(java.util.Comparator.comparing(Chapter::getChapterNumber,
-                        java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
-                .toList());
+        // Chỉ lấy chương truyện tranh từ DB, không tải nội dung chữ của mọi chương truyện chữ
+        model.addAttribute("chapters", chapterService.getComicChapters());
         return "admin/pages/index";
     }
 
@@ -151,8 +148,14 @@ public class ChapterPageController {
     }
 
     @PostMapping("/admin/pages/{chapterPageId}/force")
-    public String deleteForceChapterPage(@PathVariable("chapterPageId") Long chapterPageId) {
-        chapterPageService.deleteForceChapterPage(chapterPageId);
+    public String deleteForceChapterPage(@PathVariable("chapterPageId") Long chapterPageId,
+                                         RedirectAttributes redirectAttributes) {
+        // Trang đã được khôi phục ở tab khác: báo lỗi thay vì trang 500 (Q12)
+        try {
+            chapterPageService.deleteForceChapterPage(chapterPageId);
+        } catch (IllegalStateException e) {
+            redirectAttributes.addFlashAttribute("formError", e.getMessage());
+        }
         return "redirect:/admin/pages-trash";
     }
 
