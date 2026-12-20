@@ -192,3 +192,10 @@ if (storySelect && chapterSelect && chapterOptions && storySelect.value) {
     }
     updateUploadButton();
 }
+
+// Chọn chương ở ô "Chuyển tới chương" thì mở luôn, không cần bấm "Mở"
+document.querySelectorAll('[data-chapter-jump] select').forEach(function (select) {
+    select.addEventListener('change', function () {
+        select.form.requestSubmit();
+    });
+});
