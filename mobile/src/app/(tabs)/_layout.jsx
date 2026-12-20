@@ -12,13 +12,18 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerTintColor: '#7c16e0',
-        tabBarActiveTintColor: '#7c16e0',
-        tabBarInactiveTintColor: '#6b7080',
+        tabBarActiveTintColor: '#9100cf',
+        tabBarInactiveTintColor: '#18131b',
+        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
         sceneStyle: { backgroundColor: '#f6f7fb' },
+
+        gestureEnabled: true,
+        fullScreenGestureEnabled: true,
       }}>
-      <Tabs.Screen name="index" options={{ title: 'Yomii', tabBarLabel: 'Trang chủ', tabBarIcon: icon('home') }} />
-      <Tabs.Screen name="search" options={{ title: 'Tìm truyện', tabBarLabel: 'Tìm kiếm', tabBarIcon: icon('search') }} />
-      <Tabs.Screen name="profile" options={{ title: 'Tài khoản', tabBarIcon: icon('person') }} />
+      <Tabs.Screen name="index" options={{ headerShown: false, title: 'Trang chủ', tabBarIcon: icon('home') }} />
+      <Tabs.Screen name="search" options={{ title: 'Khám phá', tabBarIcon: icon('compass') }} />
+      <Tabs.Screen name="library" options={{ title: 'Tủ truyện', tabBarIcon: icon('library') }} />
+      <Tabs.Screen name="profile" options={{ headerShown: false, title: 'Cá nhân', tabBarIcon: icon('person') }} />
     </Tabs>
   );
 }

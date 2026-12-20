@@ -6,7 +6,11 @@ import com.yomii_app.backend.dto.response.RegisterResponse;
 import com.yomii_app.backend.entity.User;
 import com.yomii_app.backend.repository.UserRepository;
 import jakarta.validation.Valid;
+import com.yomii_app.backend.service.FileUploadService;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
@@ -20,11 +24,14 @@ public class AccountApiController {
     private final UserRepository users;
     private final PasswordEncoder passwords;
     private final TokenService tokens;
+    private final FileUploadService files;
 
-    public AccountApiController(UserRepository users, PasswordEncoder passwords, TokenService tokens) {
+    public AccountApiController(UserRepository users, PasswordEncoder passwords, TokenService tokens,
+                                FileUploadService files) {
         this.users = users;
         this.passwords = passwords;
         this.tokens = tokens;
+        this.files = files;
     }
 
     @PostMapping("/auth/register")
@@ -34,8 +41,13 @@ public class AccountApiController {
         if (users.existsByUsernameIgnoreCase(request.username())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Tên đăng nhập đã được dùng.");
         }
+        String email = request.email().strip().toLowerCase();
+        if (users.existsByEmailIgnoreCase(email)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email đã được dùng.");
+        }
         var user = new User();
         user.setUsername(request.username());
+        user.setEmail(email);
         user.setPassword(encode(request.password()));
         user.setRole("USER");
         user.setFirstName(request.firstName());
@@ -77,6 +89,53 @@ public class AccountApiController {
         }
         user.setPassword(encode(request.newPassword()));
         return tokens.issue(users.save(user));
+    }
+
+    // Ảnh đại diện và ảnh bìa: gửi multipart với trường "image", DELETE để gỡ ảnh
+    @PostMapping(value = "/profile/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Transactional
+    public Profile uploadAvatar(@RequestParam("image") MultipartFile image, Authentication authentication) {
+        return replaceImage(current(authentication), image, true);
+    }
+
+    @PostMapping(value = "/profile/cover", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Transactional
+    public Profile uploadCover(@RequestParam("image") MultipartFile image, Authentication authentication) {
+        return replaceImage(current(authentication), image, false);
+    }
+
+    @DeleteMapping("/profile/avatar")
+    @Transactional
+    public Profile removeAvatar(Authentication authentication) {
+        return replaceImage(current(authentication), null, true);
+    }
+
+    @DeleteMapping("/profile/cover")
+    @Transactional
+    public Profile removeCover(Authentication authentication) {
+        return replaceImage(current(authentication), null, false);
+    }
+
+    private Profile replaceImage(User user, MultipartFile image, boolean avatar) {
+        String old = avatar ? user.getAvatarImage() : user.getCoverImage();
+        String saved = null;
+        if (image != null) {
+            try {
+                saved = files.saveImage(image, avatar ? "avatars" : "backgrounds");
+            } catch (IllegalArgumentException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+            }
+        }
+        if (avatar) user.setAvatarImage(saved);
+        else user.setCoverImage(saved);
+        try {
+            Profile profile = Profile.of(users.saveAndFlush(user));
+            if (old != null) files.deleteImageAfterCommit(old);
+            return profile;
+        } catch (RuntimeException e) {
+            if (saved != null) files.deleteImage(saved);
+            throw e;
+        }
     }
 
     private User current(Authentication authentication) {

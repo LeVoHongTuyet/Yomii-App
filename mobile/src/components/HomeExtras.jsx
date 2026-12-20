@@ -1,0 +1,137 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+
+const themes = [
+  ['tam-hon', 'leaf', '#dcf6e8', '#157e60'],
+  ['gia-dinh', 'heart', '#ffe2ec', '#c23b72'],
+  ['hai-huoc', 'happy', '#fff0c5', '#a85c08'],
+  ['giao-duc', 'school', '#dcefff', '#2267aa'],
+  ['truyen-cho-be', 'balloon', '#f2e3ff', '#8b36ba'],
+  ['truyen-ngu-ngon', 'book', '#ffdfd3', '#b64d2a'],
+  ['thien-nhien', 'flower', '#dcf6e8', '#157e60'],
+  ['muong-thu', 'paw', '#fff0c5', '#a85c08'],
+];
+
+export function Categories({ categories, selected, onSelect }) {
+  if (!categories?.length) return null;
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={{ gap: 10, paddingTop: 14, paddingBottom: 4 }}
+    >
+      {themes.map(([slug, icon, bg, color]) => {
+        const category = categories.find((c) => c.slug === slug);
+        if (!category) return null;
+        const active = category.id === selected?.id;
+        return (
+          <Pressable
+            key={slug}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            onPress={() => onSelect(active ? null : category)}
+            style={{ alignItems: 'center', gap: 6, minWidth: 62 }}
+          >
+            <View
+              style={{
+                width: 50,
+                height: 50,
+                borderRadius: 18,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: bg,
+                borderWidth: 2,
+                borderColor: active ? color : bg,
+              }}
+            >
+              <Ionicons name={icon} size={25} color={color} />
+            </View>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: active ? color : '#35293e' }}>
+              {category.name}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+const medals = [
+  ['#fff0a5', '#ffc344', '#623600'],
+  ['#f8fbff', '#bdcce1', '#2f425e'],
+  ['#ffdec3', '#ec9b62', '#692c10'],
+];
+export function Rank({ index }) {
+  const [light, dark, ink] = medals[index];
+  return (
+    <LinearGradient
+      colors={[light, dark]}
+      style={{
+        position: 'absolute',
+        top: 6,
+        left: 5,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 3,
+        borderRadius: 9,
+        paddingHorizontal: 6,
+        paddingVertical: 4,
+        borderWidth: 1,
+        borderColor: '#ffffffaa',
+      }}
+    >
+      <Ionicons name="trophy" size={12} color={ink} />
+      <Text style={{ fontSize: 11, fontWeight: '900', color: ink }}>TOP {index + 1}</Text>
+    </LinearGradient>
+  );
+}
+
+const quotes = [
+  'Bạn cứ lớn lên theo nhịp của mình. Hoa trong cùng một khu vườn cũng nở vào những ngày khác nhau.',
+  'Có những ngày, ngồi yên bên một người bạn đã là một cách rất hay để nói “mình ở đây”.',
+  'Hôm nay, thử kể cho mình nghe một điều nhỏ xíu khiến bạn mỉm cười nhé.',
+  'Bạn có thể gấp sách lại nghỉ một lát. Trang đang đọc vẫn sẽ chờ bạn.',
+  'Một lời cảm ơn nói ra hôm nay có thể làm ấm cả buổi chiều của ai đó.',
+  'Có lúc mình cũng cần được dỗ dành như hồi bé. Hôm nay hãy dịu dàng với mình một chút.',
+  'Mỗi lần thử lại, bạn đã mang theo một điều mà lần đầu mình chưa biết.',
+];
+function today() {
+  const d = new Date();
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+}
+export function Healing({ onPress }) {
+  const [day, setDay] = useState(today);
+  useFocusEffect(
+    useCallback(() => {
+      setDay(today());
+      const timer = setInterval(() => setDay(today()), 60000);
+      return () => clearInterval(timer);
+    }, []),
+  );
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} style={{ marginTop: 8 }}>
+      <LinearGradient
+        colors={['#eee2ff', '#ffeaf4']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={{ padding: 17, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 8 }}
+      >
+        <View style={{ flex: 1, gap: 8 }}>
+          <Text style={{ fontSize: 19, fontWeight: '900', color: '#552078' }}>Góc chữa lành</Text>
+          <Text style={{ fontSize: 15, lineHeight: 22, color: '#50395f' }}>
+            {quotes[day % quotes.length]}
+          </Text>
+          {onPress ? <Text style={{ fontWeight: '700', color: '#8500b4' }}>Đọc truyện Tâm hồn ›</Text> : null}
+        </View>
+        <Image
+          source={require('../../assets/yomii.png')}
+          resizeMode="contain"
+          style={{ width: '26%', aspectRatio: 1 }}
+        />
+      </LinearGradient>
+    </Pressable>
+  );
+}

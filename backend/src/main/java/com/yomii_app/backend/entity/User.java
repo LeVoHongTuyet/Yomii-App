@@ -17,8 +17,24 @@ public class User {
     @Column(nullable = false,unique = true,length = 30)
     private String username;
 
+    // Tài khoản cũ chưa có email nên cột được phép trống
+    @Column(unique = true, length = 254)
+    private String email;
+
     @JsonIgnore
     private String password;
+
+    // Ảnh do người dùng tự tải lên, trống khi chưa thêm
+    private String avatarImage;
+    private String coverImage;
+
+    public String getAvatarImage() { return avatarImage; }
+
+    public void setAvatarImage(String avatarImage) { this.avatarImage = avatarImage; }
+
+    public String getCoverImage() { return coverImage; }
+
+    public void setCoverImage(String coverImage) { this.coverImage = coverImage; }
 
     @Column(nullable = false)
     private String role = "USER";
@@ -45,6 +61,14 @@ public class User {
 
     public void setUsername(String username) {
         this.username = username;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
     }
 
     public String getPassword() {

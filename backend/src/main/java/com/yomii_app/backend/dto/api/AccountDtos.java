@@ -4,6 +4,7 @@ import com.yomii_app.backend.entity.User;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Past;
 import jakarta.validation.constraints.Size;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -25,9 +26,17 @@ public final class AccountDtos {
             @NotBlank(message = "Vui lòng nhập mật khẩu mới.")
             @Size(min = 8, max = 72, message = "Mật khẩu từ 8 đến 72 ký tự.") String newPassword) {}
 
-    public record Profile(String id, String username, String firstName, String lastName, LocalDate dob) {
+    public record Profile(String id, String username, String email, String firstName, String lastName, LocalDate dob,
+                          String avatar, String cover) {
         public static Profile of(User user) {
-            return new Profile(user.getId(), user.getUsername(), user.getFirstName(), user.getLastName(), user.getDob());
+            return new Profile(user.getId(), user.getUsername(), user.getEmail(), user.getFirstName(),
+                    user.getLastName(), user.getDob(), absolute(user.getAvatarImage()), absolute(user.getCoverImage()));
+        }
+
+        // Trả địa chỉ đầy đủ để app tải ảnh trực tiếp
+        private static String absolute(String url) {
+            if (url == null || url.isBlank() || !url.startsWith("/")) return url;
+            return ServletUriComponentsBuilder.fromCurrentContextPath().path(url).build().toUriString();
         }
     }
 

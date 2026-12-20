@@ -74,7 +74,7 @@ public class FileUploadService {
     }
 
     public String saveImage(MultipartFile file, String folder) {
-        if (!folder.equals("covers") && !folder.equals("pages")) {
+        if (!folder.matches("covers|pages|avatars|backgrounds")) {
             throw new IllegalArgumentException("Thư mục ảnh không hợp lệ.");
         }
         String extension = validateImage(file);
@@ -117,7 +117,7 @@ public class FileUploadService {
 
     // Xóa ảnh tải lên bị lỗi hoặc ảnh cũ không còn được dùng
     public void deleteImage(String imageUrl) {
-        if (imageUrl == null || !imageUrl.matches("/uploads/(covers|pages)/[a-f0-9-]+\\.(jpg|png)")) {
+        if (imageUrl == null || !imageUrl.matches("/uploads/(covers|pages|avatars|backgrounds)/[a-f0-9-]+\\.(jpg|png)")) {
             throw new IllegalArgumentException("Đường dẫn ảnh không hợp lệ.");
         }
         Path directory = getUploadDirectory();

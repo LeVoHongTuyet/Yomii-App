@@ -7,11 +7,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.time.LocalDateTime;
 import java.util.regex.Pattern;
 
@@ -24,7 +28,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.url=jdbc:h2:mem:api;MODE=MySQL;DB_CLOSE_DELAY=-1;NON_KEYWORDS=USER",
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa", "spring.datasource.password=",
-        "spring.jpa.hibernate.ddl-auto=create-drop", "spring.jpa.show-sql=false"
+        "spring.jpa.hibernate.ddl-auto=create-drop", "spring.jpa.show-sql=false",
+        "app.upload-dir=target/test-uploads"
 })
 @Transactional
 class ApiTests {
@@ -45,7 +50,7 @@ class ApiTests {
 
     private String register() throws Exception {
         mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .content(json("{'username':'reader1','password':'example-pass-1'}")))
+                        .content(json("{'username':'reader1','email':'Reader1@Example.com','password':'example-pass-1'}")))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.username").value("reader1"));
         return login("example-pass-1");
     }
@@ -62,11 +67,17 @@ class ApiTests {
     @Test void registerLoginAndEditProfile() throws Exception {
         String token = register();
         mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .content(json("{'username':'Reader1','password':'example-pass-1'}")))
+                        .content(json("{'username':'Reader1','email':'other@example.com','password':'example-pass-1'}")))
                 .andExpect(status().isConflict());
         mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .content(json("{'username':'ab','password':'short'}")))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.password").exists());
+                        .content(json("{'username':'reader2','email':'READER1@example.com','password':'example-pass-1'}")))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'username':'ab','email':'not-an-email','password':'short'}")))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.password").exists())
+                .andExpect(jsonPath("$.errors.email").exists());
+        mvc.perform(get("/api/v1/profile").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.email").value("reader1@example.com"));
         mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content(json("{'username':'reader1','password':'wrong-pass'}")))
                 .andExpect(status().isUnauthorized());
@@ -116,6 +127,30 @@ class ApiTests {
                 .andExpect(jsonPath("$.pages[1].number").value(2));
     }
 
+    @Test void profileActivityIncludesOnlyPublishedStories() throws Exception {
+        mvc.perform(get("/api/v1/profile/activity")).andExpect(status().isUnauthorized());
+        String token = register();
+        User reader = users.findByUsernameIgnoreCaseAndDeletedAtIsNull("reader1").orElseThrow();
+        for (Story book : java.util.List.of(story("Public", true), story("Draft", false))) {
+            Favorite favorite = new Favorite();
+            favorite.setUser(reader);
+            favorite.setStory(book);
+            entities.persist(favorite);
+            Comment comment = new Comment();
+            comment.setUser(reader);
+            comment.setStory(book);
+            comment.setContent("Hello");
+            comment.setStatus(true);
+            entities.persist(comment);
+        }
+        mvc.perform(get("/api/v1/profile/activity").header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.favorites.length()").value(1))
+                .andExpect(jsonPath("$.favorites[0].title").value("Public"))
+                .andExpect(jsonPath("$.comments.length()").value(1))
+                .andExpect(jsonPath("$.comments[0].content").value("Hello"));
+    }
+
     private Story story(String title, boolean published) {
         var story = new Story();
         story.setTitle(title);
@@ -158,5 +193,23 @@ class ApiTests {
 
         entities.clear();
         assertEquals(1L, stories.findById(open.getId()).orElseThrow().getViewCount());
+    }
+
+    @Test void uploadAndRemoveProfileImages() throws Exception {
+        String token = register();
+        mvc.perform(get("/api/v1/profile").header("Authorization", token))
+                .andExpect(jsonPath("$.avatar").doesNotExist()).andExpect(jsonPath("$.cover").doesNotExist());
+
+        var png = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", png);
+        mvc.perform(multipart("/api/v1/profile/avatar").file(new MockMultipartFile("image", "a.png", "image/png", png.toByteArray()))
+                        .header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.avatar").value(org.hamcrest.Matchers.matchesPattern("http://localhost/uploads/avatars/[a-f0-9-]+\\.png")));
+        mvc.perform(multipart("/api/v1/profile/cover").file(new MockMultipartFile("image", "c.txt", "text/plain", "hello".getBytes()))
+                        .header("Authorization", token))
+                .andExpect(status().isBadRequest());
+        mvc.perform(delete("/api/v1/profile/avatar").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.avatar").doesNotExist());
     }
 }

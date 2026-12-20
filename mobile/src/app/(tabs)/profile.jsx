@@ -1,89 +1,554 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
-
-import Button from '../../components/Button';
-import Input from '../../components/Input';
-import Status from '../../components/Status';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useCallback, useState } from 'react';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import * as ImagePicker from 'expo-image-picker';
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../hooks/useAuth';
-import { useSubmit } from '../../hooks/useSubmit';
+import { useHistory } from '../../hooks/useHistory';
+import { useLoad } from '../../hooks/useLoad';
+import { formatDuration, useReadingStats } from '../../hooks/useReadingStats';
+import { getStory } from '../../data/api';
+import Status from '../../components/Status';
+
+const cream = '#fbf7f3';
+const deep = '#2b0f45';
+const shortcuts = [
+  ['time-outline', 'Lịch sử', '#efe6fb', '#5b1fb0', '/library'],
+  ['heart-outline', 'Yêu thích', '#fde8ee', '#e0436e', '/activity?section=favorites'],
+  ['chatbubble-ellipses-outline', 'Bình luận', '#e1eefc', '#1f5fae', '/activity?section=comments'],
+];
+
+function WeekCard({ week, weekSeconds, streak }) {
+  const max = Math.max(...week.map((d) => d.seconds), 1);
+  return (
+    <View style={p.week}>
+      <View style={[s.row, { alignItems: 'flex-start' }]}>
+        <View style={{ gap: 2 }}>
+          <Text style={{ color: '#f1e6ff', fontSize: 17, fontWeight: '600' }}>Tuần này</Text>
+          <Text style={{ color: 'white', fontSize: 28, fontWeight: '900' }}>{formatDuration(weekSeconds)}</Text>
+        </View>
+        <View style={[s.row, { gap: 6, marginTop: 4 }]}>
+          <Ionicons name="flame" size={20} color={streak ? '#ffa15c' : '#a98cc4'} />
+          <Text style={{ color: 'white', fontSize: 15, fontWeight: '600' }}>
+            {streak ? `${streak} ngày liên tiếp` : 'Đọc để bắt đầu chuỗi'}
+          </Text>
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginTop: 16, height: 150 }}>
+        {week.map((day) => (
+          <View key={day.label} style={{ flex: 1, alignItems: 'center', gap: 8 }}>
+            <View
+              style={{
+                width: '100%',
+                height: 14 + (day.seconds / max) * 100,
+                borderRadius: 10,
+                backgroundColor: day.today ? '#ffb08a' : day.seconds ? '#d2b8f5' : '#e6d9fa',
+              }}
+            />
+            <Text style={{ color: 'white', fontSize: 14, fontWeight: day.today ? '800' : '500' }}>
+              {day.label}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
 
 export default function Profile() {
-  const { user, ready } = useAuth();
-
+  const { user, ready, getActivity, setProfileImage } = useAuth();
+  const { history } = useHistory();
+  const reading = useReadingStats();
+  const activity = useLoad(getActivity);
+  const { top } = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const [dark, setDark] = useState(false);
+  const [busy, setBusy] = useState(null);
+  const recent = useLoad(
+    useCallback(async () => {
+      const rows = await Promise.all(
+        history.map(async (entry) => {
+          try {
+            const { story, chapterCount } = await getStory(entry.storyId);
+            return entry.percent === 100 && (!story.hasChapters || entry.number >= chapterCount);
+          } catch (e) {
+            if (e.status === 404) return null;
+            throw e;
+          }
+        }),
+      );
+      return rows.filter((row) => row !== null);
+    }, [history]),
+  );
   if (!ready) return <Status />;
+  if (!user) return <Guest />;
 
-  const name = [user?.lastName, user?.firstName].filter(Boolean).join(' ') || user?.username || 'Khách';
+  const name = [user.lastName, user.firstName].filter(Boolean).join(' ') || user.username;
+  const books = recent.data ?? [];
+  const done = books.filter(Boolean).length;
+  const stats = [
+    ['Đã đọc', recent.data ? done : '–'],
+    ['Yêu thích', activity.data?.favorites.length ?? '–'],
+    ['Đang đọc', recent.data ? books.length - done : '–'],
+  ];
+  const coverHeight = top + 250;
+  const avatar = 136;
+
+  async function pick(kind) {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: kind === 'avatar' ? [1, 1] : [16, 10],
+      quality: 1,
+    });
+    if (result.canceled) return;
+    save(kind, result.assets[0]);
+  }
+
+  async function save(kind, image) {
+    setBusy(kind);
+    try {
+      // Ảnh từ điện thoại thường vài MB: thu nhỏ và nén JPEG để không vượt giới hạn 5 MB của server
+      if (image) {
+        const width = kind === 'avatar' ? 512 : 1440;
+        const context = ImageManipulator.manipulate(image.uri);
+        if (image.width > width) context.resize({ width });
+        const rendered = await context.renderAsync();
+        const small = await rendered.saveAsync({ compress: 0.8, format: SaveFormat.JPEG });
+        image = { uri: small.uri, mimeType: 'image/jpeg', fileName: kind + '.jpg' };
+      }
+      await setProfileImage(kind, image);
+    } catch (e) {
+      Alert.alert(image ? 'Không tải được ảnh' : 'Không gỡ được ảnh', e.message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  // Chưa có ảnh thì mở thư viện luôn, có rồi thì hỏi đổi hay gỡ
+  function choose(kind) {
+    const label = kind === 'avatar' ? 'ảnh đại diện' : 'ảnh bìa';
+    if (!user[kind]) return pick(kind);
+    Alert.alert(kind === 'avatar' ? 'Ảnh đại diện' : 'Ảnh bìa', undefined, [
+      { text: 'Chọn ảnh khác', onPress: () => pick(kind) },
+      { text: 'Gỡ ' + label, style: 'destructive', onPress: () => save(kind, null) },
+      { text: 'Hủy', style: 'cancel' },
+    ]);
+  }
 
   return (
-    <ScrollView contentContainerClassName="gap-4 p-6 pb-12" keyboardShouldPersistTaps="handled">
-      <View className="items-center gap-2 rounded-2xl bg-white p-6">
-        <View className="h-20 w-20 items-center justify-center rounded-full bg-violet-100">
-          <Text className="text-3xl font-bold text-primary">{name.charAt(0).toUpperCase()}</Text>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: cream }}
+      contentContainerStyle={{ paddingBottom: 28 }}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* Ảnh bìa, mép dưới cong lên ở giữa */}
+      <View style={{ height: coverHeight, overflow: 'hidden' }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={user.cover ? 'Đổi ảnh bìa' : 'Thêm ảnh bìa'}
+          disabled={!!busy}
+          onPress={() => choose('cover')}
+          style={StyleSheet.absoluteFill}
+        >
+          {user.cover ? (
+            <Image source={{ uri: user.cover }} resizeMode="cover" style={StyleSheet.absoluteFill} />
+          ) : (
+            <LinearGradient
+              colors={['#c9a8f2', '#a98ee8', '#8f9be8']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={[StyleSheet.absoluteFill, { alignItems: 'center', paddingTop: top + 80 }]}
+            >
+              <View style={p.addCover}>
+                <Ionicons name="camera" size={26} color="white" />
+              </View>
+            </LinearGradient>
+          )}
+          {busy === 'cover' ? (
+            <View style={[StyleSheet.absoluteFill, p.loading]}>
+              <ActivityIndicator color="white" />
+            </View>
+          ) : null}
+        </Pressable>
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            top: coverHeight - 64,
+            left: -width / 2,
+            width: width * 2,
+            height: width * 2,
+            borderRadius: width,
+            backgroundColor: cream,
+          }}
+        />
+        <View pointerEvents="box-none" style={[s.row, { paddingTop: top + 10, paddingHorizontal: 18 }]}>
+          <Text accessibilityRole="header" style={p.coverTitle}>
+            Hồ sơ
+          </Text>
+          <Pressable
+            accessibilityLabel="Cài đặt"
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => router.push('/settings')}
+            style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Ionicons name="settings-outline" size={28} color="white" />
+          </Pressable>
         </View>
-        <Text className="text-lg font-bold text-gray-900">{name}</Text>
-        <Text className="text-gray-500">{user ? `@${user.username}` : 'Đăng nhập để dùng tài khoản'}</Text>
       </View>
 
-      {user ? (
-        <Account key={user.id} />
-      ) : (
-        <>
-          <Button title="Đăng nhập" onPress={() => router.push('/login')} />
-          <Button title="Đăng ký" outline onPress={() => router.push('/register')} />
-        </>
-      )}
+      <View style={{ width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: 16 }}>
+        <View style={{ alignItems: 'center', marginTop: -avatar * 0.72 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={user.avatar ? 'Đổi ảnh đại diện' : 'Thêm ảnh đại diện'}
+            disabled={!!busy}
+            onPress={() => choose('avatar')}
+          >
+            <View
+              style={{
+                width: avatar,
+                height: avatar,
+                borderRadius: avatar / 2,
+                borderWidth: 5,
+                borderColor: 'white',
+                backgroundColor: '#efe2ff',
+                alignItems: 'center',
+                justifyContent: 'center',
+                overflow: 'hidden',
+              }}
+            >
+              {user.avatar ? (
+                <Image source={{ uri: user.avatar }} style={StyleSheet.absoluteFill} />
+              ) : (
+                <Ionicons name="person" size={68} color="#a274e0" />
+              )}
+              {busy === 'avatar' ? (
+                <View style={[StyleSheet.absoluteFill, p.loading]}>
+                  <ActivityIndicator color="white" />
+                </View>
+              ) : null}
+            </View>
+            <View style={p.edit}>
+              <Ionicons name={user.avatar ? 'pencil' : 'camera'} size={18} color="#5b1fb0" />
+            </View>
+          </Pressable>
+          <Text style={{ fontSize: 30, fontWeight: '900', color: deep, marginTop: 8 }}>{name}</Text>
+          <Text style={{ fontSize: 16, color: '#6b6472', marginTop: 2 }}>@{user.username}</Text>
+          <View style={p.level}>
+            <Text style={{ color: '#3f1a63', fontWeight: '700', fontSize: 15 }}>
+              Lv.{reading.level} · {reading.title}
+            </Text>
+          </View>
+          {reading.minutesToNext ? (
+            <View style={{ width: 170, marginTop: 8, gap: 4, alignItems: 'center' }}>
+              <View style={p.track}>
+                <View style={[p.fill, { width: `${Math.round(reading.progress * 100)}%` }]} />
+              </View>
+              <Text style={{ fontSize: 12, color: '#7b7283' }}>
+                Còn {reading.minutesToNext} phút đọc để lên Lv.{reading.level + 1}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        <View style={[s.row, { marginTop: 18, marginBottom: 20 }]}>
+          {stats.map(([label, count], i) => (
+            <View
+              key={label}
+              style={{ flex: 1, alignItems: 'center', borderLeftWidth: i ? 1 : 0, borderColor: '#ddd5e2' }}
+            >
+              <Text style={{ fontWeight: '900', fontSize: 26, color: deep }}>{count}</Text>
+              <Text style={{ fontSize: 15, color: '#5f5866' }}>{label}</Text>
+            </View>
+          ))}
+        </View>
+
+        <WeekCard {...reading} />
+
+        <Text style={p.section}>Thư viện</Text>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          {shortcuts.map(([icon, title, bg, color, href]) => (
+            <Pressable
+              key={title}
+              accessibilityRole="button"
+              onPress={() => router.push(href)}
+              style={[p.tile, { backgroundColor: bg }]}
+            >
+              <Ionicons name={icon} size={34} color={color} />
+              <Text style={{ fontSize: 16, fontWeight: '600', color: deep }}>{title}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <View style={{ marginTop: 18, borderTopWidth: 1, borderColor: '#e6dfe2' }}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/settings')}
+            style={[p.option, p.optionLine]}
+          >
+            <Ionicons name="book-outline" size={26} color={deep} />
+            <Text style={p.optionText}>Cài đặt đọc truyện</Text>
+            <Ionicons name="chevron-forward" size={20} color="#4b4452" />
+          </Pressable>
+          <View style={p.option}>
+            <Ionicons name="moon-outline" size={26} color={deep} />
+            <Text style={p.optionText}>Chế độ tối</Text>
+            <Switch
+              value={dark}
+              onValueChange={setDark}
+              trackColor={{ false: '#dcd8e0', true: '#9b5de5' }}
+              thumbColor="white"
+              ios_backgroundColor="#dcd8e0"
+            />
+          </View>
+        </View>
+      </View>
     </ScrollView>
   );
 }
 
-// Phần chỉ hiện khi đã đăng nhập
-function Account() {
-  const { user, logout, updateProfile, changePassword } = useAuth();
-  const info = useSubmit();
-  const secret = useSubmit();
-  const [lastName, setLastName] = useState(user.lastName || '');
-  const [firstName, setFirstName] = useState(user.firstName || '');
-  const [current, setCurrent] = useState('');
-  const [next, setNext] = useState('');
-  const [message, setMessage] = useState('');
+const p = StyleSheet.create({
+  coverTitle: {
+    color: 'white',
+    fontSize: 30,
+    fontWeight: '900',
+    textShadowColor: '#0006',
+    textShadowRadius: 6,
+  },
+  edit: {
+    position: 'absolute',
+    right: 2,
+    bottom: 4,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 3,
+    borderColor: 'white',
+    backgroundColor: '#e6d4ff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addCover: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#ffffff33',
+  },
+  loading: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#0005' },
+  level: {
+    marginTop: 10,
+    paddingHorizontal: 18,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: '#e4d2fb',
+  },
+  track: { width: '100%', height: 6, borderRadius: 3, backgroundColor: '#eadff7', overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 3, backgroundColor: '#8a3fd6' },
+  week: { backgroundColor: '#4a1d68', borderRadius: 24, padding: 20, paddingBottom: 14 },
+  section: { fontSize: 22, fontWeight: '900', color: deep, marginTop: 24, marginBottom: 12 },
+  tile: { flex: 1, alignItems: 'center', gap: 10, paddingVertical: 20, borderRadius: 18 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 60, paddingHorizontal: 6 },
+  optionLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#e6dfe2' },
+  optionText: { flex: 1, fontSize: 17, fontWeight: '500', color: deep },
+});
 
-  const saveInfo = () =>
-    info.submit(async () => {
-      setMessage('');
-      // Gửi lại ngày sinh để không bị xóa
-      await updateProfile({ firstName, lastName, dob: user.dob });
-      setMessage('Đã lưu hồ sơ.');
-    });
+// Hồ sơ khi chưa đăng nhập
+const ink = '#1d1228';
+const brand = '#6a1fc9';
 
-  const savePassword = () =>
-    secret.submit(async () => {
-      setMessage('');
-      await changePassword(current, next);
-      setCurrent('');
-      setNext('');
-      setMessage('Đã đổi mật khẩu.');
-    });
-
+function MenuRow({ icon, color, bg, title, onPress, right, last }) {
   return (
-    <>
-      {message ? <Text className="rounded-xl bg-green-50 p-3 text-green-700">{message}</Text> : null}
-
-      <Text className="text-lg font-bold text-gray-900">Hồ sơ</Text>
-      <Input label="Họ" value={lastName} onChangeText={setLastName} />
-      <Input label="Tên" value={firstName} onChangeText={setFirstName} />
-      {info.error ? <Text className="text-red-700">{info.error}</Text> : null}
-      <Button title="Lưu hồ sơ" busy={info.busy} onPress={saveInfo} />
-
-      <Text className="mt-4 text-lg font-bold text-gray-900">Đổi mật khẩu</Text>
-      <Input label="Mật khẩu hiện tại" secureTextEntry value={current} onChangeText={setCurrent} />
-      <Input label="Mật khẩu mới" secureTextEntry value={next} onChangeText={setNext} />
-      {secret.error ? <Text className="text-red-700">{secret.error}</Text> : null}
-      <Button title="Đổi mật khẩu" outline busy={secret.busy} onPress={savePassword} />
-
-      <View className="mt-4">
-        <Button title="Đăng xuất" outline onPress={logout} />
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      style={[g.menuRow, !last && g.divider]}
+    >
+      <View style={[g.menuIcon, { backgroundColor: bg }]}>
+        <Ionicons name={icon} size={24} color={color} />
       </View>
-    </>
+      <Text style={g.menuText}>{title}</Text>
+      {right ?? <Ionicons name="chevron-forward" size={20} color="#4b4452" />}
+    </Pressable>
   );
 }
+
+function Guest() {
+  const { top } = useSafeAreaInsets();
+  const [dark, setDark] = useState(false);
+  const help = () =>
+    Alert.alert(
+      'Trợ giúp',
+      'Tạo tài khoản để lưu truyện yêu thích, bình luận và đồng bộ lịch sử đọc. Bạn vẫn có thể đọc truyện khi chưa đăng nhập.',
+    );
+
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: '#f6f4fc' }}
+      contentContainerStyle={{ paddingBottom: 28 }}
+      showsVerticalScrollIndicator={false}
+    >
+      <LinearGradient
+        colors={['#ead6ff', '#c9c2fb', '#a9b3f8']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={{ paddingTop: top + 28, paddingHorizontal: 22, paddingBottom: 150 }}
+      >
+        <View style={s.row}>
+          <Text accessibilityRole="header" style={{ fontSize: 30, fontWeight: '900', color: ink }}>
+            Hồ sơ
+          </Text>
+          <Pressable
+            accessibilityLabel="Cài đặt"
+            accessibilityRole="button"
+            onPress={() => router.push('/settings')}
+            style={g.gear}
+          >
+            <Ionicons name="settings-outline" size={24} color={ink} />
+          </Pressable>
+        </View>
+      </LinearGradient>
+
+      <View style={g.card}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 14 }}>
+          <View style={g.avatar}>
+            <Ionicons name="person" size={58} color="#8a3fd6" />
+          </View>
+        </View>
+        <Text style={{ fontSize: 16, lineHeight: 23, color: '#6b6472', marginTop: 14 }}>
+          Đăng nhập để lưu truyện yêu thích và đồng bộ lịch sử đọc.
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 20 }}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/login')}
+            style={[g.button, { backgroundColor: brand }]}
+          >
+            <Text style={[g.buttonText, { color: 'white' }]}>Đăng nhập</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/register')}
+            style={[g.button, { backgroundColor: '#efe4ff' }]}
+          >
+            <Text style={[g.buttonText, { color: brand }]}>Đăng ký</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      <Text style={g.section}>Thư viện</Text>
+      <View style={g.group}>
+        <MenuRow
+          icon="time-outline"
+          color="#7a2fd0"
+          bg="#f1e8ff"
+          title="Lịch sử đọc"
+          onPress={() => router.push('/login')}
+        />
+        <MenuRow
+          last
+          icon="heart-outline"
+          color="#d6336c"
+          bg="#ffe6f0"
+          title="Truyện yêu thích"
+          onPress={() => router.push('/login')}
+        />
+      </View>
+
+      <Text style={g.section}>Tùy chọn</Text>
+      <View style={g.group}>
+        <MenuRow
+          icon="book-outline"
+          color="#3f51c9"
+          bg="#e6e9ff"
+          title="Cài đặt đọc truyện"
+          onPress={() => router.push('/settings')}
+        />
+        <MenuRow
+          icon="moon-outline"
+          color="#7a2fd0"
+          bg="#f1e8ff"
+          title="Chế độ tối"
+          right={
+            <Switch
+              value={dark}
+              onValueChange={setDark}
+              trackColor={{ false: '#dcd8e0', true: '#9b5de5' }}
+              thumbColor="white"
+              ios_backgroundColor="#dcd8e0"
+            />
+          }
+        />
+        <MenuRow
+          last
+          icon="help-circle-outline"
+          color="#139a74"
+          bg="#ddf7ee"
+          title="Trợ giúp"
+          onPress={help}
+        />
+      </View>
+    </ScrollView>
+  );
+}
+
+const s = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  muted: { fontSize: 14, color: '#68636b' },
+});
+
+const g = StyleSheet.create({
+  gear: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#ffffff99',
+  },
+  card: {
+    marginTop: -100,
+    backgroundColor: 'white',
+    borderRadius: 30,
+    paddingHorizontal: 20,
+    paddingBottom: 24,
+  },
+  avatar: {
+    width: 110,
+    height: 110,
+    borderRadius: 55,
+    marginTop: -50,
+    borderWidth: 6,
+    borderColor: 'white',
+    backgroundColor: '#efe2ff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  button: { flex: 1, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { fontSize: 18, fontWeight: '800' },
+  section: { fontSize: 21, fontWeight: '900', color: ink, marginTop: 26, marginBottom: 12, marginHorizontal: 22 },
+  group: { backgroundColor: 'white', borderRadius: 18, marginHorizontal: 14, paddingHorizontal: 12 },
+  menuRow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 62, paddingVertical: 8 },
+  divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#e3dfe8' },
+  menuIcon: { width: 44, height: 40, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  menuText: { flex: 1, fontSize: 17, fontWeight: '700', color: ink },
+});

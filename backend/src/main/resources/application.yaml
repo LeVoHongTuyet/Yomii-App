@@ -1,6 +1,8 @@
 server:
   tomcat:
     max-part-count: 60
+    # Đọc hết file quá cỡ để trả lỗi cho app, thay vì ngắt kết nối giữa chừng
+    max-swallow-size: 120MB
   port: 8080
   servlet:
     context-path: /yomiiapp
@@ -26,3 +28,7 @@ spring:
 
 app:
   upload-dir: uploads
+  jwt:
+    # Khóa ký token cố định để restart backend không làm app bị đăng xuất.
+    # Trên server thật hãy đặt biến môi trường APP_JWT_SECRET (từ 32 ký tự).
+    secret: ${APP_JWT_SECRET:}

@@ -1,5 +1,5 @@
 import * as SecureStore from 'expo-secure-store';
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
 import * as api from '../data/api';
 
@@ -11,6 +11,7 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(null);
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
+  const getActivity = useCallback(() => (token ? api.getActivity(token) : Promise.resolve(null)), [token]);
 
   useEffect(() => {
     async function restore() {
@@ -53,13 +54,28 @@ export function AuthProvider({ children }) {
     await save(await api.login(username, password));
   }
 
+  // Chỉ tạo tài khoản, người dùng tự đăng nhập lại sau đó
   async function register(account) {
     await api.register(account);
-    await login(account.username, account.password);
   }
 
   async function updateProfile(profile) {
     setUser(await withToken((t) => api.updateProfile(t, profile)));
+  }
+
+  // kind: 'avatar' hoặc 'cover'; image null để gỡ ảnh
+  async function setProfileImage(kind, image) {
+    // Server từ chối token cũ ngay khi ảnh còn đang gửi, iPhone lại báo thành mất kết nối.
+    // Nên kiểm tra đăng nhập bằng một request nhẹ trước khi gửi ảnh.
+    try {
+      await withToken((t) => api.getProfile(t));
+    } catch (e) {
+      if (e.status === 401) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+      throw e;
+    }
+    setUser(
+      await withToken((t) => (image ? api.uploadProfileImage(t, kind, image) : api.removeProfileImage(t, kind))),
+    );
   }
 
   async function changePassword(currentPassword, newPassword) {
@@ -67,7 +83,9 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, ready, login, register, logout, updateProfile, changePassword }}>
+    <AuthContext.Provider
+      value={{ user, ready, login, register, logout, updateProfile, setProfileImage, changePassword, getActivity }}
+    >
       {children}
     </AuthContext.Provider>
   );

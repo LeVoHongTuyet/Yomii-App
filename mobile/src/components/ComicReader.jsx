@@ -15,9 +15,10 @@ function Page({ url }) {
 }
 
 // Đọc truyện tranh: cuộn dọc từng trang ảnh
-export default function ComicReader({ pages }) {
+export default function ComicReader({ pages, scrollProps }) {
   return (
     <FlatList
+      {...scrollProps}
       className="flex-1 bg-black"
       data={pages}
       keyExtractor={(page) => String(page.number)}

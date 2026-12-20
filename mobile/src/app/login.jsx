@@ -1,32 +1,58 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, Text } from 'react-native';
-
-import Button from '../components/Button';
-import Input from '../components/Input';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Keyboard } from 'react-native';
+import AuthForm, { AuthField } from '../components/AuthForm';
 import { useAuth } from '../hooks/useAuth';
 import { useSubmit } from '../hooks/useSubmit';
 
 export default function Login() {
   const { login } = useAuth();
   const { busy, error, submit } = useSubmit();
-  const [username, setUsername] = useState('');
+  const params = useLocalSearchParams();
+  const [username, setUsername] = useState(params.username ?? '');
   const [password, setPassword] = useState('');
+  const passwordRef = useRef(null);
+
+  // Quay lại từ màn đăng ký: điền sẵn tên vừa tạo
+  useEffect(() => {
+    if (params.username) {
+      setUsername(params.username);
+      setPassword('');
+    }
+  }, [params.username]);
 
   const onLogin = () =>
     submit(async () => {
+      if (!username.trim() || !password) throw new Error('Vui lòng nhập tên đăng nhập và mật khẩu.');
+      Keyboard.dismiss();
       await login(username.trim(), password);
       router.dismissTo('/profile');
     });
 
   return (
-    <ScrollView contentContainerClassName="gap-4 p-6" keyboardShouldPersistTaps="handled">
-      <Text className="mb-2 text-center text-3xl font-bold text-primary">yomii~</Text>
-      <Input label="Tên đăng nhập" autoCapitalize="none" value={username} onChangeText={setUsername} />
-      <Input label="Mật khẩu" secureTextEntry value={password} onChangeText={setPassword} />
-      {error ? <Text className="text-red-700">{error}</Text> : null}
-      <Button title="Đăng nhập" busy={busy} onPress={onLogin} />
-      <Button title="Tạo tài khoản mới" outline onPress={() => router.push('/register')} />
-    </ScrollView>
+    <AuthForm
+      busy={busy}
+      error={error}
+      notice={params.registered ? 'Đăng ký thành công! Hãy đăng nhập để tiếp tục.' : null}
+      onSubmit={onLogin}
+    >
+      <AuthField
+        label="Tên đăng nhập"
+        autoComplete="username"
+        nextRef={passwordRef}
+        value={username}
+        onChangeText={setUsername}
+      />
+      <AuthField
+        label="Mật khẩu"
+        password
+        inputRef={passwordRef}
+        autoComplete="current-password"
+        returnKeyType="go"
+        onSubmitEditing={onLogin}
+        value={password}
+        onChangeText={setPassword}
+      />
+    </AuthForm>
   );
 }

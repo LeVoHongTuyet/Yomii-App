@@ -1,3 +1,4 @@
+import { File } from 'expo-file-system';
 import { PermissionsAndroid, Platform } from 'react-native';
 
 // Máy ảo Android gọi máy tính qua 10.0.2.2 (không dùng localhost)
@@ -16,19 +17,24 @@ async function request(path, { method = 'GET', body, token } = {}) {
   await askLocalNetwork();
   // Quá 15 giây không trả lời thì báo lỗi thay vì quay mãi
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
+  // Tải ảnh lên chậm hơn nên chờ lâu hơn
+  const form = typeof FormData !== 'undefined' && body instanceof FormData;
+  const timer = setTimeout(() => controller.abort(), form ? 60000 : 15000);
   const headers = {};
-  if (body) headers['Content-Type'] = 'application/json';
+  if (body && !form) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
   let response;
   try {
     response = await fetch(BASE_URL + path, {
       method,
       headers,
-      body: body ? JSON.stringify(body) : undefined,
+      body: form ? body : body ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     });
-  } catch {
+  } catch (e) {
+    // Ghi lỗi gốc ra log của Expo để dễ tìm nguyên nhân
+    console.warn('fetch lỗi', method, path, e);
+    if (e?.name === 'AbortError') throw new Error('Server phản hồi quá lâu. Vui lòng thử lại.');
     throw new Error('Không kết nối được server. Kiểm tra backend đã chạy chưa.');
   } finally {
     clearTimeout(timer);
@@ -70,6 +76,7 @@ export const login = (username, password) =>
 export const register = (account) => request('/auth/register', { method: 'POST', body: account });
 
 export const getProfile = (token) => request('/profile', { token });
+export const getActivity = (token) => request('/profile/activity', { token });
 
 export const updateProfile = (token, profile) =>
   request('/profile', { method: 'PUT', body: profile, token });
@@ -78,3 +85,13 @@ export const changePassword = (token, currentPassword, newPassword) =>
   request('/profile/password', { method: 'PUT', body: { currentPassword, newPassword }, token });
 
 export const getCategories = () => request('/categories');
+
+// kind: 'avatar' hoặc 'cover'. image.uri là đường dẫn file ảnh trên máy.
+// fetch của Expo không nhận kiểu { uri, name, type } cũ của React Native, phải gửi File của expo-file-system.
+export function uploadProfileImage(token, kind, image) {
+  const body = new FormData();
+  body.append('image', new File(image.uri));
+  return request(`/profile/${kind}`, { method: 'POST', body, token });
+}
+
+export const removeProfileImage = (token, kind) => request(`/profile/${kind}`, { method: 'DELETE', token });
