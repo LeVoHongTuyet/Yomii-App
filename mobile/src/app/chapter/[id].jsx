@@ -1,8 +1,8 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo } from 'react';
-import { useHistoryKey, rememberChapter } from '../../hooks/useHistory';
+import { useCallback, useEffect, useMemo } from 'react';
+import { useHistoryKey, rememberChapter, syncLibrary } from '../../hooks/useHistory';
 import { useAuth } from '../../hooks/useAuth';
-import { View } from 'react-native';
+import { AppState, View } from 'react-native';
 
 import Chip from '../../components/Chip';
 import ComicReader from '../../components/ComicReader';
@@ -17,32 +17,51 @@ export default function Chapter() {
   const fetcher = useCallback(() => getChapter(id), [id]);
   const { data: chapter, error, loading, reload } = useLoad(fetcher);
   const key = useHistoryKey();
-  const { user, ready } = useAuth();
-  useReadingTimer();
+  const { user, ready, recordChapterView, exchangeLibrary } = useAuth();
+  const chapterId = chapter?.id;
+  useEffect(() => {
+    if (chapterId == null || String(chapterId) !== id) return;
+    // Ghi lượt xem độc lập với yêu cầu tải nội dung.
+    recordChapterView(chapterId).catch(() => {});
+  }, [chapterId, id, recordChapterView]);
+  useReadingTimer(!loading && !error && !!chapter);
   const tracker = useMemo(() => {
     if (!key || !chapter || String(chapter.id) !== id) return null;
     let reached = 0;
     let saved = -1;
     let height = 0;
     let content = 0;
+    let readAt;
+    const sync = () => syncLibrary(key, exchangeLibrary).catch(() => {
+      // Tiến độ đã lưu tại máy và sẽ được gửi lại khi app đọc tủ truyện.
+    });
     const save = () => {
       if (reached <= saved) return;
       saved = reached;
-      rememberChapter(key, chapter, reached).catch(console.warn);
+      readAt ??= Date.now();
+      rememberChapter(key, chapter, reached, readAt).catch(console.warn);
+      if (saved === 0 || saved === 100) sync();
+    };
+    const advance = (percent) => {
+      reached = Math.max(reached, percent);
+      // Ghi định kỳ khi cuộn, lưu phần còn lại khi rời màn hình.
+      if (reached === 100 || reached >= saved + 5) save();
     };
     const update = (offset) => {
       if (!height || !content) return;
       const range = content - height;
-      const percent = offset >= range - 1 ? 100 : Math.floor((offset / range) * 100);
-      reached = Math.max(reached, percent);
-      // Ghi định kỳ khi cuộn, lưu phần còn lại khi rời màn hình.
-      if (reached === 100 || reached >= saved + 5) save();
+      advance(offset >= range - 1 ? 100 : Math.floor((offset / range) * 100));
     };
     const measure = () => {
       if (chapter.type === 'NOVEL' && chapter.content?.trim()) update(0);
     };
     return {
       save,
+      advance,
+      flush() {
+        save();
+        sync();
+      },
       scrollProps: {
         scrollEventThrottle: 100,
         onLayout: (event) => {
@@ -60,11 +79,18 @@ export default function Chapter() {
         },
       },
     };
-  }, [key, chapter, id]);
+  }, [key, chapter, id, exchangeLibrary]);
   useFocusEffect(
     useCallback(() => {
       tracker?.save();
-      return tracker?.save;
+      if (!tracker) return;
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'background') tracker.flush();
+      });
+      return () => {
+        subscription.remove();
+        tracker.flush();
+      };
     }, [tracker]),
   );
 
@@ -94,7 +120,7 @@ export default function Chapter() {
     <View className="flex-1">
       <Stack.Screen options={{ headerShown: true, title: `Chương ${chapter.number}: ${chapter.title}` }} />
 
-      <ComicReader key={chapter.id} pages={chapter.pages} scrollProps={tracker?.scrollProps} />
+      <ComicReader key={chapter.id} pages={chapter.pages} onProgress={tracker?.advance} />
 
       {chapter.previousChapterId || chapter.nextChapterId ? (
         <View className="flex-row justify-between border-t border-gray-200 bg-white px-4 pb-8 pt-3">

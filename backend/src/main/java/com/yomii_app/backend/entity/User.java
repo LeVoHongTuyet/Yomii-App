@@ -9,6 +9,10 @@ import java.time.LocalDateTime;
 @Entity
 public class User {
     private LocalDateTime deletedAt;
+    private Long visitsClearedAt;
+
+    public Long getVisitsClearedAt() { return visitsClearedAt; }
+    public void setVisitsClearedAt(Long visitsClearedAt) { this.visitsClearedAt = visitsClearedAt; }
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

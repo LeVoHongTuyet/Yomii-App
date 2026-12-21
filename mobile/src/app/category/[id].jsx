@@ -56,7 +56,7 @@ export default function Category() {
         }
         ListFooterComponent={
           error ? (
-            <Pressable onPress={refresh}>
+            <Pressable accessibilityRole="button" onPress={refresh} style={{ minHeight: 48, justifyContent: 'center' }}>
               <Text style={{ color: '#ad2031', padding: 14 }}>{error} Chạm để thử lại.</Text>
             </Pressable>
           ) : loading ? (

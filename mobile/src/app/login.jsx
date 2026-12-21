@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
 import AuthForm, { AuthField } from '../components/AuthForm';
 import { useAuth } from '../hooks/useAuth';
@@ -13,13 +13,16 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const passwordRef = useRef(null);
 
+  const [filledName, setFilledName] = useState(params.username);
+
   // Quay lại từ màn đăng ký: điền sẵn tên vừa tạo
-  useEffect(() => {
+  if (params.username !== filledName) {
+    setFilledName(params.username);
     if (params.username) {
       setUsername(params.username);
       setPassword('');
     }
-  }, [params.username]);
+  }
 
   const onLogin = () =>
     submit(async () => {

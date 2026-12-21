@@ -1,8 +1,10 @@
 package com.yomii_app.backend.api;
 
 import com.yomii_app.backend.dto.api.ReadingDtos.*;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
+import java.security.Principal;
 import java.util.List;
 
 @RestController
@@ -27,15 +29,17 @@ public class ReadingApiController {
                              @RequestParam(defaultValue = "") String status,
                              @RequestParam(defaultValue = "new") String sort,
                              @RequestParam(defaultValue = "0") int page,
-                             @RequestParam(defaultValue = "20") int size) {
-        return reading.stories(keyword, category, type, hasChapters, status, sort, page, size);
+                             @RequestParam(defaultValue = "20") int size,
+                             @RequestParam(required = false) String snapshot) {
+        return reading.stories(keyword, category, type, hasChapters, status, sort, page, size, snapshot);
     }
 
     @GetMapping("/stories/updates")
     public UpdatePage updates(@RequestParam(defaultValue = "") String type,
                               @RequestParam(defaultValue = "0") int page,
-                              @RequestParam(defaultValue = "20") int size) {
-        return reading.updates(type, page, size);
+                              @RequestParam(defaultValue = "20") int size,
+                              @RequestParam(required = false) String snapshot) {
+        return reading.updates(type, page, size, snapshot);
     }
 
     @GetMapping("/stories/library")
@@ -61,5 +65,11 @@ public class ReadingApiController {
     @GetMapping("/chapters/{id}")
     public ChapterContent chapter(@PathVariable Long id) {
         return reading.read(id);
+    }
+
+    @PostMapping("/chapters/{id}/view")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void recordView(@PathVariable Long id, Principal reader) {
+        reading.recordView(id, reader.getName());
     }
 }

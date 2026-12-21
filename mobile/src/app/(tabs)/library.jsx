@@ -11,12 +11,13 @@ import { Cover } from '../../components/ReadingRow';
 import { useAuth } from '../../hooks/useAuth';
 import { useLibrary } from '../../hooks/useLibrary';
 import { visibleBooks, visitLabel } from '../../services/library';
+import { storyTypeName, storyTypes } from '../../services/storyType';
 
 const ink = '#31072e';
 const purple = '#9100d3';
 const tabs = ['Đang đọc', 'Đã xem', 'Yêu thích', 'Đã đọc'];
 const types = ['', 'COMIC', 'NOVEL'];
-const filters = ['Tất cả', 'Truyện tranh', 'Tiểu thuyết'];
+const filters = ['Tất cả', storyTypes.COMIC, storyTypes.NOVEL];
 const empty = ['Bạn chưa có truyện đang đọc.', 'Bạn chưa xem truyện nào.', 'Chưa có truyện yêu thích.', 'Bạn chưa đọc xong truyện nào.'];
 
 function Banner({ viewing, children, name, count, width, search, filter, filtered }) {
@@ -32,10 +33,10 @@ function Banner({ viewing, children, name, count, width, search, filter, filtere
       </View>
       <View style={[s.row, { width: viewing ? '100%' : '72%', paddingLeft: 8, marginVertical: 5 }]}>
         <Text adjustsFontSizeToFit numberOfLines={1} style={{ flex: 1, fontSize: 28, fontWeight: '900', color: ink }}>Tủ truyện</Text>
-        <Pressable accessibilityLabel="Tìm trong tủ truyện" onPress={search} style={s.icon}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Tìm trong tủ truyện" onPress={search} style={s.icon}>
           <Ionicons name="search-outline" size={24} color={ink} />
         </Pressable>
-        <Pressable accessibilityLabel="Lọc loại truyện" onPress={filter} style={s.icon}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Lọc loại truyện" onPress={filter} style={s.icon}>
           <Ionicons name="options-outline" size={25} color={filtered ? purple : ink} />
         </Pressable>
       </View>
@@ -97,20 +98,20 @@ function VisitRow({ item, first, heading, clear }) {
     <View>
       {!!heading && <View style={[s.listRow, { marginTop: 6 }]}>
         <Text style={{ flex: 1, color: ink, fontWeight: '900', fontSize: 18 }}>{heading}</Text>
-        {first && <Pressable hitSlop={8} onPress={clear}>
+        {first && <Pressable accessibilityRole="button" onPress={clear} style={{ minHeight: 48, justifyContent: 'center' }}>
           <Text style={{ color: purple, fontWeight: '700' }}>Xóa lịch sử</Text>
         </Pressable>}
       </View>}
       <View style={[s.listRow, { gap: 6, paddingVertical: 7 }]}>
-        <Pressable style={[s.row, { flex: 1, gap: 10 }]} onPress={() => router.push('/story/' + item.id)}>
+        <Pressable accessibilityRole="button" style={[s.row, { flex: 1, gap: 10 }]} onPress={() => router.push('/story/' + item.id)}>
           <Cover story={item} style={[s.cover, { width: '39%', aspectRatio: 1.52 }]} />
           <View style={{ flex: 1, gap: 3 }}>
             <Text numberOfLines={2} style={{ color: ink, fontWeight: '900', fontSize: 16 }}>{item.title}</Text>
-            <Text numberOfLines={1} style={{ color: ink }}>{item.genre || (item.type === 'COMIC' ? 'Truyện tranh' : 'Tiểu thuyết')}</Text>
+            <Text numberOfLines={1} style={{ color: ink }}>{item.genre || storyTypeName(item.type)}</Text>
             <Text style={{ color: '#906795', fontSize: 12 }}><Ionicons name="eye" size={14} />  {item.time}</Text>
           </View>
         </Pressable>
-        {chapter != null && <Pressable hitSlop={5} style={[s.sort, { borderColor: purple, backgroundColor: 'transparent', justifyContent: 'center' }]}
+        {chapter != null && <Pressable accessibilityRole="button" style={[s.sort, { borderColor: purple, backgroundColor: 'transparent', justifyContent: 'center' }]}
           onPress={() => router.push({ pathname: '/chapter/[id]', params: { id: chapter, type: item.type } })}>
           <Text style={{ color: purple, fontWeight: '700', fontSize: 13 }}>Đọc ngay</Text>
         </Pressable>}
@@ -168,7 +169,9 @@ export default function Library() {
   const now = new Date();
   const items = viewing ? visible.map(item => ({ ...item, ...visitLabel(item.viewedAt, now) })) : visible;
   function confirmClear() {
-    Alert.alert('Xóa lịch sử xem?', 'Xóa tất cả truyện trong mục Đã xem trên thiết bị này. Tiến độ đọc và mục Yêu thích vẫn được giữ nguyên.', [
+    Alert.alert('Xóa lịch sử xem?', user
+      ? 'Xóa mục Đã xem của tài khoản trên các thiết bị.'
+      : 'Xóa tất cả truyện trong mục Đã xem trên thiết bị này.', [
       { text: 'Hủy', style: 'cancel' },
       { text: 'Xóa', style: 'destructive', onPress: () => clearViewed().catch(() => Alert.alert('Không thể xóa lịch sử xem.')) },
     ]);
@@ -194,7 +197,7 @@ export default function Library() {
               <View style={[s.row, { borderBottomColor: '#e7d6e6', borderBottomWidth: 1 }]}>
                 {tabs.map((title, i) => (
                   <Pressable key={title} accessibilityRole="tab" accessibilityState={{ selected: tab === i }}
-                    onPress={() => setTab(i)} style={{ flex: 1, alignItems: 'center', paddingVertical: 13 }}>
+                    onPress={() => setTab(i)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 48 }}>
                     <Text adjustsFontSizeToFit numberOfLines={1} style={{ fontSize: 15, fontWeight: '800', color: tab === i ? purple : ink }}>{title}</Text>
                     {tab === i && <View style={s.underline} />}
                   </Pressable>
@@ -205,18 +208,18 @@ export default function Library() {
               <Ionicons name="search-outline" size={19} color={purple} />
               <TextInput autoFocus value={query} onChangeText={setQuery} style={{ flex: 1, color: ink, paddingVertical: 10 }}
                 placeholder="Tìm tên truyện, tác giả" placeholderTextColor="#896e87" />
-              <Pressable onPress={toggleSearch} hitSlop={8} accessibilityLabel="Đóng tìm kiếm">
+              <Pressable accessibilityRole="button" onPress={toggleSearch} accessibilityLabel="Đóng tìm kiếm" style={[s.icon, { marginRight: -12 }]}>
                 <Ionicons name="close-circle" size={21} color={purple} />
               </Pressable>
             </View>}
-            {!viewing && <View style={[s.row, { justifyContent: 'space-between', marginVertical: 13 }]}>
-              <Pressable style={[s.row, s.sort]} hitSlop={5} onPress={() => setMenu('sort')}>
+            {!viewing && <View style={[s.row, { justifyContent: 'space-between', marginVertical: 8 }]}>
+              <Pressable accessibilityRole="button" style={[s.row, s.sort]} onPress={() => setMenu('sort')}>
                 <Text numberOfLines={1} style={{ flexShrink: 1, color: ink, fontSize: 14, fontWeight: '700' }}>{orders[sort]}</Text>
                 <Ionicons name="chevron-down" size={17} color={ink} />
               </Pressable>
               <View style={[s.row, s.switcher]}>
                 {['grid', 'list'].map((icon, i) => (
-                  <Pressable key={icon} hitSlop={5} accessibilityLabel={i ? 'Dạng danh sách' : 'Dạng lưới'}
+                  <Pressable key={icon} accessibilityRole="button" accessibilityLabel={i ? 'Dạng danh sách' : 'Dạng lưới'}
                     accessibilityState={{ selected: grid === !i }} onPress={() => setGrid(!i)}
                     style={[s.mode, grid === !i && { backgroundColor: '#f3deff' }]}>
                     <Ionicons name={icon} size={18} color={grid === !i ? purple : ink} />
@@ -224,7 +227,8 @@ export default function Library() {
                 ))}
               </View>
             </View>}
-            {type !== 0 && <Pressable onPress={() => setType(0)} style={{ marginBottom: 14 }}>
+            {type !== 0 && <Pressable accessibilityRole="button" onPress={() => setType(0)}
+              accessibilityLabel={'Bỏ lọc ' + filters[type]} style={{ alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center' }}>
               <Text style={{ color: purple }}>{filters[type]}  ×</Text>
             </Pressable>}
           </>
@@ -236,7 +240,7 @@ export default function Library() {
               {failure || (guest ? 'Đăng nhập để xem truyện yêu thích.' :
                 query || type ? 'Không tìm thấy truyện phù hợp.' : empty[tab])}
             </Text>
-            <Pressable hitSlop={9} onPress={() => {
+            <Pressable accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center' }} onPress={() => {
               if (failure) refresh();
               else if (guest) router.push('/login');
               else if (query || type) { setQuery(''); setType(0); }
@@ -250,13 +254,14 @@ export default function Library() {
         )} />
       <Modal transparent visible={!!menu} animationType="fade" onRequestClose={() => setMenu('')}>
         <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#21002155' }}>
-          <Pressable style={{ flex: 1 }} onPress={() => setMenu('')} accessibilityLabel="Đóng" />
+          <Pressable accessibilityRole="button" style={{ flex: 1 }} onPress={() => setMenu('')} accessibilityLabel="Đóng" />
           <View style={s.sheet}>
             <Text style={{ color: ink, fontSize: 20, fontWeight: '900', marginBottom: 12 }}>
               {menu === 'type' ? 'Lọc loại truyện' : 'Sắp xếp theo'}
             </Text>
             {(menu === 'type' ? filters : orders).map((label, i) => (
-              <Pressable key={label} style={[s.row, { justifyContent: 'space-between', height: 50 }]}
+              <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: i === (menu === 'type' ? type : sort) }}
+                style={[s.row, { justifyContent: 'space-between', height: 50 }]}
                 onPress={() => { (menu === 'type' ? setType : setSort)(i); setMenu(''); }}>
                 <Text style={{ color: ink, fontSize: 16 }}>{label}</Text>
                 {i === (menu === 'type' ? type : sort) && <Ionicons name="checkmark" size={22} color={purple} />}
@@ -271,14 +276,14 @@ export default function Library() {
 
 const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
-  icon: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   cloud: { position: 'absolute', width: 66, height: 66, borderRadius: 33, backgroundColor: '#ffffff60' },
   search: { backgroundColor: '#f5eaf9', borderRadius: 18, marginTop: 12, paddingHorizontal: 12, gap: 7 },
   underline: { position: 'absolute', bottom: -1, width: '78%', borderRadius: 3, height: 4, backgroundColor: purple },
   sort: { borderRadius: 16, borderColor: '#d8a3fd', borderWidth: 1, backgroundColor: '#fbf2ff',
-    paddingHorizontal: 12, minHeight: 31, gap: 9, maxWidth: '68%' },
+    paddingHorizontal: 12, minHeight: 48, gap: 9, maxWidth: '68%' },
   switcher: { borderRadius: 10, overflow: 'hidden', borderWidth: 1, borderColor: '#dfc8df' },
-  mode: { width: 40, height: 29, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
+  mode: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10,
     borderBottomWidth: 1, borderBottomColor: '#f1e3ef' },
   cover: { backgroundColor: '#f4e8ff', borderRadius: 11 },

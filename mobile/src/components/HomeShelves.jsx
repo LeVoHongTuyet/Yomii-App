@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { storyTypeName } from '../services/storyType';
 import { Cover } from './ReadingRow';
 
 const ink = '#340931';
@@ -22,7 +23,7 @@ export function suggestions(stories, history, updates) {
 }
 
 function genre(item) {
-  return item.categories[0]?.name || (item.type === 'NOVEL' ? 'Tiểu thuyết' : 'Truyện tranh');
+  return item.categories[0]?.name || storyTypeName(item.type);
 }
 
 function elapsed(value, now) {
@@ -50,7 +51,7 @@ function Title({ label, star, onPress }) {
       <Text style={s.headingText} numberOfLines={1} adjustsFontSizeToFit>
         {label}{star && <Text style={{ color: purple }}> ☆</Text>}
       </Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={'Xem tất cả ' + label} hitSlop={7}
+      <Pressable accessibilityRole="button" accessibilityLabel={'Xem tất cả ' + label}
         style={s.action} onPress={onPress}>
         <Text style={{ color: purple, fontWeight: '800', fontSize: 14 }}>Xem tất cả</Text>
         <Ionicons name="chevron-forward" size={16} color={purple} />
@@ -99,16 +100,16 @@ export default function HomeShelves({ picks, updates, width, open, show, now }) 
       <Title label="Mới cập nhật" onPress={() => show('updates')} />
       {updates.stories.slice(0, 4).map(item => <UpdateRow key={item.id} item={item} open={open} now={now} />)}
       {updates.loading && <ActivityIndicator color={purple} />}
-      {!!updates.error && <Text style={s.meta} onPress={updates.refresh}>Chưa tải được truyện mới. Chạm để thử lại.</Text>}
+      {!!updates.error && <Text accessibilityRole="button" style={[s.meta, { paddingVertical: 15 }]} onPress={updates.refresh}>Chưa tải được truyện mới. Chạm để thử lại.</Text>}
       {!updates.loading && !updates.error && !updates.stories.length && <Text style={s.meta}>Chưa có chương mới.</Text>}
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  heading: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 14 },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 4 },
   headingText: { color: ink, flex: 1, fontSize: 21, fontWeight: '900' },
-  action: { flexDirection: 'row', alignItems: 'center', minHeight: 28 },
+  action: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
   cover: { borderRadius: 11, backgroundColor: '#f1e4f5' },
   title: { fontSize: 16, fontWeight: '800', color: ink },
   meta: { color: muted, fontSize: 13 },

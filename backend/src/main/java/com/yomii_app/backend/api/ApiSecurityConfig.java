@@ -1,14 +1,24 @@
 package com.yomii_app.backend.api;
 
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+import org.springframework.web.util.ServletRequestPathUtils;
+
+import java.io.IOException;
 
 // /api/** dùng token, không dùng phiên đăng nhập của trang quản trị
 @Configuration
@@ -16,11 +26,33 @@ import org.springframework.security.web.SecurityFilterChain;
 public class ApiSecurityConfig {
     @Bean
     @Order(1)
-    SecurityFilterChain apiSecurityFilterChain(HttpSecurity http, TokenService tokens) throws Exception {
-        AuthenticationEntryPoint unauthorized = (request, response, exception) -> {
-            response.setStatus(401);
-            response.setContentType("application/json;charset=UTF-8");
-            response.getWriter().write("{\"message\":\"Vui lòng đăng nhập lại.\"}");
+    SecurityFilterChain apiSecurityFilterChain(HttpSecurity http, TokenService tokens,
+            @Qualifier("requestMappingHandlerMapping") ObjectProvider<RequestMappingHandlerMapping> routes) throws Exception {
+        AuthenticationEntryPoint unauthorized = (request, response, exception) ->
+                error(response, 401, "Vui lòng đăng nhập lại.");
+
+        AuthenticationEntryPoint missingCredentials = (request, response, exception) -> {
+            // Chỉ tra route để chọn mã lỗi. Không gọi handler khi yêu cầu chưa được xác thực.
+            if (!ServletRequestPathUtils.hasParsedRequestPath(request)) {
+                ServletRequestPathUtils.parseAndCache(request);
+            }
+            try {
+                if (routes.getObject().getHandler(request) == null) {
+                    error(response, 404, "Không tìm thấy đường dẫn.");
+                    return;
+                }
+            } catch (HttpRequestMethodNotSupportedException e) {
+                String allowed = e.getHeaders().getFirst(HttpHeaders.ALLOW);
+                if (allowed != null) response.setHeader(HttpHeaders.ALLOW, allowed);
+                error(response, 405, "Phương thức yêu cầu không được hỗ trợ.");
+                return;
+            } catch (Exception e) {
+                // Route có thật nhưng input sai vẫn phải qua xác thực.
+                if (!(e instanceof org.springframework.web.ErrorResponse)) {
+                    throw new ServletException("Không thể kiểm tra đường dẫn API.", e);
+                }
+            }
+            unauthorized.commence(request, response, exception);
         };
         return http
                 .securityMatcher("/api/**")
@@ -34,7 +66,13 @@ public class ApiSecurityConfig {
                 .oauth2ResourceServer(server -> server
                         .authenticationEntryPoint(unauthorized)
                         .jwt(jwt -> jwt.decoder(tokens.decoder()).jwtAuthenticationConverter(tokens)))
-                .exceptionHandling(errors -> errors.authenticationEntryPoint(unauthorized))
+                .exceptionHandling(errors -> errors.authenticationEntryPoint(missingCredentials))
                 .build();
+    }
+
+    private static void error(HttpServletResponse response, int status, String message) throws IOException {
+        response.setStatus(status);
+        response.setContentType("application/json;charset=UTF-8");
+        response.getWriter().write("{\"message\":\"" + message + "\"}");
     }
 }

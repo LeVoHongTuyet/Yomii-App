@@ -5,11 +5,23 @@
 ## Chạy local
 
 Khởi động MySQL với database `yomii`, kiểm tra cấu hình trong
-`src/main/resources/application.yaml`, sau đó chạy:
+`src/main/resources/application.yaml`, rồi chạy:
 
 ```powershell
 .\mvnw.cmd spring-boot:run
 ```
+
+Cấu hình chung có khóa JWT cố định để chạy local. Nếu đặt `APP_JWT_SECRET`,
+backend ưu tiên giá trị từ biến môi trường.
+
+Khi triển khai, đặt `APP_JWT_SECRET` và chạy backend với cấu hình mặc định.
+Tạo một khóa ngẫu nhiên riêng cho mỗi môi trường (ví dụ
+`openssl rand -base64 32`) và lưu trong nơi quản lý secret hoặc cấu hình chạy
+riêng trên máy. Dùng cùng giá trị qua các lần khởi động và trên các instance
+của cùng môi trường.
+
+Backend sẽ báo lỗi cấu hình nếu khóa trống hoặc ngắn hơn 32 byte UTF-8.
+Khi đổi khóa, người dùng cần đăng nhập lại một lần.
 
 Trang đăng nhập: http://localhost:8080/yomiiapp/admin/login
 

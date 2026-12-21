@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Image, Pressable, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,7 +10,7 @@ import Status from '../../components/Status';
 import { Details, Showcase, ink, paper, purple } from '../../components/StoryShowcase';
 import { getChapters, getStory } from '../../data/api';
 import { useAuth } from '../../hooks/useAuth';
-import { useHistory, useHistoryKey, rememberVisit } from '../../hooks/useHistory';
+import { useHistory, useHistoryKey, rememberVisit, syncLibrary } from '../../hooks/useHistory';
 import { useLoad } from '../../hooks/useLoad';
 
 const row = { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 };
@@ -26,13 +26,13 @@ function Toolbar({ story, compact }) {
   return (
     <View style={[row, { paddingTop: top, paddingHorizontal: 6, backgroundColor: compact ? paper : 'transparent' }]}>
       <StatusBar style={compact ? 'dark' : 'light'} />
-      <Pressable accessibilityLabel="Quay lại" style={hit} onPress={back}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" style={hit} onPress={back}>
         <Ionicons name="arrow-back" size={26} color={color} />
       </Pressable>
       <Text numberOfLines={1} style={{ flex: 1, fontSize: compact ? 17 : 24, fontWeight: '900', color, textAlign: compact ? 'left' : 'center' }}>
         {compact ? story?.title || 'Chi tiết truyện' : 'Yomii'}
       </Text>
-      {story && <Pressable accessibilityLabel="Chia sẻ truyện" style={hit} onPress={share}>
+      {story && <Pressable accessibilityRole="button" accessibilityLabel="Chia sẻ truyện" style={hit} onPress={share}>
         <Ionicons name="arrow-redo" size={24} color={color} />
       </Pressable>}
     </View>
@@ -44,20 +44,22 @@ function Follow({ id }) {
   const [following, setFollowing] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useFocusEffect(useCallback(() => {
+  const load = useCallback(() => {
     let active = true;
     if (user) getActivity().then(data => {
-      if (active) setFollowing(data.favorites.some(f => f.storyId === id));
+      if (!active) return;
+      setFollowing(data.favorites.some(f => f.storyId === id));
+      setError(false);
     }).catch(() => { if (active) setError(true); });
     return () => { active = false; };
-  }, [getActivity, user, id, attempt]));
+  }, [getActivity, user, id]);
+  useFocusEffect(load);
 
   async function toggle() {
     if (!user) return router.push({ pathname: '/login', params: { fromStory: id } });
     if (error) {
       setError(false);
-      setAttempt(n => n + 1);
+      load();
       return;
     }
     setBusy(true);
@@ -85,7 +87,7 @@ function StoryPage({ detail, chapters }) {
   const { story, description } = detail;
   const { width } = useWindowDimensions();
   const { top, bottom } = useSafeAreaInsets();
-  const scrollY = useRef(new Animated.Value(0)).current;
+  const [scrollY] = useState(() => new Animated.Value(0));
   const book = Math.min(width * 0.38, 185);
   const coverHeight = book / 0.69 + 15;
   const backdropHeight = top + 48 + coverHeight;
@@ -100,16 +102,26 @@ function StoryPage({ detail, chapters }) {
   });
   const { history } = useHistory();
   const historyKey = useHistoryKey();
+  const { user, exchangeLibrary } = useAuth();
   const genre = story.categories[0]?.name;
   useFocusEffect(useCallback(() => {
-    if (historyKey) rememberVisit(historyKey, story.id, genre).catch(console.warn);
-  }, [historyKey, story.id, genre]));
-  const { user } = useAuth();
+    if (historyKey) {
+      rememberVisit(historyKey, story.id, genre)
+        .then(() => syncLibrary(historyKey, exchangeLibrary)).catch(() => {});
+    }
+  }, [historyKey, story.id, genre, exchangeLibrary]));
   const [compact, setCompact] = useState(false);
   const [showChapters, setShowChapters] = useState(false);
   const list = useRef(null);
   const offset = useRef(0);
   const headerHeight = useRef(0);
+  useEffect(() => {
+    const listener = scrollY.addListener(({ value }) => {
+      offset.current = value;
+      setCompact(value > coverHeight - 40);
+    });
+    return () => scrollY.removeListener(listener);
+  }, [scrollY, coverHeight]);
   const saved = history.find(entry => entry.storyId === story.id);
   const current = chapters.find(c => c.id === saved?.id);
   const next = current || chapters[0];
@@ -149,7 +161,7 @@ function StoryPage({ detail, chapters }) {
     if (item === 'empty') return <Text style={{ color: ink, padding: 20 }}>Chưa có chương nào.</Text>;
     const selected = item.id === current?.id;
     return (
-      <Pressable onPress={() => open(item)} style={[row, { padding: 17, gap: 10, backgroundColor: selected ? '#f6eaff' : paper, borderBottomWidth: 1, borderColor: '#f1e2eb' }]}>
+      <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={() => open(item)} style={[row, { padding: 17, gap: 10, backgroundColor: selected ? '#f6eaff' : paper, borderBottomWidth: 1, borderColor: '#f1e2eb' }]}>
         <Ionicons name={selected ? 'bookmark' : 'book-outline'} size={20} color={purple} />
         <Text style={{ flex: 1, color: selected ? purple : ink, lineHeight: 22, fontSize: 16, fontWeight: '600' }}>
           Chương {item.number}{item.title ? ': ' + item.title : ''}
@@ -170,15 +182,12 @@ function StoryPage({ detail, chapters }) {
       </Animated.View>
       <Toolbar story={story} compact={compact} />
       <Animated.FlatList ref={list} data={rows} renderItem={render} stickyHeaderIndices={[1]}
+        keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior="never"
         removeClippedSubviews={false} showsVerticalScrollIndicator={false}
         keyExtractor={item => typeof item === 'string' ? item : String(item.id)}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
           useNativeDriver: true,
-          listener: e => {
-            offset.current = e.nativeEvent.contentOffset.y;
-            setCompact(offset.current > coverHeight - 40);
-          },
         })} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: 18 }} />
       <View style={[row, styles.footer, { paddingBottom: Math.max(12, bottom) }]}>
         <Pressable accessibilityRole="button" disabled={!next} onPress={() => open(next)} style={{ flex: 1 }}>

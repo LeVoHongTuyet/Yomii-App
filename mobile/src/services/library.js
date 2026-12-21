@@ -1,3 +1,12 @@
+export function readingProgress(chapterIds, entry) {
+  const total = chapterIds.length;
+  const index = chapterIds.indexOf(entry.id);
+  const percent = Math.max(0, Math.min(100, entry.percent ?? 0));
+  const done = index >= 0 && index === total - 1 && percent === 100;
+  const progress = index < 0 ? 0 : Math.min(done ? 100 : 99, Math.floor((100 * index + percent) / total));
+  return { position: index + 1, total, done, progress };
+}
+
 export function buildShelves(books, history, favorites) {
   const byId = new Map(books.map(book => [book.id, book]));
   const entries = new Map();
@@ -5,11 +14,8 @@ export function buildShelves(books, history, favorites) {
   for (const entry of history) {
     const book = byId.get(entry.storyId);
     if (!book) continue;
-    const index = book.chapterIds.indexOf(entry.id);
-    const done = index >= 0 && index === book.chapterIds.length - 1 && entry.percent >= 100;
-    const progress = index < 0 ? 0 : Math.min(done ? 100 : 99,
-      Math.floor((100 * index + (entry.percent || 0)) / book.chapterIds.length));
-    const item = { ...book, progress, entry: index < 0 ? null : entry };
+    const { position, done, progress } = readingProgress(book.chapterIds, entry);
+    const item = { ...book, progress, entry: position ? entry : null };
     entries.set(book.id, item);
     (done ? finished : reading).push(item);
   }

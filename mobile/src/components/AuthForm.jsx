@@ -96,8 +96,8 @@ export function AuthField({ label, icon = 'person-outline', password = false, in
       />
       {password ? (
         <Pressable
-          hitSlop={10}
           accessibilityRole="button"
+          style={{ width: 48, height: 48, marginRight: -12, alignItems: 'center', justifyContent: 'center' }}
           accessibilityLabel={(visible ? 'Ẩn ' : 'Hiện ') + label.toLowerCase()}
           onPress={() => setVisible((v) => !v)}
         >
@@ -137,10 +137,10 @@ export default function AuthForm({ children, registering = false, busy, error, n
             accessibilityRole="button"
             style={{
               position: 'absolute',
-              left: 8,
+              left: 6,
               top,
-              width: 44,
-              height: 44,
+              width: 48,
+              height: 48,
               alignItems: 'center',
               justifyContent: 'center',
             }}
@@ -177,6 +177,7 @@ export default function AuthForm({ children, registering = false, busy, error, n
               <View style={{ height: 18 }} />
             ) : (
               <Pressable
+                accessibilityRole="button"
                 style={{ alignSelf: 'flex-end', paddingVertical: 15 }}
                 onPress={() =>
                   Alert.alert(
@@ -206,6 +207,7 @@ export default function AuthForm({ children, registering = false, busy, error, n
               <View style={s.line} />
             </View>
             <Pressable
+              accessibilityRole="button"
               style={[s.button, { backgroundColor: 'white', borderWidth: 1.2, borderColor: purple }]}
               onPress={() =>
                 Alert.alert(
@@ -223,7 +225,7 @@ export default function AuthForm({ children, registering = false, busy, error, n
             </Pressable>
             <Pressable
               accessibilityRole="link"
-              style={{ alignSelf: 'center', paddingTop: 18, paddingBottom: 8 }}
+              style={{ alignSelf: 'center', minHeight: 48, paddingTop: 18, paddingBottom: 8 }}
               onPress={() => (registering ? router.dismissTo('/login') : router.push('/register'))}
             >
               <Text style={{ fontSize: 16, color: '#251937' }}>

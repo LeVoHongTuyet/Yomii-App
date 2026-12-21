@@ -8,11 +8,12 @@ import StoryCard from '../../components/StoryCard';
 import { getCategories } from '../../data/api';
 import { useLoad } from '../../hooks/useLoad';
 import { useStories } from '../../hooks/useStories';
+import { storyTypes } from '../../services/storyType';
 
 const TYPES = [
   { label: 'Tất cả', filter: {} },
-  { label: 'Truyện tranh', filter: { type: 'COMIC' } },
-  { label: 'Truyện chữ', filter: { type: 'NOVEL' } },
+  { label: storyTypes.COMIC, filter: { type: 'COMIC' } },
+  { label: storyTypes.NOVEL, filter: { type: 'NOVEL' } },
   { label: 'Truyện ngắn', filter: { hasChapters: false } },
 ];
 
@@ -33,7 +34,7 @@ export default function Search() {
 
   return (
     <View className="flex-1">
-      <View className="gap-3 px-4 pt-4">
+      <View className="gap-1 px-4 pt-4">
         <Input placeholder="Nhập tên truyện..." value={text} onChangeText={setText} />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
           {TYPES.map((t, index) => (
@@ -51,7 +52,7 @@ export default function Search() {
       </View>
 
       {error ? (
-        <Pressable className="m-4 rounded-xl bg-red-50 p-4" onPress={refresh}>
+        <Pressable accessibilityRole="button" className="m-4 rounded-xl bg-red-50 p-4" onPress={refresh}>
           <Text className="text-red-700">{error}</Text>
           <Text className="mt-1 font-semibold text-red-700">Chạm để thử lại</Text>
         </Pressable>

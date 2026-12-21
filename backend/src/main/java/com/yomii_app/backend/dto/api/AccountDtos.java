@@ -16,10 +16,39 @@ public final class AccountDtos {
             @NotBlank(message = "Vui lòng nhập tên đăng nhập.") String username,
             @NotBlank(message = "Vui lòng nhập mật khẩu.") String password) {}
 
-    public record ProfileRequest(
-            @Size(max = 100, message = "Tên tối đa 100 ký tự.") String firstName,
-            @Size(max = 100, message = "Họ tối đa 100 ký tự.") String lastName,
-            @Past(message = "Ngày sinh phải trước ngày hiện tại.") LocalDate dob) {}
+    public static final class ProfileRequest {
+        @Size(max = 100, message = "Tên tối đa 100 ký tự.")
+        private String firstName;
+        @Size(max = 100, message = "Họ tối đa 100 ký tự.")
+        private String lastName;
+        @Past(message = "Ngày sinh phải trước ngày hiện tại.")
+        private LocalDate dob;
+
+        private boolean firstNameProvided;
+        private boolean lastNameProvided;
+        private boolean dobProvided;
+
+        public void setFirstName(String firstName) {
+            this.firstName = firstName;
+            firstNameProvided = true;
+        }
+
+        public void setLastName(String lastName) {
+            this.lastName = lastName;
+            lastNameProvided = true;
+        }
+
+        public void setDob(LocalDate dob) {
+            this.dob = dob;
+            dobProvided = true;
+        }
+
+        public void applyTo(User user) {
+            if (firstNameProvided) user.setFirstName(firstName);
+            if (lastNameProvided) user.setLastName(lastName);
+            if (dobProvided) user.setDob(dob);
+        }
+    }
 
     public record PasswordRequest(
             @NotBlank(message = "Vui lòng nhập mật khẩu hiện tại.") String currentPassword,

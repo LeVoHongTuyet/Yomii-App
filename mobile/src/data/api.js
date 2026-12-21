@@ -1,6 +1,8 @@
 import { File } from 'expo-file-system';
 import { PermissionsAndroid, Platform } from 'react-native';
 
+import { parseResponse } from '../services/apiResponse';
+
 // Máy ảo Android gọi máy tính qua 10.0.2.2 (không dùng localhost)
 const BASE_URL =
   process.env.EXPO_PUBLIC_API_URL || 'http://10.0.2.2:8080/yomiiapp/api/v1';
@@ -25,6 +27,7 @@ async function request(path, { method = 'GET', body, token } = {}) {
   if (body && !form) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
   let response;
+  let text;
   try {
     response = await fetch(BASE_URL + path, {
       method,
@@ -32,6 +35,7 @@ async function request(path, { method = 'GET', body, token } = {}) {
       body: form ? body : body ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     });
+    text = await response.text();
   } catch (e) {
     // Ghi lỗi gốc ra log của Expo để dễ tìm nguyên nhân
     console.warn('fetch lỗi', method, path, e);
@@ -41,13 +45,7 @@ async function request(path, { method = 'GET', body, token } = {}) {
     clearTimeout(timer);
   }
 
-  const data = await response.json().catch(() => null);
-  if (!response.ok) {
-    const error = new Error(data?.message || 'Có lỗi xảy ra.');
-    error.status = response.status;
-    throw error;
-  }
-  return data;
+  return parseResponse(response.status, text);
 }
 
 // sort: 'new' (mới nhất) hoặc 'views' (xem nhiều). Giá trị trống thì không gửi.
@@ -86,6 +84,10 @@ export function getChapter(id) {
   return request(`/chapters/${id}`);
 }
 
+export function recordChapterView(token, id) {
+  return request(`/chapters/${id}/view`, { method: 'POST', token });
+}
+
 export const login = (username, password) =>
   request('/auth/login', { method: 'POST', body: { username, password } });
 
@@ -93,6 +95,13 @@ export const register = (account) => request('/auth/register', { method: 'POST',
 
 export const getProfile = (token) => request('/profile', { token });
 export const getComments = (id) => request(`/stories/${id}/comments`);
+export const postComment = (token, id, content) =>
+  request(`/stories/${id}/comments`, { method: 'POST', token, body: { content } });
+export const getLibraryHistory = (token) => request('/profile/library', { token });
+export const syncLibraryHistory = (token, changes) =>
+  request('/profile/library', { method: 'PUT', token, body: changes });
+export const clearLibraryVisits = (token) =>
+  request('/profile/library/visits', { method: 'DELETE', token });
 export const setFavorite = (token, id, enabled) =>
   request(`/profile/favorites/${id}?enabled=${enabled}`, { method: 'PUT', token });
 

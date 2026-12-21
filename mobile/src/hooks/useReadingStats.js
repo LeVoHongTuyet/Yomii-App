@@ -2,11 +2,11 @@ import { useFocusEffect } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { useCallback, useState } from 'react';
 import { AppState } from 'react-native';
+import { addDays, addReading, currentStreak, dayKey } from '../services/readingStats';
 import { useHistoryKey } from './useHistory';
 
-// Thời gian đọc lưu trên máy, theo từng tài khoản: { total: giây, days: { 'YYYY-MM-DD': giây } }
+// Thời gian đọc lưu trên máy, theo từng tài khoản: { total: giây, days: { 'YYYY-MM-DD': giây }, streak }
 const statsKey = (historyKey) => historyKey && historyKey.replace('yomii.history.', 'yomii.stats.');
-const KEEP_DAYS = 60;
 const MAX_CHUNK = 120; // giây, tránh cộng dồn khi máy treo hay đồng hồ nhảy
 
 // Mốc phút đọc để lên cấp; người mới bắt đầu ở Lv.1
@@ -23,21 +23,10 @@ export const LEVELS = [
   [10000, 'Huyền thoại'],
 ];
 
-function dayKey(date) {
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-function addDays(date, days) {
-  const next = new Date(date);
-  next.setDate(next.getDate() + days);
-  return next;
-}
-
 async function read(key) {
   try {
     const stats = JSON.parse((await SecureStore.getItemAsync(key)) || '{}');
-    return { total: stats.total || 0, days: stats.days || {} };
+    return { total: stats.total || 0, days: stats.days || {}, streak: stats.streak };
   } catch {
     return { total: 0, days: {} };
   }
@@ -49,27 +38,18 @@ function addSeconds(key, seconds) {
   pending = pending
     .catch(() => {})
     .then(async () => {
-      const stats = await read(key);
-      const today = dayKey(new Date());
-      const days = { ...stats.days, [today]: (stats.days[today] || 0) + seconds };
-      const kept = Object.keys(days).sort().slice(-KEEP_DAYS);
-      await SecureStore.setItemAsync(
-        key,
-        JSON.stringify({
-          total: stats.total + seconds,
-          days: Object.fromEntries(kept.map((day) => [day, days[day]])),
-        }),
-      );
+      await SecureStore.setItemAsync(key, JSON.stringify(addReading(await read(key), seconds, new Date())));
     });
   return pending;
 }
 
-// Đếm thời gian khi màn đọc đang mở và app đang ở trên màn hình
-export function useReadingTimer() {
+// Đếm thời gian khi màn đọc đang mở và app đang ở trên màn hình.
+// reading = false khi chương đang tải hoặc bị lỗi, lúc đó không tính giờ.
+export function useReadingTimer(reading) {
   const key = statsKey(useHistoryKey());
   useFocusEffect(
     useCallback(() => {
-      if (!key) return;
+      if (!key || !reading) return;
       let start = AppState.currentState === 'active' ? Date.now() : null;
       const flush = () => {
         if (start == null) return;
@@ -92,7 +72,7 @@ export function useReadingTimer() {
         subscription.remove();
         flush();
       };
-    }, [key]),
+    }, [key, reading]),
   );
 }
 
@@ -117,24 +97,18 @@ export function formatDuration(seconds) {
   return minutes % 60 ? `${hours} giờ ${minutes % 60} phút` : `${hours} giờ`;
 }
 
-function summarize({ total, days }) {
+function summarize(stats) {
+  const { total, days } = stats;
   const today = new Date();
   const monday = addDays(today, -((today.getDay() + 6) % 7));
   const week = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((label, i) => {
     const date = addDays(monday, i);
     return { label, seconds: days[dayKey(date)] || 0, today: dayKey(date) === dayKey(today) };
   });
-  // Chuỗi ngày liên tiếp có đọc; hôm nay chưa đọc thì tính tới hôm qua
-  let day = days[dayKey(today)] ? today : addDays(today, -1);
-  let streak = 0;
-  while (days[dayKey(day)]) {
-    streak++;
-    day = addDays(day, -1);
-  }
   return {
     week,
     weekSeconds: week.reduce((sum, d) => sum + d.seconds, 0),
-    streak,
+    streak: currentStreak(stats, today),
     ...levelOf(total),
   };
 }

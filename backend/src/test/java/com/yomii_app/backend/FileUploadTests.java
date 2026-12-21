@@ -92,6 +92,17 @@ class FileUploadTests {
     }
 
     @Test
+    void readsLocalChapterPageDimensionsWithoutFollowingRemoteUrls() throws Exception {
+        var output = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(12, 48, BufferedImage.TYPE_INT_RGB), "png", output);
+        String path = uploads.saveImage(new MockMultipartFile("file", output.toByteArray()), "pages");
+        assertEquals(new FileUploadService.ImageDimensions(12, 48), uploads.chapterPageDimensions(path));
+        assertNull(uploads.chapterPageDimensions("https://example.invalid" + path));
+        uploads.deleteImage(path);
+        assertNull(uploads.chapterPageDimensions(path));
+    }
+
+    @Test
     void storesOriginalImageWithGeneratedNameAndDetectedExtension() throws Exception {
         byte[] bytes = image("png");
         var file = new MockMultipartFile("coverFile", "../../picture.html", "text/html", bytes);

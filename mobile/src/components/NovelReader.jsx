@@ -23,7 +23,7 @@ function Options({ menu, dismiss, theme, choices, bottom }) {
   return (
     <Modal visible={!!menu} transparent animationType="slide" onRequestClose={dismiss}>
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#16042055' }}>
-        <Pressable accessibilityLabel="Đóng" style={{ flex: 1 }} onPress={dismiss} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Đóng" style={{ flex: 1 }} onPress={dismiss} />
         <View style={{ backgroundColor: theme.paper, borderTopLeftRadius: 28, borderTopRightRadius: 28,
           paddingHorizontal: 22, paddingBottom: bottom + 12, maxHeight: '75%' }}>
           <View style={[row, { marginVertical: 8 }]}>
@@ -32,7 +32,7 @@ function Options({ menu, dismiss, theme, choices, bottom }) {
           </View>
           <FlatList data={choices} keyExtractor={(_, i) => String(i)}
             renderItem={({ item: [label, active, choose] }) => (
-              <Pressable onPress={() => { dismiss(); choose(); }}
+              <Pressable accessibilityRole="button" accessibilityState={{ selected: !!active }} onPress={() => { dismiss(); choose(); }}
                 style={[row, { minHeight: 49, borderTopWidth: 1, borderColor: theme.line }]}>
                 <Text style={{ flex: 1, color: active ? theme.accent : theme.ink, fontSize: 16 }}>{label}</Text>
                 {active && <Ionicons name="checkmark" size={22} color={theme.accent} />}
@@ -125,7 +125,8 @@ function Reader({ initial, chapter, scrollProps, go }) {
           color={marked ? theme.accent : theme.ink} onPress={() => {
             session.customize({ marked: !marked }); setMarked(!marked);
           }} />
-        <Pressable onPress={() => setMenu('font')} accessibilityLabel="Cài đặt đọc" style={{ padding: 11 }}>
+        <Pressable accessibilityRole="button" onPress={() => setMenu('font')} accessibilityLabel="Cài đặt đọc"
+          style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: theme.ink, fontWeight: '700', fontSize: 20 }}>Aa</Text>
         </Pressable>
       </View>
@@ -134,7 +135,8 @@ function Reader({ initial, chapter, scrollProps, go }) {
         : <View style={[row, { paddingHorizontal: 16, paddingBottom: Math.max(bottom, 8),
           paddingTop: 5, borderTopWidth: 1, borderColor: theme.line }]}>
           {[[chapter.previousChapterId, '‹ Chương trước'], ['list', 'Mục lục'], [chapter.nextChapterId, 'Chương sau ›']].map(([id, label]) => (
-            <Pressable key={label} disabled={!id} style={{ paddingVertical: 15, opacity: id ? 1 : 0.35 }}
+            <Pressable key={label} accessibilityRole="button" disabled={!id}
+              style={{ minHeight: 48, justifyContent: 'center', opacity: id ? 1 : 0.35 }}
               onPress={() => id === 'list' ? setMenu('chapters') : change(id)}>
               <Text style={{ fontSize: 14, fontWeight: '700', color: theme.accent }}>{label}</Text>
             </Pressable>

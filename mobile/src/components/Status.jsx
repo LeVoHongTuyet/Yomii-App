@@ -5,7 +5,7 @@ export default function Status({ error, onRetry }) {
   return (
     <View className="flex-1 items-center justify-center p-6">
       {error ? (
-        <Pressable className="rounded-xl bg-red-50 p-4" onPress={onRetry}>
+        <Pressable accessibilityRole="button" className="rounded-xl bg-red-50 p-4" onPress={onRetry}>
           <Text className="text-center text-red-700">{error}</Text>
           <Text className="mt-2 text-center font-semibold text-red-700">Chạm để thử lại</Text>
         </Pressable>

@@ -2,9 +2,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { getComments, getStories } from '../data/api';
 import { useLoad } from '../hooks/useLoad';
+import { useAuth } from '../hooks/useAuth';
+import { storyTypeName } from '../services/storyType';
 
 export const ink = '#480c40', purple = '#7019bc', paper = '#fff9f5';
 const mascot = require('../../assets/story-mascot.png');
@@ -38,7 +40,7 @@ function Cover({ story, style }) {
 }
 
 export function Showcase({ story, book }) {
-  const stats = [[views(story.viewCount), 'Lượt đọc'], [story.type === 'NOVEL' ? 'Truyện chữ' : 'Truyện tranh', 'Loại truyện'], [updated(story.updatedAt), 'Cập nhật']];
+  const stats = [[views(story.viewCount), 'Lượt đọc'], [storyTypeName(story.type), 'Loại truyện'], [updated(story.updatedAt), 'Cập nhật']];
   return (
     <View style={{ alignItems: 'center' }}>
       <View style={{ width: '100%', alignItems: 'center', paddingTop: 15 }}>
@@ -82,18 +84,62 @@ export function Showcase({ story, book }) {
 
 function Comments({ id }) {
   const [expanded, setExpanded] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState('');
+  const { user, ready, postComment } = useAuth();
   const load = useCallback(() => getComments(id), [id]);
-  const { data, error, reload } = useLoad(load);
-  if (!data && !error) return null;
+  const { data, error, loading, reload } = useLoad(load);
+
+  async function submit() {
+    const content = draft.trim();
+    if (!user || !content || sending) return;
+    setSending(true);
+    setSendError('');
+    try {
+      await postComment(id, content);
+      setDraft('');
+      reload();
+    } catch (e) {
+      setSendError(e.message);
+    } finally {
+      setSending(false);
+    }
+  }
+
   return (
     <View style={{ borderTopWidth: 1, borderColor: '#ebdbe5', paddingTop: 15, gap: 10 }}>
       <View style={[row, { justifyContent: 'space-between' }]}>
         <Text style={heading}>Bình luận mới</Text>
-        {data?.length > 1 && <Pressable hitSlop={10} onPress={() => setExpanded(!expanded)}>
+        {data?.length > 1 && <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
+          onPress={() => setExpanded(!expanded)} style={{ minHeight: 48, justifyContent: 'center' }}>
           <Text style={{ color: purple }}>{expanded ? 'Thu gọn' : 'Xem thêm ›'}</Text>
         </Pressable>}
       </View>
-      {error ? <Text onPress={reload} style={{ color: purple }}>Tải lại bình luận</Text>
+      {ready && (user ? (
+        <View style={{ gap: 8 }}>
+          <TextInput accessibilityLabel="Nội dung bình luận" placeholder="Viết bình luận…"
+            placeholderTextColor="#85627c" value={draft} onChangeText={setDraft}
+            maxLength={255} editable={!sending} multiline
+            style={{ minHeight: 72, padding: 12, borderRadius: 12, borderWidth: 1,
+              borderColor: '#e4cdde', backgroundColor: '#fff', color: ink, textAlignVertical: 'top' }} />
+          {sendError ? <Text accessibilityLiveRegion="polite" style={{ color: '#9f2340' }}>{sendError}</Text> : null}
+          <Pressable accessibilityRole="button" disabled={sending || !draft.trim()} onPress={submit}
+            style={{ alignSelf: 'flex-end', justifyContent: 'center', minHeight: 48, paddingHorizontal: 16,
+              borderRadius: 24, backgroundColor: sending || !draft.trim() ? '#85627c' : purple }}>
+            <Text style={{ color: '#fff', fontWeight: '700' }}>{sending ? 'Đang gửi…' : 'Gửi bình luận'}</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <Pressable accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center' }}
+          onPress={() => router.push({ pathname: '/login', params: { fromStory: id } })}>
+          <Text style={{ color: purple }}>Đăng nhập để bình luận</Text>
+        </Pressable>
+      ))}
+      {loading ? <Text style={{ color: '#85627c' }}>Đang tải bình luận…</Text>
+        : error ? <Pressable accessibilityRole="button" onPress={reload} style={{ minHeight: 48, justifyContent: 'center' }}>
+          <Text style={{ color: purple }}>Tải lại bình luận</Text>
+        </Pressable>
         : !data.length ? <Text style={{ color: '#85627c' }}>Chưa có bình luận nào.</Text>
         : data.slice(0, expanded ? 5 : 1).map(c => (
           <View key={c.id} style={[row, { padding: 13, borderRadius: 15, backgroundColor: '#f5e8f3', gap: 10 }]}>
@@ -110,7 +156,7 @@ function Comments({ id }) {
 
 function Tile({ item, width, square }) {
   return (
-    <Pressable style={{ width, gap: 4 }} onPress={() => router.push('/story/' + item.id)}>
+    <Pressable accessibilityRole="button" style={{ width, gap: 4 }} onPress={() => router.push('/story/' + item.id)}>
       <Cover story={item} style={{ aspectRatio: square ? 1 : 0.74, width: '100%' }} />
       <Text numberOfLines={2} style={{ color: ink, fontWeight: '800', fontSize: 15 }}>{item.title}</Text>
       {square ? <Text numberOfLines={1} style={{ color: '#88577e', fontSize: 13 }}>{item.categories[0]?.name || item.status}</Text>
@@ -172,19 +218,21 @@ export function Details({ story, description, width }) {
   const [long, setLong] = useState(false);
   return (
     <View style={{ padding: 18, gap: 16 }}>
-      {!!story.categories.length && <View style={[row, { flexWrap: 'wrap' }]}>
+      {!!story.categories.length && <View style={[row, { flexWrap: 'wrap', rowGap: 0 }]}>
         {story.categories.map((c, i) => (
-          <Pressable key={c.id} onPress={() => router.push({ pathname: '/category/[id]', params: { id: c.id, name: c.name } })}
-            style={[row, { backgroundColor: '#f2e2f5', borderRadius: 20, paddingHorizontal: 13, paddingVertical: 7 }]}>
-            <Ionicons name={['heart-outline', 'school-outline', 'star-outline'][i % 3]} size={17} color={ink} />
-            <Text style={{ color: ink }}>{c.name}</Text>
+          <Pressable key={c.id} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center' }}
+            onPress={() => router.push({ pathname: '/category/[id]', params: { id: c.id, name: c.name } })}>
+            <View style={[row, { backgroundColor: '#f2e2f5', borderRadius: 20, paddingHorizontal: 13, paddingVertical: 7 }]}>
+              <Ionicons name={['heart-outline', 'school-outline', 'star-outline'][i % 3]} size={17} color={ink} />
+              <Text style={{ color: ink }}>{c.name}</Text>
+            </View>
           </Pressable>
         ))}
       </View>}
       {!!description && <View>
         <Text style={{ fontSize: 16, color: '#381132', lineHeight: 24 }} numberOfLines={long && !expanded ? 3 : undefined}
           onTextLayout={e => { if (e.nativeEvent.lines.length > 3) setLong(true); }}>{description}</Text>
-        {long && <Text onPress={() => setExpanded(!expanded)} style={{ fontWeight: '800', color: purple, paddingVertical: 6 }}>
+        {long && <Text accessibilityRole="button" onPress={() => setExpanded(!expanded)} style={{ fontWeight: '800', color: purple, paddingVertical: 15 }}>
           {expanded ? 'Thu gọn ⌃' : 'Xem thêm ﹀'}
         </Text>}
       </View>}

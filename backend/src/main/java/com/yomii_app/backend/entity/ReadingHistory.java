@@ -32,6 +32,13 @@ public class ReadingHistory {
     private Chapter chapter;
 
     private Integer pageNumber;
+    private Integer readPercent;
+    private Long readAt;
+
+    public Integer getReadPercent() { return readPercent; }
+    public void setReadPercent(Integer readPercent) { this.readPercent = readPercent; }
+    public Long getReadAt() { return readAt; }
+    public void setReadAt(Long readAt) { this.readAt = readAt; }
 
     @CreationTimestamp
     private LocalDateTime createAt;

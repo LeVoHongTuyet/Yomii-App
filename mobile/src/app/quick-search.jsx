@@ -33,6 +33,7 @@ function Results({ keyword }) {
       }
       renderItem={({ item }) => (
         <Pressable
+          accessibilityRole="button"
           onPress={() => {
             Keyboard.dismiss();
             router.push('/story/' + item.id);
@@ -55,7 +56,7 @@ function Results({ keyword }) {
       }
       ListFooterComponent={
         error ? (
-          <Pressable onPress={refresh}>
+          <Pressable accessibilityRole="button" onPress={refresh} style={{ minHeight: 48, justifyContent: 'center' }}>
             <Text style={{ color: '#ad2031', padding: 14 }}>{error} Chạm để thử lại.</Text>
           </Pressable>
         ) : loading ? (
@@ -105,15 +106,16 @@ export default function QuickSearch() {
               returnKeyType="search"
               placeholder="Nhập tên truyện..."
               placeholderTextColor="#756482"
-              style={{ flex: 1, height: 46, fontSize: 16, color: '#241631' }}
+              style={{ flex: 1, height: 48, fontSize: 16, color: '#241631' }}
               value={text}
               onChangeText={setText}
               onSubmitEditing={() => setKeyword(query)}
             />
             {text.length > 0 ? (
               <Pressable
+                accessibilityRole="button"
                 accessibilityLabel="Xóa từ khóa"
-                hitSlop={9}
+                style={{ width: 48, height: 48, marginRight: -14, alignItems: 'center', justifyContent: 'center' }}
                 onPress={() => {
                   setText('');
                   input.current?.focus();
@@ -123,7 +125,11 @@ export default function QuickSearch() {
               </Pressable>
             ) : null}
           </View>
-          <Pressable onPress={onClose} hitSlop={8}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onClose}
+            style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}
+          >
             <Text style={{ color: purple, fontSize: 16, fontWeight: '600' }}>Hủy</Text>
           </Pressable>
         </View>

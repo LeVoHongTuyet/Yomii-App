@@ -2,8 +2,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useCallback, useEffect } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
-import { getStory } from '../data/api';
+import { getChapters, getStory } from '../data/api';
 import { useLoad } from '../hooks/useLoad';
+import { readingProgress } from '../services/library';
 import Status from './Status';
 
 export function Cover({ story, style }) {
@@ -19,7 +20,11 @@ export function Cover({ story, style }) {
 export default function ReadingRow({ entry, suggestion, onUnavailable }) {
   const storyId = entry?.storyId;
   const fetcher = useCallback(
-    () => (storyId ? getStory(storyId) : Promise.resolve({ story: suggestion })),
+    async () => {
+      if (!storyId) return { story: suggestion, chapters: [] };
+      const [{ story }, chapters] = await Promise.all([getStory(storyId), getChapters(storyId)]);
+      return { story, chapters };
+    },
     [storyId, suggestion],
   );
   const { data, error, status, reload } = useLoad(fetcher);
@@ -30,13 +35,23 @@ export default function ReadingRow({ entry, suggestion, onUnavailable }) {
   if (error) return <Status error={error} onRetry={reload} />;
   const story = suggestion ?? data?.story;
   if (!story) return <View style={{ height: 108 }} />;
-  const chapters = Math.max(1, data?.chapterCount || 1);
-  const completed = story.hasChapters ? Math.max(0, (entry?.number ?? 1) - 1) : 0;
-  const progress = Math.min(100, Math.floor((completed * 100 + (entry?.percent ?? 0)) / chapters));
+  const chapters = data?.chapters ?? [];
+  const { position, total, progress } = entry ? readingProgress(chapters.map(chapter => chapter.id), entry) : {};
+  const chapter = chapters[position - 1];
+  let subtitle = story.authorName;
+  if (entry) {
+    subtitle = 'Chọn lại chương';
+    if (chapter) {
+      subtitle = story.hasChapters
+        ? `Chương ${chapter.number} · Vị trí ${position}/${total}`
+        : 'Truyện ngắn';
+    }
+  }
   return (
     <Pressable
-      onPress={() => router.push(entry
-        ? { pathname: '/chapter/[id]', params: { id: entry.id, type: entry.type } }
+      accessibilityRole="button"
+      onPress={() => router.push(chapter
+        ? { pathname: '/chapter/[id]', params: { id: chapter.id, type: story.type } }
         : '/story/' + story.id)}
       style={{
         flexDirection: 'row',
@@ -53,13 +68,9 @@ export default function ReadingRow({ entry, suggestion, onUnavailable }) {
           {story.title}
         </Text>
         <Text numberOfLines={1} style={{ color: '#675d71' }}>
-          {entry
-            ? story.hasChapters
-              ? 'Chương ' + entry.number + ' / ' + data.chapterCount
-              : 'Truyện ngắn'
-            : story.authorName}
+          {subtitle}
         </Text>
-        {entry ? (
+        {chapter ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={{ flex: 1, height: 7, borderRadius: 4, backgroundColor: '#ddc7f3' }}>
               <View

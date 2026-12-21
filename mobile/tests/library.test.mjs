@@ -1,12 +1,59 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildShelves, visibleBooks } from '../src/services/library.js';
+import { addVisit, buildShelves, readingProgress, viewedBooks, visibleBooks, visitLabel } from '../src/services/library.js';
+import { libraryChanges, mergeLibraryVisits, mergeReadingHistory } from '../src/services/librarySync.js';
+
+test('sync keeps newer chapters and the maximum progress for the same chapter', () => {
+  const remote = [
+    { storyId: 1, id: 11, percent: 30, readAt: 40 },
+    { storyId: 2, id: 21, percent: 10, readAt: 20 },
+  ];
+  const local = [
+    { storyId: 1, id: 10, percent: 100, readAt: 30 },
+    { storyId: 2, id: 21, percent: 50, readAt: 10 },
+    { storyId: 3, id: 31, percent: 80 },
+  ];
+  assert.deepEqual(mergeReadingHistory(local, remote), [
+    remote[0], { ...remote[1], percent: 50 }, local[2],
+  ]);
+});
+
+test('clearing views on one device keeps old offline visits from reappearing', () => {
+  const local = [{ storyId: 1, viewedAt: 20 }, { storyId: 2, viewedAt: 40, genre: 'Phiêu lưu' }];
+  const remote = [{ storyId: 2, viewedAt: 50 }, { storyId: 3, viewedAt: 60 }];
+  assert.deepEqual(mergeLibraryVisits(local, remote, 30), [
+    { storyId: 3, viewedAt: 60, genre: undefined }, { storyId: 2, viewedAt: 50, genre: 'Phiêu lưu' },
+  ]);
+});
+
+test('sync uploads local progress but skips known entries and cleared visits', () => {
+  const cached = { storyId: 1, id: 11, percent: 30, readAt: 40 };
+  const stale = { storyId: 2, id: 20, percent: 100, readAt: 20 };
+  const legacy = { storyId: 3, id: 31, percent: 60 };
+  assert.deepEqual(libraryChanges([cached, stale, legacy], [{ storyId: 4, viewedAt: 20 }], {
+    history: [cached, { ...stale, id: 21, readAt: 30 }],
+    visits: [],
+    visitsClearedAt: 30,
+  }), { history: [{ id: 31, percent: 60, readAt: 0 }], visits: [] });
+});
 
 const books = [
   { id: 3, title: 'Đêm hè', authorName: 'An', type: 'NOVEL', chapterIds: [21, 22, 23] },
   { id: 5, title: 'Bé lừa', authorName: 'Hà', type: 'COMIC', chapterIds: [55] },
   { id: 6, title: 'Nắng', type: 'NOVEL', chapterIds: [] },
 ];
+
+test('chapter labels and completion use position even when chapter numbers have gaps', () => {
+  const chapterIds = [21, 22, 23]; // Số chương lần lượt là 1, 2, 10.
+  assert.deepEqual(readingProgress(chapterIds, { id: 23, number: 10, percent: 0 }), {
+    position: 3, total: 3, done: false, progress: 66,
+  });
+  assert.equal(readingProgress(chapterIds, { id: 23, number: 10, percent: 100 }).done, true);
+  assert.deepEqual(readingProgress([1, 10, 20], { id: 10, number: 10, percent: 100 }), {
+    position: 2, total: 3, done: false, progress: 66,
+  });
+  assert.equal(readingProgress(chapterIds, { id: 99, number: 30, percent: 100 }).done, false);
+});
 
 test('progress follows visible chapter order even when numbers are skipped', () => {
   const [reading, liked, done] = buildShelves(books, [
@@ -41,8 +88,6 @@ test('filter by Vietnamese title, author and format, sort without mutating histo
   assert.equal(books[0].id, 3);
   assert.equal(visibleBooks([{progress: 40}, {progress: 80}], '', '', 2)[0].progress, 80);
 });
-
-import { addVisit, viewedBooks, visitLabel } from '../src/services/library.js';
 
 test('repeat visits move to front, exclude read and unavailable stories', () => {
   const visits = addVisit([{storyId: 5}, {storyId: 3}, {storyId: 7}, {storyId: 6}], 3, 'Kỳ ảo', 100);

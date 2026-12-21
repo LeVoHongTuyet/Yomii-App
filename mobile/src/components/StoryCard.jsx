@@ -1,9 +1,11 @@
 import { Image, Pressable, Text, View } from 'react-native';
 
+import { storyTypeName } from '../services/storyType';
+
 export default function StoryCard({ story, onPress }) {
   return (
     // Mỗi hàng 2 truyện
-    <Pressable className="mb-5 w-[48%] active:opacity-70" onPress={onPress}>
+    <Pressable accessibilityRole="button" className="mb-5 w-[48%] active:opacity-70" onPress={onPress}>
       {story.coverImage ? (
         <Image source={{ uri: story.coverImage }} className="aspect-[2/3] w-full rounded-xl bg-gray-200" />
       ) : (
@@ -13,7 +15,7 @@ export default function StoryCard({ story, onPress }) {
       )}
       <Text className="mt-2 text-[15px] font-semibold text-gray-900" numberOfLines={2}>{story.title}</Text>
       <Text className="mt-0.5 text-xs text-gray-500">
-        {story.type === 'NOVEL' ? 'Truyện chữ' : 'Truyện tranh'}
+        {storyTypeName(story.type)}
         {story.hasChapters ? '' : ' · Truyện ngắn'}
       </Text>
     </Pressable>

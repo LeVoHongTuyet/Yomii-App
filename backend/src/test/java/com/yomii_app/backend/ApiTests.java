@@ -29,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa", "spring.datasource.password=",
         "spring.jpa.hibernate.ddl-auto=create-drop", "spring.jpa.show-sql=false",
+        "spring.jpa.properties.hibernate.session_factory.statement_inspector=com.yomii_app.backend.ApiTests$SqlCapture",
         "app.upload-dir=target/test-uploads"
 })
 @Transactional
@@ -39,6 +40,17 @@ class ApiTests {
     @Autowired ChapterRepository chapters;
     @Autowired jakarta.persistence.EntityManager entities;
     MockMvc mvc;
+
+    public static class SqlCapture implements org.hibernate.resource.jdbc.spi.StatementInspector {
+        static final ThreadLocal<java.util.List<String>> statements = new ThreadLocal<>();
+
+        @Override
+        public String inspect(String sql) {
+            var captured = statements.get();
+            if (captured != null) captured.add(sql);
+            return sql;
+        }
+    }
 
     @BeforeEach void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
@@ -62,6 +74,51 @@ class ApiTests {
         var match = Pattern.compile("\"token\":\"([^\"]+)\"").matcher(body);
         match.find();
         return "Bearer " + match.group(1);
+    }
+
+    @Test void unknownApiRoutesAndWrongMethodsDoNotRequireCredentials() throws Exception {
+        mvc.perform(get("/api/v1/nope"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Không tìm thấy đường dẫn."));
+        mvc.perform(post("/api/v1/profile/nope"))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/auth/login"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string("Allow", "POST"))
+                .andExpect(jsonPath("$.message").value("Phương thức yêu cầu không được hỗ trợ."));
+        mvc.perform(post("/api/v1/profile"))
+                .andExpect(status().isMethodNotAllowed());
+        mvc.perform(get("/api/v1/profile")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/profile/avatar").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/profile").header("Authorization", "Bearer invalid-token"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test void profileUpdateKeepsOmittedFieldsAndClearsExplicitNulls() throws Exception {
+        String token = register();
+        String profile = "/api/v1/profile";
+        mvc.perform(put(profile).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'firstName':'An','lastName':'Nguyễn','dob':'2000-01-02'}")))
+                .andExpect(status().isOk());
+        mvc.perform(put(profile).header("Authorization", token).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.firstName").value("An"))
+                .andExpect(jsonPath("$.lastName").value("Nguyễn")).andExpect(jsonPath("$.dob").value("2000-01-02"));
+        mvc.perform(put(profile).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'firstName':'Bình'}")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.firstName").value("Bình"))
+                .andExpect(jsonPath("$.lastName").value("Nguyễn")).andExpect(jsonPath("$.dob").value("2000-01-02"));
+        mvc.perform(put(profile).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'lastName':null,'dob':null}")))
+                .andExpect(status().isOk());
+        mvc.perform(put(profile).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'dob':'2999-01-01'}")))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.dob").exists());
+        entities.flush();
+        entities.clear();
+        mvc.perform(get(profile).header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.firstName").value("Bình"))
+                .andExpect(jsonPath("$.lastName").doesNotExist()).andExpect(jsonPath("$.dob").doesNotExist());
     }
 
     @Test void registerLoginAndEditProfile() throws Exception {
@@ -89,6 +146,18 @@ class ApiTests {
                         .contentType(MediaType.APPLICATION_JSON).content(json("{'firstName':'An'}")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.firstName").value("An"))
                 .andExpect(jsonPath("$.password").doesNotExist());
+    }
+
+    @Test void reusingCurrentPasswordIsRejectedAndKeepsTokenValid() throws Exception {
+        String token = register();
+        mvc.perform(put("/api/v1/profile/password").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'currentPassword':'example-pass-1','newPassword':'example-pass-1'}")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Mật khẩu mới phải khác mật khẩu hiện tại."));
+        entities.flush();
+        entities.clear();
+        mvc.perform(get("/api/v1/profile").header("Authorization", token)).andExpect(status().isOk());
     }
 
     @Test void changedPasswordAndDeletedAccountRevokeToken() throws Exception {
@@ -232,7 +301,7 @@ class ApiTests {
         return chapters.save(chapter);
     }
 
-    @Test void readersOnlySeePublishedContentAndViewsIncrease() throws Exception {
+    @Test void readersOnlySeePublishedContentAndOnlyAuthenticatedViewsCountOncePerStory() throws Exception {
         Story open = story("Công khai", true);
         Story draft = story("Bản nháp", false);
         Chapter first = chapter(open, 1, true);
@@ -253,8 +322,242 @@ class ApiTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.content").value("Nội dung 1"))
                 .andExpect(jsonPath("$.nextChapterId").value(third.getId().intValue()));
 
+        var view = "/api/v1/chapters/{id}/view";
+        mvc.perform(post(view, first.getId())).andExpect(status().isUnauthorized());
+        String token = register();
+        mvc.perform(get("/api/v1/chapters/{id}", first.getId()).header("Authorization", token))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/stories/{id}", open.getId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.story.viewCount").value(0));
+
+        mvc.perform(post(view, hidden.getId()).header("Authorization", token)).andExpect(status().isNotFound());
+        mvc.perform(post(view, inDraft.getId()).header("Authorization", token)).andExpect(status().isNotFound());
+        mvc.perform(post(view, first.getId()).header("Authorization", token)).andExpect(status().isNoContent());
+        mvc.perform(post(view, first.getId()).header("Authorization", token)).andExpect(status().isNoContent());
+        mvc.perform(post(view, third.getId()).header("Authorization", token)).andExpect(status().isNoContent());
         entities.clear();
         assertEquals(1L, stories.findById(open.getId()).orElseThrow().getViewCount());
+    }
+
+    @Test void trendingPaginationKeepsItsOrderWhenViewCountsChange() throws Exception {
+        Story first = story("A", true);
+        first.setViewCount(30L);
+        Story second = story("B", true);
+        second.setViewCount(20L);
+        Story third = story("C", true);
+        third.setViewCount(10L);
+        String path = "/api/v1/stories";
+        String body = mvc.perform(get(path).param("sort", "views").param("size", "2").param("snapshot", "new"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].title").value("A"))
+                .andExpect(jsonPath("$.items[1].title").value("B"))
+                .andReturn().getResponse().getContentAsString();
+        String snapshot = snapshotToken(body);
+        third.setViewCount(40L);
+        entities.flush();
+
+        mvc.perform(get(path).param("sort", "views").param("size", "2").param("page", "1").param("snapshot", snapshot))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].title").value("C"))
+                .andExpect(jsonPath("$.items[0].viewCount").value(40));
+        mvc.perform(get(path).param("sort", "views").param("size", "2").param("snapshot", "new"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].title").value("C"));
+        mvc.perform(get(path).param("sort", "views").param("size", "2").param("keyword", "B").param("snapshot", snapshot))
+                .andExpect(status().isConflict());
+    }
+
+    @Test void updatePaginationKeepsItsOrderWhenAnotherChapterIsPublished() throws Exception {
+        Story old = story("Truyện cũ", true);
+        chapter(old, 1, true);
+        chapter(story("Truyện mới", true), 1, true);
+        String path = "/api/v1/stories/updates";
+        String body = mvc.perform(get(path).param("size", "1").param("snapshot", "new"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].story.title").value("Truyện mới"))
+                .andReturn().getResponse().getContentAsString();
+        chapter(old, 2, true);
+        mvc.perform(get(path).param("size", "1").param("page", "1").param("snapshot", snapshotToken(body)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].story.title").value("Truyện cũ"))
+                .andExpect(jsonPath("$.items[0].chapterNumber").value(2));
+    }
+
+    private static String snapshotToken(String body) {
+        var match = Pattern.compile("\"snapshot\":\"([^\"]+)\"").matcher(body);
+        org.junit.jupiter.api.Assertions.assertTrue(match.find(), body);
+        return match.group(1);
+    }
+
+    @Test void storySearchTreatsSqlWildcardsAsLiteralCharacters() throws Exception {
+        story("Giảm 50%", true);
+        story("Mục_A", true);
+        story("Ghi chú!", true);
+        story("Mục A", true);
+        story("Bản nháp 50%", false);
+
+        for (String[] example : java.util.List.of(new String[]{"%", "Giảm 50%"},
+                new String[]{" _a ", "Mục_A"}, new String[]{"!", "Ghi chú!"})) {
+            mvc.perform(get("/api/v1/stories").param("keyword", example[0]))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(1))
+                    .andExpect(jsonPath("$.items[0].title").value(example[1]));
+        }
+    }
+
+    @Test void storyListLoadsCategoriesForThePageInOneQuery() throws Exception {
+        Category filter = new Category();
+        filter.setName("Phiêu lưu");
+        filter.setStatus(true);
+        entities.persist(filter);
+        Category hidden = new Category();
+        hidden.setName("Thể loại ẩn");
+        hidden.setStatus(false);
+        entities.persist(hidden);
+        Long firstId = null;
+        Long lastId = null;
+        for (int i = 1; i <= 21; i++) {
+            Story book = story("Truyện " + i, true);
+            book.getCategories().add(filter);
+            book.getCategories().add(hidden);
+            book.setViewCount((long) i);
+            if (i == 1) lastId = book.getId();
+            if (i == 21) firstId = book.getId();
+        }
+        story("Ngoài thể loại", true);
+        entities.flush();
+        entities.clear();
+
+        var sql = new java.util.ArrayList<String>();
+        SqlCapture.statements.set(sql);
+        try {
+            mvc.perform(get("/api/v1/stories").param("category", filter.getId().toString())
+                            .param("size", "20").param("sort", "views"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(21))
+                    .andExpect(jsonPath("$.totalPages").value(2)).andExpect(jsonPath("$.items.length()").value(20))
+                    .andExpect(jsonPath("$.items[0].id").value(firstId.intValue()))
+                    .andExpect(jsonPath("$.items[0].categories.length()").value(1))
+                    .andExpect(jsonPath("$.items[0].categories[0].id").value(filter.getId().intValue()));
+            assertEquals(3, sql.size(), sql.toString()); // Trang truyện, tổng số, thể loại của cả trang.
+        } finally {
+            SqlCapture.statements.remove();
+        }
+
+        entities.clear();
+        mvc.perform(get("/api/v1/stories").param("category", filter.getId().toString())
+                        .param("size", "20").param("page", "1").param("sort", "views"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(lastId.intValue()));
+    }
+
+    @Test void librarySyncRestoresProgressAndVisitsAcrossSessions() throws Exception {
+        Story book = story("Đang đọc", true);
+        Story viewed = story("Đã xem", true);
+        Chapter first = chapter(book, 1, true);
+        Chapter second = chapter(book, 2, true);
+        String path = "/api/v1/profile/library";
+        String phone = register();
+        String tablet = login("example-pass-1");
+        long since = System.currentTimeMillis() - 10_000;
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+
+        mvc.perform(put(path).header("Authorization", phone).contentType(MediaType.APPLICATION_JSON).content("""
+                {"history":[{"id":%d,"percent":35,"readAt":%d}],"visits":[{"storyId":%d,"viewedAt":%d}]}
+                """.formatted(first.getId(), since, viewed.getId(), since))).andExpect(status().isOk());
+        mvc.perform(get(path).header("Authorization", tablet))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.history[0].percent").value(35))
+                .andExpect(jsonPath("$.visits[0].storyId").value(viewed.getId().intValue()));
+
+        mvc.perform(put(path).header("Authorization", tablet).contentType(MediaType.APPLICATION_JSON).content("""
+                {"history":[{"id":%d,"percent":5,"readAt":%d}]}
+                """.formatted(first.getId(), since + 1_000)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.history[0].percent").value(35));
+        mvc.perform(put(path).header("Authorization", tablet).contentType(MediaType.APPLICATION_JSON).content("""
+                {"history":[{"id":%d,"percent":75,"readAt":%d}]}
+                """.formatted(second.getId(), since + 2_000)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.history[0].id").value(second.getId().intValue()));
+        mvc.perform(put(path).header("Authorization", phone).contentType(MediaType.APPLICATION_JSON).content("""
+                {"history":[{"id":%d,"percent":100,"readAt":%d}]}
+                """.formatted(first.getId(), since)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.history[0].percent").value(75))
+                .andExpect(jsonPath("$.history.length()").value(1));
+
+        mvc.perform(delete(path + "/visits").header("Authorization", tablet))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.visits").isEmpty());
+        mvc.perform(put(path).header("Authorization", phone).contentType(MediaType.APPLICATION_JSON).content("""
+                {"visits":[{"storyId":%d,"viewedAt":%d}]}
+                """.formatted(viewed.getId(), since)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.visits").isEmpty())
+                .andExpect(jsonPath("$.history[0].id").value(second.getId().intValue()));
+    }
+
+    @Test void signedInReaderCanCommentAndRecordReadingHistory() throws Exception {
+        Story book = story("Truyện công khai", true);
+        Chapter first = chapter(book, 1, true);
+        Chapter second = chapter(book, 2, true);
+        Chapter draft = chapter(book, 3, false);
+        Story hidden = story("Truyện nháp", false);
+        Chapter hiddenChapter = chapter(hidden, 1, true);
+        String comments = "/api/v1/stories/{id}/comments";
+        String history = "/api/v1/profile/reading-history/{id}";
+        String body = json("{'content':'  Truyện hay!  '}");
+
+        mvc.perform(post(comments, book.getId()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(put(history, first.getId())).andExpect(status().isUnauthorized());
+        String token = register();
+        mvc.perform(post(comments, book.getId()).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(json("{'content':'   '}")))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.content").exists());
+        mvc.perform(post(comments, hidden.getId()).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound());
+        mvc.perform(post(comments, book.getId()).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.username").value("reader1"))
+                .andExpect(jsonPath("$.content").value("Truyện hay!"));
+        mvc.perform(get(comments, book.getId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].content").value("Truyện hay!"));
+        mvc.perform(get("/api/v1/profile/activity").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.comments[0].storyId").value(book.getId().intValue()));
+
+        for (Long chapterId : new Long[]{first.getId(), first.getId(), second.getId()}) {
+            mvc.perform(put(history, chapterId).header("Authorization", token)).andExpect(status().isNoContent());
+        }
+        mvc.perform(put(history, draft.getId()).header("Authorization", token)).andExpect(status().isNotFound());
+        mvc.perform(put(history, hiddenChapter.getId()).header("Authorization", token)).andExpect(status().isNotFound());
+        var entries = entities.createQuery("select h from ReadingHistory h", ReadingHistory.class).getResultList();
+        assertEquals(1, entries.size());
+        assertEquals(book.getId(), entries.getFirst().getStory().getId());
+        assertEquals(second.getId(), entries.getFirst().getChapter().getId());
+        assertEquals("reader1", entries.getFirst().getUser().getUsername());
+    }
+
+    @Test void novelEndpointsOnlySelectContentWhenReadingOneChapter() throws Exception {
+        Story book = story("Truyện chữ dài", true);
+        Chapter first = chapter(book, 1, true);
+        chapter(book, 2, false);
+        chapter(book, 3, true).setDeletedAt(LocalDateTime.now());
+        Chapter last = chapter(book, 4, true);
+        entities.flush();
+        entities.clear();
+
+        var sql = new java.util.ArrayList<String>();
+        var chapterContent = Pattern.compile("(?i)\\bselect\\b.*\\.content\\b.*\\bfrom chapter\\b");
+        SqlCapture.statements.set(sql);
+        try {
+            mvc.perform(get("/api/v1/stories/{id}", book.getId()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.chapterCount").value(2));
+            mvc.perform(get("/api/v1/stories/{id}/chapters", book.getId()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+                    .andExpect(jsonPath("$[0].id").value(first.getId().intValue()))
+                    .andExpect(jsonPath("$[1].id").value(last.getId().intValue()));
+            assertEquals(0, sql.stream().filter(s -> chapterContent.matcher(s).find()).count(), sql.toString());
+
+            sql.clear();
+            mvc.perform(get("/api/v1/chapters/{id}", last.getId()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.content").value("Nội dung 4"))
+                    .andExpect(jsonPath("$.previousChapterId").value(first.getId().intValue()));
+            assertEquals(1, sql.stream().filter(s -> chapterContent.matcher(s).find()).count(), sql.toString());
+        } finally {
+            SqlCapture.statements.remove();
+        }
     }
 
     @Test void uploadAndRemoveProfileImages() throws Exception {

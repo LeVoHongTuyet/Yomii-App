@@ -1,6 +1,7 @@
 package com.yomii_app.backend;
 
 import com.yomii_app.backend.entity.User;
+import com.yomii_app.backend.api.TokenService;
 import com.yomii_app.backend.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,6 +37,7 @@ class UploadLimitServerTests {
     @Autowired Environment environment;
     @Autowired UserRepository users;
     @Autowired PasswordEncoder passwords;
+    @Autowired TokenService tokens;
 
     HttpClient client;
     String base;
@@ -92,6 +94,33 @@ class UploadLimitServerTests {
         assertTrue(page.contains("Ảnh gửi lên quá lớn"), "Trang được chuyển tới hiện câu báo");
     }
 
+    @Test void avatarErrorsReturnJsonWithTheOriginalHttpStatus() throws Exception {
+        String avatar = "/api/v1/profile/avatar";
+        var reader = users.findByUsernameIgnoreCaseAndDeletedAtIsNull("upload-admin").orElseThrow();
+        String authorization = "Bearer " + tokens.issue(reader).token();
+        var unsupported = client.send(HttpRequest.newBuilder(URI.create(base + avatar + "?trace=true"))
+                .header("Authorization", authorization)
+                .header("Accept", "text/html")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{}")).build(), HttpResponse.BodyHandlers.ofString());
+        assertJsonError(unsupported, 415, "Định dạng gửi lên không được hỗ trợ.");
+
+        var oversized = postMultipart(avatar, List.of(), 2 * 1024 * 1024, null, authorization);
+        assertJsonError(oversized, 413, "Ảnh gửi lên quá lớn");
+
+        var missing = postMultipart(avatar, List.<String[]>of(new String[]{"note", "Không có ảnh"}),
+                0, null, authorization);
+        assertJsonError(missing, 400, "Vui lòng chọn ảnh.");
+    }
+
+    private static void assertJsonError(HttpResponse<String> response, int status, String message) {
+        assertEquals(status, response.statusCode());
+        assertTrue(response.headers().firstValue("Content-Type").orElse("").startsWith("application/json"));
+        assertTrue(response.body().contains("\"message\":\"" + message), response.body());
+        assertFalse(response.body().contains("\"trace\""));
+        assertFalse(response.body().contains("\"exception\""));
+    }
+
     private String get(String path) throws Exception {
         return client.send(HttpRequest.newBuilder(URI.create(base + path)).GET().build(),
                 HttpResponse.BodyHandlers.ofString()).body();
@@ -105,6 +134,11 @@ class UploadLimitServerTests {
 
     private HttpResponse<String> postMultipart(String path, List<String[]> fields, int imageBytes, String referer)
             throws Exception {
+        return postMultipart(path, fields, imageBytes, referer, null);
+    }
+
+    private HttpResponse<String> postMultipart(String path, List<String[]> fields, int imageBytes, String referer,
+                                               String authorization) throws Exception {
         String boundary = "----yomii" + System.nanoTime();
         var body = new ByteArrayOutputStream();
         for (String[] field : fields) {
@@ -123,6 +157,9 @@ class UploadLimitServerTests {
                 .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()));
         if (referer != null) {
             request.header("Referer", referer);
+        }
+        if (authorization != null) {
+            request.header("Authorization", authorization);
         }
         return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
     }

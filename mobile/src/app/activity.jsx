@@ -21,6 +21,7 @@ export default function Activity() {
           keyExtractor={(item, index) => item.storyId + '-' + index}
           renderItem={({ item }) => (
             <Pressable
+              accessibilityRole="button"
               style={{ backgroundColor: 'white', borderRadius: 14, padding: 16, gap: 6 }}
               onPress={() => router.push('/story/' + item.storyId)}
             >

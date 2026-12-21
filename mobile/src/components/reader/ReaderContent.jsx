@@ -97,9 +97,9 @@ export default function ReaderContent({ chapter, session, rows, theme, size, scr
       <View style={{ alignItems: 'center', gap: 8, paddingTop: 14, paddingBottom: 7 }}>
         <Text style={{ color: theme.accent, fontSize: 16, fontWeight: '800', letterSpacing: 0.8 }}>CHƯƠNG {chapter.number}</Text>
         {!!chapter.title && <Text style={{ fontFamily: serif, color: theme.ink, fontWeight: 'bold', fontSize: 32, textAlign: 'center' }}>{chapter.title}</Text>}
-        {!!rows.length && <Pressable accessibilityRole="button" onPress={toggle} hitSlop={6}>
+        {!!rows.length && <Pressable accessibilityRole="button" onPress={toggle}>
           <LinearGradient colors={['#9d42d3', '#8128bf']} style={{ flexDirection: 'row', alignItems: 'center',
-            borderRadius: 24, gap: 9, paddingHorizontal: 18, paddingVertical: 8, marginTop: 4 }}>
+            borderRadius: 24, gap: 9, paddingHorizontal: 18, minHeight: 48 }}>
             <Ionicons name="headset" size={19} color="white" />
             <Text style={{ color: 'white', fontWeight: '700', fontSize: 15 }}>
               {state.playing ? 'Đang đọc tự động' : state.ended ? 'Nghe lại' : open || state.index || state.offset ? 'Nghe tiếp' : 'Nghe truyện'}

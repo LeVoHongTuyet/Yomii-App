@@ -31,10 +31,10 @@ const open = (story) => router.push('/story/' + story.id);
 
 function Heading({ title, action, onPress }) {
   return (
-    <View style={[s.row, { marginVertical: 12, paddingHorizontal: 4 }]}>
+    <View style={[s.row, { minHeight: 48, marginVertical: 4, paddingHorizontal: 4 }]}>
       <Text numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1, fontSize: 22, fontWeight: '900' }}>{title}</Text>
       {action ? (
-        <Pressable hitSlop={8} onPress={onPress}>
+        <Pressable accessibilityRole="button" onPress={onPress} style={{ minHeight: 48, justifyContent: 'center' }}>
           <Text style={{ color: purple, fontWeight: '700' }}>{action}</Text>
         </Pressable>
       ) : null}
@@ -71,6 +71,7 @@ function Featured({ stories, width }) {
         {stories.map((story) => (
           <Pressable
             key={story.id}
+            accessibilityRole="button"
             onPress={() => open(story)}
             style={{
               width,
@@ -128,6 +129,7 @@ export default function Home() {
   const [type, setType] = useState('');
   const [expanded, setExpanded] = useState(false);
   const [section, setSection] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
   const latest = section === 'updates';
   const now = useMinute();
   const navigation = useNavigation();
@@ -150,6 +152,12 @@ export default function Home() {
     setSection(name);
     setExpanded(!!name);
   };
+  const refreshAll = async () => {
+    setRefreshing(true);
+    reload();
+    await Promise.all([popular.refresh(), updates.refresh()]);
+    setRefreshing(false);
+  };
   const toggleLatest = () => show(latest ? '' : 'updates');
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: '#fffcf8' }}>
@@ -162,12 +170,8 @@ export default function Home() {
         numColumns={latest ? 1 : 3}
         columnWrapperStyle={latest ? undefined : { gap: 8 }}
         keyExtractor={(item) => String(item.id)}
-        onRefresh={() => {
-          popular.refresh();
-          updates.refresh();
-          reload();
-        }}
-        refreshing={loading && stories.length === 0}
+        onRefresh={refreshAll}
+        refreshing={refreshing}
         onEndReached={expanded && !error ? loadMore : undefined}
         ListHeaderComponent={
           <>
@@ -187,9 +191,15 @@ export default function Home() {
                 >
                   <Ionicons name="search-outline" size={27} />
                 </Pressable>
-                <Pressable accessibilityLabel="Truyện mới cập nhật" style={s.icon} onPress={toggleLatest}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Truyện mới cập nhật"
+                  accessibilityState={{ selected: latest }}
+                  style={s.icon}
+                  onPress={toggleLatest}
+                >
                   <Ionicons
-                    name={latest ? 'notifications' : 'notifications-outline'}
+                    name={latest ? 'sparkles' : 'sparkles-outline'}
                     color={latest ? purple : 'black'}
                     size={26}
                   />
@@ -198,20 +208,22 @@ export default function Home() {
             </View>
             <StoryTypes type={type} setType={setType} />
             {error ? (
-              <Pressable onPress={refresh}>
+              <Pressable accessibilityRole="button" onPress={refresh} style={{ minHeight: 48, justifyContent: 'center' }}>
                 <Text style={{ color: '#ad2031', padding: 14 }}>{error} Chạm để thử lại.</Text>
               </Pressable>
             ) : null}
+            {!section && stories.length > 0 ? (
+              <Featured
+                key={width + ':' + stories[0].id}
+                width={width}
+                stories={featured.length ? featured : stories.slice(0, 3)}
+              />
+            ) : null}
+            {!section ? <Categories categories={categories} onSelect={(item) => openCategory(item, type)} /> : null}
             {stories.length || section ? (
               <>
                 {!section ? (
                   <>
-                    <Featured
-                      key={width + ':' + stories[0].id}
-                      width={width}
-                      stories={featured.length ? featured : stories.slice(0, 3)}
-                    />
-                    <Categories categories={categories} onSelect={(item) => openCategory(item, type)} />
                     <Heading
                       title={recent ? 'Đọc tiếp' : 'Gợi ý cho bạn'}
                       action={recent ? 'Xem tất cả' : null}
@@ -239,7 +251,7 @@ export default function Home() {
         ) : section === 'picks' ? (
           <Pick item={item} width={(width - 16) / 3} open={open} />
         ) : (
-          <Pressable onPress={() => open(item)} style={{ width: (width - 16) / 3, marginBottom: 16 }}>
+          <Pressable accessibilityRole="button" onPress={() => open(item)} style={{ width: (width - 16) / 3, marginBottom: 16 }}>
             <Cover
               story={item}
               style={{ width: '100%', aspectRatio: 0.82, borderRadius: 12, backgroundColor: '#efe6f6' }}
@@ -257,12 +269,16 @@ export default function Home() {
           ) : null
         }
         ListFooterComponent={
-          loading ? (
+          // Đang làm mới thì đã có vòng quay phía trên, giữ nguyên nội dung bên dưới
+          loading && !refreshing ? (
             <ActivityIndicator color={purple} />
           ) : !expanded ? (
             <>
               {!!stories.length && <HomeShelves {...{ picks, updates, width, open, show, now }} />}
-              <Healing onPress={soul ? () => openCategory(soul) : undefined} />
+              <Healing
+                actionLabel={soul ? 'Đọc truyện ' + soul.name : 'Khám phá truyện'}
+                onPress={soul ? () => openCategory(soul) : () => router.navigate('/search')}
+              />
             </>
           ) : null
         }
@@ -272,5 +288,5 @@ export default function Home() {
 }
 const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  icon: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
 });

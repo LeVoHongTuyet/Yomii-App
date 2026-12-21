@@ -14,6 +14,7 @@ import com.yomii_app.backend.repository.ChapterPageRepository;
 import com.yomii_app.backend.entity.Story;
 import com.yomii_app.backend.repository.CategoryRepository;
 import com.yomii_app.backend.repository.StoryRepository;
+import com.yomii_app.backend.repository.StoryTitleSearch;
 import com.yomii_app.backend.repository.ChapterRepository;
 import com.yomii_app.backend.repository.CommentRepository;
 import com.yomii_app.backend.repository.FavoriteRepository;
@@ -440,8 +441,7 @@ public class StoryService {
             var conditions = new ArrayList<jakarta.persistence.criteria.Predicate>();
             conditions.add(builder.isNull(story.get("deletedAt")));
             if (keyword != null && !keyword.isBlank()) {
-                conditions.add(builder.like(builder.lower(story.get("title")),
-                        "%" + keyword.strip().toLowerCase(Locale.ROOT) + "%"));
+                conditions.add(StoryTitleSearch.contains(builder, story.get("title"), keyword));
             }
             if (categoryId != null) {
                 conditions.add(builder.equal(story.join("categories").get("id"), categoryId));

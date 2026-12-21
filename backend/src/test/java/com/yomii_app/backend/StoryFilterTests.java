@@ -49,4 +49,19 @@ class StoryFilterTests {
         assertEquals(List.of("Ngắn"), titles("novel", "Hoàn thành", true));
         assertEquals(List.of("Chữ"), titles("", "", false));
     }
+
+    @Test void keywordWithSpecialCharactersIsLiteralWithAndWithoutFilters() {
+        story("Giảm 50%", "COMIC", true, "Hoàn thành", true);
+        story("Mục_A", "COMIC", true, "Hoàn thành", true);
+        story("Ghi chú!", "COMIC", true, "Hoàn thành", true);
+        story("Mục A", "COMIC", true, "Hoàn thành", true);
+        story("Bản nháp 50%", "NOVEL", true, "Hoàn thành", false);
+
+        for (String[] example : List.of(new String[]{"_a", "Mục_A"}, new String[]{"%", "Giảm 50%"},
+                new String[]{"!", "Ghi chú!"})) {
+            assertEquals(List.of(example[1]), service.filterStoryPage(example[0], null, "comic", "", true, 0)
+                    .map(Story::getTitle).getContent());
+        }
+        assertEquals(List.of("Mục_A"), service.getStoryPage("_a", 0).map(Story::getTitle).getContent());
+    }
 }

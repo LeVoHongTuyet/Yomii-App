@@ -56,23 +56,23 @@ export default function AudioPanel({ theme, state, player, rows, menu, bottom, t
   return (
     <Animated.View style={[s.sheet, { backgroundColor: theme.sheet, paddingBottom: Math.max(bottom, 9),
       transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [0, 260] }) }] }]}>
-      <Pressable accessibilityLabel={compact ? 'Mở rộng' : 'Thu gọn'} onPress={() => collapse(!compact)}
-        {...handle.panHandlers} style={{ alignItems: 'center', paddingVertical: 11 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={compact ? 'Mở rộng' : 'Thu gọn'} onPress={() => collapse(!compact)}
+        {...handle.panHandlers} style={{ alignItems: 'center', justifyContent: 'center', minHeight: 48 }}>
         <View style={{ width: 42, height: 5, borderRadius: 6, backgroundColor: '#cda5df' }} />
       </Pressable>
       {!compact && <>
         <View style={[s.row, { gap: 9 }]}>
           <Image resizeMode="contain" source={require('../../../assets/listening-mascot.png')}
             style={{ width: '29%', aspectRatio: 1.5 }} />
-          <Pressable onPress={() => menu('voice')} style={[s.pill, { backgroundColor: theme.tint, flex: 1 }]}>
+          <Pressable accessibilityRole="button" onPress={() => menu('voice')} style={[s.pill, { backgroundColor: theme.tint, flex: 1 }]}>
             <Text numberOfLines={1} style={[s.label, { color: theme.ink, flexShrink: 1 }]}>{voiceLabel(voice)}</Text>
             <Ionicons name="chevron-down" size={17} color={theme.ink} />
           </Pressable>
-          <Pressable onPress={() => menu('rate')} style={[s.pill, { borderWidth: 1, borderColor: theme.accent }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={'Tốc độ đọc ' + speed(rate)} onPress={() => menu('rate')} style={[s.pill, { borderWidth: 1, borderColor: theme.accent }]}>
             <Text style={[s.label, { color: theme.ink }]}>{speed(rate)}</Text>
           </Pressable>
         </View>
-        <Slider accessibilityLabel="Vị trí nghe" style={{ height: 36, marginHorizontal: -7 }}
+        <Slider accessibilityLabel="Vị trí nghe" style={{ height: 48, marginHorizontal: -7 }}
           minimumTrackTintColor={theme.accent} maximumTrackTintColor={theme.track} thumbTintColor={theme.accent}
           minimumValue={0} maximumValue={1} value={drag ?? progress}
           onSlidingStart={setDrag} onValueChange={setDrag} onSlidingComplete={value => {
@@ -88,7 +88,7 @@ export default function AudioPanel({ theme, state, player, rows, menu, bottom, t
         {compact ? <Action {...controls} name="close" label="Đóng trình nghe" onPress={close} />
           : <Action color={timer ? theme.accent : theme.ink} name="time-outline" label="Hẹn giờ tắt" onPress={() => menu('timer')} />}
         <Action {...controls} name="play-back-outline" label="Câu trước" disabled={!index} onPress={() => player.jump(index - 1)} />
-        <Pressable accessibilityLabel={playing ? 'Tạm dừng' : 'Phát'} onPress={toggle}>
+        <Pressable accessibilityRole="button" accessibilityLabel={playing ? 'Tạm dừng' : 'Phát'} onPress={toggle}>
           <LinearGradient colors={['#9824df', '#6500b8']} style={[s.action, { width: 56, height: 56, borderRadius: 28 }]}>
             <Ionicons name={playing ? 'pause' : 'play'} color="white" size={29} />
           </LinearGradient>
@@ -106,6 +106,6 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   action: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   pill: { flexDirection: 'row', gap: 5, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 11,
-    minHeight: 35, borderRadius: 24 },
+    minHeight: 48, borderRadius: 24 },
   label: { fontSize: 15, fontWeight: '700' },
 });

@@ -1,9 +1,13 @@
 import * as SecureStore from 'expo-secure-store';
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 import * as api from '../data/api';
+import { checkSession, parseProfile } from '../services/session';
 
 const TOKEN_KEY = 'yomii_token';
+const PROFILE_KEY = 'yomii_profile';
+const RETRY_MS = 15000;
 const AuthContext = createContext(null);
 
 // Giữ trạng thái đăng nhập cho cả app, token lưu trong SecureStore
@@ -11,33 +15,112 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(null);
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
+  // Token đọc từ máy, chưa được server xác nhận
+  const [unverified, setUnverified] = useState(null);
+  const [sessionError, setSessionError] = useState('');
+  const version = useRef(0); // tăng mỗi khi phiên hoặc hồ sơ đổi, để bỏ kết quả kiểm tra cũ
+  const checking = useRef(false);
+  const restored = useRef(null); // hồ sơ đang hiện lấy từ máy; null thì phải cập nhật lại màn hình
   const getActivity = useCallback(() => (token ? api.getActivity(token) : Promise.resolve(null)), [token]);
+  const recordChapterView = useCallback((id) => (
+    token ? api.recordChapterView(token, id) : Promise.resolve()
+  ), [token]);
+  const exchangeLibrary = useCallback((changes) => {
+    if (!token) return Promise.resolve(null);
+    return changes ? api.syncLibraryHistory(token, changes) : api.getLibraryHistory(token);
+  }, [token]);
+  const clearServerVisits = useCallback(() => (
+    token ? api.clearLibraryVisits(token) : Promise.resolve(null)
+  ), [token]);
 
+  // Có hồ sơ lưu trên máy thì hiện tài khoản ngay, không chờ server
   useEffect(() => {
     async function restore() {
       const saved = await SecureStore.getItemAsync(TOKEN_KEY);
-      if (!saved) return;
-      try {
-        setUser(await api.getProfile(saved));
+      if (!saved) return setReady(true);
+      const profile = parseProfile(await SecureStore.getItemAsync(PROFILE_KEY));
+      if (version.current) return; // vừa đăng nhập xong trong lúc đọc máy
+      if (profile) {
+        restored.current = JSON.stringify(profile);
+        setUser(profile);
         setToken(saved);
-      } catch (e) {
-        // Token hết hạn thì bỏ. Mất mạng thì giữ lại cho lần mở sau.
-        if (e.status === 401) await SecureStore.deleteItemAsync(TOKEN_KEY);
+        setReady(true);
       }
+      setUnverified(saved);
     }
-    restore().finally(() => setReady(true));
+    restore().catch((e) => {
+      console.warn(e);
+      setReady(true);
+    });
   }, []);
 
-  async function save(session) {
-    await SecureStore.setItemAsync(TOKEN_KEY, session.token);
-    setToken(session.token);
-    setUser(session.user);
-  }
-
-  async function logout() {
+  const logout = useCallback(async () => {
+    version.current++;
     await SecureStore.deleteItemAsync(TOKEN_KEY);
+    await SecureStore.deleteItemAsync(PROFILE_KEY);
+    setUnverified(null);
     setToken(null);
     setUser(null);
+    setReady(true);
+  }, []);
+
+  const saveProfile = useCallback(async (profile) => {
+    version.current++;
+    setUser(profile);
+    // Không ghi được bản lưu thì lần mở sau hỏi lại server
+    await SecureStore.setItemAsync(PROFILE_KEY, JSON.stringify(profile)).catch(console.warn);
+  }, []);
+
+  const verify = useCallback(async () => {
+    if (!unverified || checking.current) return;
+    checking.current = true;
+    const started = version.current;
+    try {
+      const result = await checkSession(api.getProfile, unverified);
+      if (started !== version.current) return;
+      if (result.status === 'unreachable') {
+        restored.current = null;
+        return setSessionError(result.error);
+      }
+      setSessionError('');
+      if (result.status === 'expired') return await logout();
+      setToken(unverified);
+      // Hồ sơ không đổi thì giữ nguyên, tránh các màn tải lại lần nữa
+      if (JSON.stringify(result.user) !== restored.current) await saveProfile(result.user);
+      setUnverified(null);
+      setReady(true);
+    } finally {
+      checking.current = false;
+    }
+  }, [unverified, logout, saveProfile]);
+
+  // Mất kết nối thì giữ đăng nhập và thử lại định kỳ, hoặc khi quay lại app
+  useEffect(() => {
+    if (!unverified) return;
+    const run = () => { verify().catch(console.warn); };
+    run();
+    const timer = setInterval(() => { if (AppState.currentState === 'active') run(); }, RETRY_MS);
+    const subscription = AppState.addEventListener('change', (state) => { if (state === 'active') run(); });
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
+  }, [unverified, verify]);
+
+  function retrySession() {
+    setSessionError('');
+    verify().catch(console.warn);
+  }
+
+  async function save(session) {
+    version.current++;
+    // Bỏ hồ sơ cũ trước để token mới không bao giờ đi với hồ sơ của người khác
+    await SecureStore.deleteItemAsync(PROFILE_KEY);
+    await SecureStore.setItemAsync(TOKEN_KEY, session.token);
+    setUnverified(null);
+    setToken(session.token);
+    await saveProfile(session.user);
+    setReady(true);
   }
 
   // Gọi API cần đăng nhập; server từ chối token thì đăng xuất
@@ -54,6 +137,10 @@ export function AuthProvider({ children }) {
     return withToken((t) => api.setFavorite(t, id, enabled));
   }
 
+  function postComment(id, content) {
+    return withToken((t) => api.postComment(t, id, content));
+  }
+
   async function login(username, password) {
     await save(await api.login(username, password));
   }
@@ -64,7 +151,7 @@ export function AuthProvider({ children }) {
   }
 
   async function updateProfile(profile) {
-    setUser(await withToken((t) => api.updateProfile(t, profile)));
+    await saveProfile(await withToken((t) => api.updateProfile(t, profile)));
   }
 
   // kind: 'avatar' hoặc 'cover'; image null để gỡ ảnh
@@ -77,7 +164,7 @@ export function AuthProvider({ children }) {
       if (e.status === 401) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
       throw e;
     }
-    setUser(
+    await saveProfile(
       await withToken((t) => (image ? api.uploadProfileImage(t, kind, image) : api.removeProfileImage(t, kind))),
     );
   }
@@ -88,7 +175,8 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, ready, login, register, logout, updateProfile, setProfileImage, changePassword, getActivity, setFavorite }}
+      value={{ user, ready, sessionError, retrySession, login, register, logout, updateProfile, setProfileImage, changePassword, getActivity,
+        setFavorite, recordChapterView, postComment, exchangeLibrary, clearServerVisits }}
     >
       {children}
     </AuthContext.Provider>

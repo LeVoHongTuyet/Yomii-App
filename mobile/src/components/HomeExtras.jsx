@@ -4,16 +4,17 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 
-const themes = [
-  ['tam-hon', 'leaf', '#dcf6e8', '#157e60'],
-  ['gia-dinh', 'heart', '#ffe2ec', '#c23b72'],
-  ['hai-huoc', 'happy', '#fff0c5', '#a85c08'],
-  ['giao-duc', 'school', '#dcefff', '#2267aa'],
-  ['truyen-cho-be', 'balloon', '#f2e3ff', '#8b36ba'],
-  ['truyen-ngu-ngon', 'book', '#ffdfd3', '#b64d2a'],
-  ['thien-nhien', 'flower', '#dcf6e8', '#157e60'],
-  ['muong-thu', 'paw', '#fff0c5', '#a85c08'],
-];
+const themes = new Map([
+  ['tam-hon', ['leaf', '#dcf6e8', '#157e60']],
+  ['gia-dinh', ['heart', '#ffe2ec', '#c23b72']],
+  ['hai-huoc', ['happy', '#fff0c5', '#a85c08']],
+  ['giao-duc', ['school', '#dcefff', '#2267aa']],
+  ['truyen-cho-be', ['balloon', '#f2e3ff', '#8b36ba']],
+  ['truyen-ngu-ngon', ['book', '#ffdfd3', '#b64d2a']],
+  ['thien-nhien', ['flower', '#dcf6e8', '#157e60']],
+  ['muong-thu', ['paw', '#fff0c5', '#a85c08']],
+]);
+const defaultTheme = ['book-outline', '#f2e3ff', '#7019bc'];
 
 export function Categories({ categories, selected, onSelect }) {
   if (!categories?.length) return null;
@@ -23,14 +24,14 @@ export function Categories({ categories, selected, onSelect }) {
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={{ gap: 10, paddingTop: 14, paddingBottom: 4 }}
     >
-      {themes.map(([slug, icon, bg, color]) => {
-        const category = categories.find((c) => c.slug === slug);
-        if (!category) return null;
+      {categories.map((category) => {
+        const [icon, bg, color] = themes.get(category.slug) ?? defaultTheme;
         const active = category.id === selected?.id;
         return (
           <Pressable
-            key={slug}
+            key={category.id}
             accessibilityRole="button"
+            accessibilityLabel={category.name}
             accessibilityState={{ selected: active }}
             onPress={() => onSelect(active ? null : category)}
             style={{ alignItems: 'center', gap: 6, minWidth: 62 }}
@@ -102,7 +103,7 @@ function today() {
   const d = new Date();
   return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
 }
-export function Healing({ onPress }) {
+export function Healing({ onPress, actionLabel }) {
   const [day, setDay] = useState(today);
   useFocusEffect(
     useCallback(() => {
@@ -112,7 +113,7 @@ export function Healing({ onPress }) {
     }, []),
   );
   return (
-    <Pressable onPress={onPress} disabled={!onPress} style={{ marginTop: 8 }}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={actionLabel} style={{ marginTop: 8 }}>
       <LinearGradient
         colors={['#eee2ff', '#ffeaf4']}
         start={{ x: 0, y: 0 }}
@@ -124,7 +125,7 @@ export function Healing({ onPress }) {
           <Text style={{ fontSize: 15, lineHeight: 22, color: '#50395f' }}>
             {quotes[day % quotes.length]}
           </Text>
-          {onPress ? <Text style={{ fontWeight: '700', color: '#8500b4' }}>Đọc truyện Tâm hồn ›</Text> : null}
+          <Text style={{ fontWeight: '700', color: '#8500b4' }}>{actionLabel} ›</Text>
         </View>
         <Image
           source={require('../../assets/yomii.png')}

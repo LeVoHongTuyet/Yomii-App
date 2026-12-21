@@ -11,7 +11,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   View,
   useWindowDimensions,
@@ -21,7 +20,9 @@ import { useAuth } from '../../hooks/useAuth';
 import { useHistory } from '../../hooks/useHistory';
 import { useLoad } from '../../hooks/useLoad';
 import { formatDuration, useReadingStats } from '../../hooks/useReadingStats';
-import { getStory } from '../../data/api';
+import { getLibraryBooks } from '../../data/api';
+import { buildShelves } from '../../services/library';
+import ComingSoon from '../../components/ComingSoon';
 import Status from '../../components/Status';
 
 const cream = '#fbf7f3';
@@ -70,40 +71,30 @@ function WeekCard({ week, weekSeconds, streak }) {
 }
 
 export default function Profile() {
-  const { user, ready, getActivity, setProfileImage } = useAuth();
+  const { user, ready, sessionError, retrySession, getActivity, setProfileImage } = useAuth();
   const { history } = useHistory();
   const reading = useReadingStats();
-  const activity = useLoad(getActivity);
+  // Phụ thuộc user để tải lại khi server có kết nối trở lại
+  const activity = useLoad(useCallback(() => (user ? getActivity() : Promise.resolve(null)), [user, getActivity]));
   const { top } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const [dark, setDark] = useState(false);
   const [busy, setBusy] = useState(null);
   const recent = useLoad(
     useCallback(async () => {
-      const rows = await Promise.all(
-        history.map(async (entry) => {
-          try {
-            const { story, chapterCount } = await getStory(entry.storyId);
-            return entry.percent === 100 && (!story.hasChapters || entry.number >= chapterCount);
-          } catch (e) {
-            if (e.status === 404) return null;
-            throw e;
-          }
-        }),
-      );
-      return rows.filter((row) => row !== null);
-    }, [history]),
+      if (!user) return null;
+      const books = await getLibraryBooks(history.map((entry) => entry.storyId));
+      const [reading, , finished] = buildShelves(books, history, []);
+      return { reading: reading.length, finished: finished.length };
+    }, [user, history]),
   );
-  if (!ready) return <Status />;
+  if (!ready) return <Status error={sessionError} onRetry={retrySession} />;
   if (!user) return <Guest />;
 
   const name = [user.lastName, user.firstName].filter(Boolean).join(' ') || user.username;
-  const books = recent.data ?? [];
-  const done = books.filter(Boolean).length;
   const stats = [
-    ['Đã đọc', recent.data ? done : '–'],
+    ['Đã đọc', recent.data?.finished ?? '–'],
     ['Yêu thích', activity.data?.favorites.length ?? '–'],
-    ['Đang đọc', recent.data ? books.length - done : '–'],
+    ['Đang đọc', recent.data?.reading ?? '–'],
   ];
   const coverHeight = top + 250;
   const avatar = 136;
@@ -204,9 +195,8 @@ export default function Profile() {
           <Pressable
             accessibilityLabel="Cài đặt"
             accessibilityRole="button"
-            hitSlop={8}
             onPress={() => router.push('/settings')}
-            style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+            style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
           >
             <Ionicons name="settings-outline" size={28} color="white" />
           </Pressable>
@@ -310,13 +300,7 @@ export default function Profile() {
           <View style={p.option}>
             <Ionicons name="moon-outline" size={26} color={deep} />
             <Text style={p.optionText}>Chế độ tối</Text>
-            <Switch
-              value={dark}
-              onValueChange={setDark}
-              trackColor={{ false: '#dcd8e0', true: '#9b5de5' }}
-              thumbColor="white"
-              ios_backgroundColor="#dcd8e0"
-            />
+            <ComingSoon />
           </View>
         </View>
       </View>
@@ -394,7 +378,6 @@ function MenuRow({ icon, color, bg, title, onPress, right, last }) {
 
 function Guest() {
   const { top } = useSafeAreaInsets();
-  const [dark, setDark] = useState(false);
   const help = () =>
     Alert.alert(
       'Trợ giúp',
@@ -488,15 +471,7 @@ function Guest() {
           color="#7a2fd0"
           bg="#f1e8ff"
           title="Chế độ tối"
-          right={
-            <Switch
-              value={dark}
-              onValueChange={setDark}
-              trackColor={{ false: '#dcd8e0', true: '#9b5de5' }}
-              thumbColor="white"
-              ios_backgroundColor="#dcd8e0"
-            />
-          }
+          right={<ComingSoon />}
         />
         <MenuRow
           last

@@ -2,10 +2,11 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Button from '../components/Button';
+import ComingSoon from '../components/ComingSoon';
 import Input from '../components/Input';
 import Status from '../components/Status';
 import { useAuth } from '../hooks/useAuth';
@@ -19,9 +20,9 @@ const line = '#ece6f0';
 // /settings: trang chính. ?edit=1: sửa hồ sơ. ?section=password: đổi mật khẩu
 export default function Settings() {
   const { edit, section } = useLocalSearchParams();
-  const { user, ready } = useAuth();
+  const { user, ready, sessionError, retrySession } = useAuth();
 
-  if (!ready) return <Status />;
+  if (!ready) return <Status error={sessionError} onRetry={retrySession} />;
 
   if (!user) {
     return (
@@ -55,23 +56,9 @@ function Row({ icon, title, onPress, value, right, last }) {
   );
 }
 
-function Toggle({ value, onChange }) {
-  return (
-    <Switch
-      value={value}
-      onValueChange={onChange}
-      trackColor={{ false: '#dcd8e0', true: '#8a2fd6' }}
-      thumbColor="white"
-      ios_backgroundColor="#dcd8e0"
-    />
-  );
-}
-
 function Main() {
   const { user, logout } = useAuth();
   const { top, bottom } = useSafeAreaInsets();
-  const [notify, setNotify] = useState(true);
-  const [dark, setDark] = useState(false);
   const name = [user.lastName, user.firstName].filter(Boolean).join(' ') || user.username;
   const cover = !!user.cover;
   const soon = (title) => Alert.alert(title, 'Tính năng này đang được phát triển.');
@@ -96,7 +83,6 @@ function Main() {
         <Pressable
           accessibilityLabel="Quay lại"
           accessibilityRole="button"
-          hitSlop={10}
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/profile'))}
           style={st.back}
         >
@@ -176,13 +162,13 @@ function Main() {
             title="Đổi mật khẩu"
             onPress={() => router.push('/settings?section=password')}
           />
-          <Row last icon="notifications-outline" title="Thông báo" right={<Toggle value={notify} onChange={setNotify} />} />
+          <Row last icon="notifications-outline" title="Thông báo" right={<ComingSoon />} />
         </View>
 
         <Text style={st.section}>Trải nghiệm đọc</Text>
         <View style={st.group}>
           <Row icon="book-outline" title="Cài đặt đọc truyện" onPress={() => soon('Cài đặt đọc truyện')} />
-          <Row icon="moon-outline" title="Chế độ tối" right={<Toggle value={dark} onChange={setDark} />} />
+          <Row icon="moon-outline" title="Chế độ tối" right={<ComingSoon />} />
           <Row
             last
             icon="globe-outline"
@@ -284,7 +270,7 @@ function ChangePassword() {
 
 const st = StyleSheet.create({
   header: { alignItems: 'center', justifyContent: 'center', paddingBottom: 12 },
-  back: { position: 'absolute', left: 10, bottom: 10, width: 44, height: 44, justifyContent: 'center' },
+  back: { position: 'absolute', left: 10, bottom: 8, width: 48, height: 48, justifyContent: 'center' },
   title: { fontSize: 30, fontWeight: '900', color: ink },
   card: {
     flexDirection: 'row',

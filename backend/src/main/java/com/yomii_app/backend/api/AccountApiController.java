@@ -74,9 +74,7 @@ public class AccountApiController {
     @PutMapping("/profile")
     public Profile updateProfile(@Valid @RequestBody ProfileRequest request, Authentication authentication) {
         User user = current(authentication);
-        user.setFirstName(request.firstName());
-        user.setLastName(request.lastName());
-        user.setDob(request.dob());
+        request.applyTo(user);
         return Profile.of(users.save(user));
     }
 
@@ -86,6 +84,9 @@ public class AccountApiController {
         User user = current(authentication);
         if (!matches(request.currentPassword(), user.getPassword())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mật khẩu hiện tại không đúng.");
+        }
+        if (request.newPassword().equals(request.currentPassword())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mật khẩu mới phải khác mật khẩu hiện tại.");
         }
         user.setPassword(encode(request.newPassword()));
         return tokens.issue(users.save(user));

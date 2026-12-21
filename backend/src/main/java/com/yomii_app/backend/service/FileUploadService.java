@@ -28,6 +28,33 @@ public class FileUploadService {
         return Paths.get(uploadDir).toAbsolutePath().normalize();
     }
 
+    public record ImageDimensions(int width, int height) {}
+
+    // Chỉ đọc thông tin đầu file ảnh cục bộ, không giải mã ảnh hoặc gọi URL bên ngoài.
+    public ImageDimensions chapterPageDimensions(String imageUrl) {
+        if (imageUrl == null || !imageUrl.matches("/uploads/pages/[A-Za-z0-9][A-Za-z0-9._-]*\\.(?i:jpg|jpeg|png)")) {
+            return null;
+        }
+        try {
+            Path directory = getUploadDirectory().toRealPath();
+            Path image = directory.resolve(imageUrl.substring("/uploads/".length())).toRealPath();
+            if (!image.startsWith(directory.resolve("pages")) || !Files.isRegularFile(image)) return null;
+            try (ImageInputStream input = new javax.imageio.stream.FileImageInputStream(image.toFile())) {
+                var readers = ImageIO.getImageReaders(input);
+                if (!readers.hasNext()) return null;
+                var reader = readers.next();
+                try {
+                    reader.setInput(input, true, true);
+                    return new ImageDimensions(reader.getWidth(0), reader.getHeight(0));
+                } finally {
+                    reader.dispose();
+                }
+            }
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
     public String validateImage(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Vui lòng chọn ảnh.");

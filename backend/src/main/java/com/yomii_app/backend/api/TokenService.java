@@ -19,7 +19,6 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -34,15 +33,11 @@ public class TokenService implements Converter<Jwt, AbstractAuthenticationToken>
     private final JwtEncoder encoder;
     private final JwtDecoder decoder;
 
-    // Đặt APP_JWT_SECRET (từ 32 ký tự) trên server thật. Để trống thì mỗi lần chạy sinh khóa mới.
     public TokenService(UserRepository users, @Value("${app.jwt.secret:}") String secret) {
         this.users = users;
         byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
-        if (bytes.length == 0) {
-            bytes = new byte[32];
-            new SecureRandom().nextBytes(bytes);
-        } else if (bytes.length < 32) {
-            throw new IllegalStateException("app.jwt.secret phải dài ít nhất 32 ký tự.");
+        if (secret.isBlank() || bytes.length < 32) {
+            throw new IllegalStateException("Cần đặt APP_JWT_SECRET với khóa riêng dài ít nhất 32 byte UTF-8.");
         }
         SecretKey key = new SecretKeySpec(bytes, "HmacSHA256");
         this.encoder = new NimbusJwtEncoder(new ImmutableSecret<>(key));

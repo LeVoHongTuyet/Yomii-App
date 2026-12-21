@@ -1,6 +1,7 @@
             package com.yomii_app.backend.repository;
 
             import com.yomii_app.backend.entity.Chapter;
+            import com.yomii_app.backend.dto.api.ReadingDtos.ChapterItem;
             import org.springframework.data.jpa.repository.JpaRepository;
             import org.springframework.stereotype.Repository;
 
@@ -30,6 +31,31 @@
                 List<Chapter> findByDeletedAtIsNull();
                 List<Chapter> findByDeletedAtIsNotNull();
                 List<Chapter> findByStory_IdAndDeletedAtIsNullOrderByChapterNumberAsc(Long storyId);
+
+                long countByStory_IdAndDeletedAtIsNullAndIsPublishedTrue(Long storyId);
+
+                @Query("""
+                        select new com.yomii_app.backend.dto.api.ReadingDtos$ChapterItem(
+                            c.id, c.chapterNumber, c.title, c.createAt)
+                        from Chapter c
+                        where c.story.id = :storyId and c.deletedAt is null and c.isPublished = true
+                        order by c.chapterNumber, c.id
+                        """)
+                List<ChapterItem> findPublishedChapterItems(@Param("storyId") Long storyId);
+
+                @Query("""
+                        select c.id from Chapter c
+                        where c.story.id = :storyId and c.deletedAt is null and c.isPublished = true
+                        order by c.chapterNumber, c.id
+                        """)
+                List<Long> findPublishedChapterIds(@Param("storyId") Long storyId);
+
+                @Query("""
+                        select s.id from Chapter c join c.story s
+                        where c.id = :id and c.deletedAt is null and c.isPublished = true
+                          and s.deletedAt is null and s.isPublished = true
+                        """)
+                Optional<Long> findPublicStoryIdForChapter(@Param("id") Long id);
 
                 // Danh sách chương của một truyện trong trang quản trị, chia trang
                 org.springframework.data.domain.Page<Chapter> findByStory_IdAndDeletedAtIsNull(

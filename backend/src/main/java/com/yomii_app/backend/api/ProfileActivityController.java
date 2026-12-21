@@ -1,15 +1,29 @@
 package com.yomii_app.backend.api;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import com.yomii_app.backend.entity.Chapter;
+import com.yomii_app.backend.entity.Comment;
 import com.yomii_app.backend.entity.Favorite;
+import com.yomii_app.backend.entity.ReadingHistory;
+import com.yomii_app.backend.entity.Story;
 import com.yomii_app.backend.entity.User;
+import com.yomii_app.backend.repository.ChapterRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -18,15 +32,13 @@ public class ProfileActivityController {
     private final EntityManager entities;
 
     private final ReadingApiService reading;
+    private final ChapterRepository chapters;
 
     @PutMapping("/api/v1/profile/favorites/{storyId}")
     @Transactional
     public boolean favorite(Authentication authentication, @PathVariable Long storyId, @RequestParam boolean enabled) {
         var story = reading.visibleStory(storyId);
-        var user = entities.find(User.class, authentication.getName());
-        if (user == null || user.getDeletedAt() != null) {
-            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED);
-        }
+        var user = activeUser(authentication, LockModeType.PESSIMISTIC_WRITE);
         var existing = entities.createQuery("select f from Favorite f where f.user = :user and f.story = :story", Favorite.class)
                 .setParameter("user", user).setParameter("story", story).getResultList();
         if (existing.isEmpty()) {
@@ -44,9 +56,71 @@ public class ProfileActivityController {
         return enabled;
     }
 
-    public ProfileActivityController(EntityManager entities, ReadingApiService reading) {
+    public ProfileActivityController(EntityManager entities, ReadingApiService reading, ChapterRepository chapters) {
         this.reading = reading;
         this.entities = entities;
+        this.chapters = chapters;
+    }
+
+    public record NewComment(
+            @NotBlank(message = "Vui lòng nhập nội dung bình luận.")
+            @Size(max = 255, message = "Bình luận tối đa 255 ký tự.") String content) {}
+
+    @PostMapping("/api/v1/stories/{storyId}/comments")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    public ReadingApiService.ReaderComment createComment(Authentication authentication, @PathVariable Long storyId,
+                                                          @Valid @RequestBody NewComment request) {
+        var user = activeUser(authentication, LockModeType.NONE);
+        var story = reading.visibleStory(storyId);
+        var comment = new Comment();
+        comment.setUser(user);
+        comment.setStory(story);
+        comment.setContent(request.content().strip());
+        comment.setStatus(true);
+        entities.persist(comment);
+        return new ReadingApiService.ReaderComment(comment.getId(), user.getUsername(), comment.getContent());
+    }
+
+    @PutMapping("/api/v1/profile/reading-history/{chapterId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    public void rememberChapter(Authentication authentication, @PathVariable Long chapterId) {
+        // Khóa người đọc để các yêu cầu đồng thời không tạo lịch sử trùng.
+        var user = activeUser(authentication, LockModeType.PESSIMISTIC_WRITE);
+        Long storyId = chapters.findPublicStoryIdForChapter(chapterId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy chương."));
+        var active = entities.createQuery("""
+                select h from ReadingHistory h
+                where h.user = :user and h.story.id = :storyId and h.deletedAt is null
+                order by h.updateAt desc, h.id desc
+                """, ReadingHistory.class).setParameter("user", user)
+                .setParameter("storyId", storyId).setMaxResults(1).getResultList();
+        var chapter = entities.getReference(Chapter.class, chapterId);
+        if (active.isEmpty()) {
+            var history = new ReadingHistory();
+            history.setUser(user);
+            history.setStory(entities.getReference(Story.class, storyId));
+            history.setChapter(chapter);
+            entities.persist(history);
+        } else {
+            var history = active.getFirst();
+            if (history.getChapter() == null || !chapterId.equals(history.getChapter().getId())) {
+                history.setChapter(chapter);
+                history.setPageNumber(null);
+                history.setReadPercent(null);
+                history.setReadAt(System.currentTimeMillis());
+            }
+            history.setUpdateAt(java.time.LocalDateTime.now());
+        }
+    }
+
+    private User activeUser(Authentication authentication, LockModeType lock) {
+        var user = entities.find(User.class, authentication.getName(), lock);
+        if (user == null || user.getDeletedAt() != null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập lại.");
+        }
+        return user;
     }
 
     public record FavoriteItem(Long storyId, String title, String author) {}
