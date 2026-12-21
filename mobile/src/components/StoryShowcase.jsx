@@ -1,0 +1,195 @@
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { getComments, getStories } from '../data/api';
+import { useLoad } from '../hooks/useLoad';
+
+export const ink = '#480c40', purple = '#7019bc', paper = '#fff9f5';
+const mascot = require('../../assets/story-mascot.png');
+const center = { alignItems: 'center', justifyContent: 'center' };
+const row = { flexDirection: 'row', alignItems: 'center', gap: 6 };
+const heading = { fontSize: 20, fontWeight: '800', color: ink };
+const shadow = { shadowColor: '#340635', shadowOpacity: 0.28, shadowRadius: 9, shadowOffset: { width: 0, height: 5 }, elevation: 6 };
+
+function views(n) {
+  if (n < 1000) return String(n);
+  return (n / (n >= 1e6 ? 1e6 : 1000)).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + (n >= 1e6 ? 'M' : 'K');
+}
+
+function updated(value) {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (isNaN(date.getTime())) return '—';
+  const days = Math.floor((Date.now() - date.getTime()) / 86400000);
+  return days < 1 ? 'Hôm nay' : days < 7 ? days + ' ngày trước' : date.toLocaleDateString('vi-VN');
+}
+
+function Cover({ story, style }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <LinearGradient colors={['#854bad', '#361747']} style={[center, { overflow: 'hidden', borderRadius: 12 }, style]}>
+      {story.coverImage && !failed
+        ? <Image source={{ uri: story.coverImage }} style={StyleSheet.absoluteFill} onError={() => setFailed(true)} />
+        : <Text style={{ fontSize: 36, color: paper, fontWeight: '900' }}>{story.title[0]}</Text>}
+    </LinearGradient>
+  );
+}
+
+export function Showcase({ story, book }) {
+  const stats = [[views(story.viewCount), 'Lượt đọc'], [story.type === 'NOVEL' ? 'Truyện chữ' : 'Truyện tranh', 'Loại truyện'], [updated(story.updatedAt), 'Cập nhật']];
+  return (
+    <View style={{ alignItems: 'center' }}>
+      <View style={{ width: '100%', alignItems: 'center', paddingTop: 15 }}>
+        <View style={{ position: 'absolute', bottom: 0, width: '100%', height: 40, borderTopLeftRadius: 90, borderTopRightRadius: 90, backgroundColor: paper }} />
+        <View collapsable={false} style={[shadow, { width: book, zIndex: 1, borderRadius: 12, backgroundColor: paper, transform: [{ rotate: '-2deg' }] }]}>
+          <Cover story={story} style={{ aspectRatio: 0.69, width: '100%', borderWidth: 1.5, borderColor: '#ffffffbc' }} />
+          <LinearGradient colors={['#310e6366', '#ffffff73', '#10062175', '#ffffff00']} start={{x:0,y:0}} end={{x:1,y:0}}
+            style={{ position: 'absolute', left: 2, top: 4, bottom: 4, width: 17, borderRadius: 8 }} />
+        </View>
+        <Image source={mascot} resizeMode="contain" style={{
+          position: 'absolute', zIndex: 2, elevation: 7, width: book * 0.82, height: book * 0.54,
+          left: '50%', marginLeft: book * 0.29, bottom: -7,
+        }} />
+      </View>
+      <Text style={{ ...heading, fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif', fontSize: 25, textAlign: 'center', marginHorizontal: 16, marginTop: 15 }}>{story.title}</Text>
+      <View style={[row, { paddingHorizontal: 20, marginTop: 7 }]}>
+        {!!story.authorName && <>
+          <View style={[center, { borderRadius: 18, width: 29, height: 29, backgroundColor: '#f1ddfa' }]}>
+            <Text style={{ color: purple, fontWeight: '800' }}>{story.authorName[0]}</Text>
+          </View>
+          <Text numberOfLines={1} style={{ color: ink, flexShrink: 1, fontWeight: '600' }}>{story.authorName}</Text>
+        </>}
+        <Ionicons name="ellipse" size={10} color="#49cda0" />
+        <Text style={{ color: '#785174' }}>{story.status}</Text>
+      </View>
+      <View style={[row, { borderRadius: 22, borderColor: '#e5ac58', borderWidth: 1, backgroundColor: '#fff0d6', marginTop: 11, paddingVertical: 6, paddingHorizontal: 17 }]}>
+        <Ionicons name="book" size={17} color="#d88a16" />
+        <Text style={{ fontWeight: '700', color: '#915219' }}>{story.hasChapters ? 'Truyện nhiều chương' : 'Truyện ngắn'}</Text>
+      </View>
+      <View style={[row, { paddingVertical: 16 }]}>
+        {stats.map(([value, label], i) => (
+          <View key={label} style={{ alignItems: 'center', flex: 1, borderLeftWidth: i ? 1 : 0, borderColor: '#e5d2dc', paddingHorizontal: 3 }}>
+            <Text adjustsFontSizeToFit numberOfLines={1} style={{ color: ink, fontSize: 17, fontWeight: '800' }}>{value}</Text>
+            <Text style={{ color: '#896583', fontSize: 13, marginTop: 3 }}>{label}</Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function Comments({ id }) {
+  const [expanded, setExpanded] = useState(false);
+  const load = useCallback(() => getComments(id), [id]);
+  const { data, error, reload } = useLoad(load);
+  if (!data && !error) return null;
+  return (
+    <View style={{ borderTopWidth: 1, borderColor: '#ebdbe5', paddingTop: 15, gap: 10 }}>
+      <View style={[row, { justifyContent: 'space-between' }]}>
+        <Text style={heading}>Bình luận mới</Text>
+        {data?.length > 1 && <Pressable hitSlop={10} onPress={() => setExpanded(!expanded)}>
+          <Text style={{ color: purple }}>{expanded ? 'Thu gọn' : 'Xem thêm ›'}</Text>
+        </Pressable>}
+      </View>
+      {error ? <Text onPress={reload} style={{ color: purple }}>Tải lại bình luận</Text>
+        : !data.length ? <Text style={{ color: '#85627c' }}>Chưa có bình luận nào.</Text>
+        : data.slice(0, expanded ? 5 : 1).map(c => (
+          <View key={c.id} style={[row, { padding: 13, borderRadius: 15, backgroundColor: '#f5e8f3', gap: 10 }]}>
+            <Ionicons name="person-circle" size={38} color="#b577bf" />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: '#791075', fontWeight: '800' }}>{c.username}</Text>
+              <Text style={{ color: ink, lineHeight: 21 }}>{c.content}</Text>
+            </View>
+          </View>
+        ))}
+    </View>
+  );
+}
+
+function Tile({ item, width, square }) {
+  return (
+    <Pressable style={{ width, gap: 4 }} onPress={() => router.push('/story/' + item.id)}>
+      <Cover story={item} style={{ aspectRatio: square ? 1 : 0.74, width: '100%' }} />
+      <Text numberOfLines={2} style={{ color: ink, fontWeight: '800', fontSize: 15 }}>{item.title}</Text>
+      {square ? <Text numberOfLines={1} style={{ color: '#88577e', fontSize: 13 }}>{item.categories[0]?.name || item.status}</Text>
+        : <Text style={{ color: ink, fontSize: 13 }}><Ionicons name="flame" color="#ee8811" /> {views(item.viewCount)}</Text>}
+    </Pressable>
+  );
+}
+
+function Recommendations({ story, width }) {
+  const load = useCallback(async () => {
+    const [related, popular] = await Promise.allSettled([
+      getStories({ category: story.categories[0]?.id, type: story.categories.length ? undefined : story.type, size: 12 }),
+      getStories({ sort: 'views', size: 20 }),
+    ]);
+    const seen = new Set([story.id]);
+    function pick(page, limit) {
+      const items = [];
+      for (const item of page.value?.items || []) {
+        if (seen.has(item.id)) continue;
+        seen.add(item.id);
+        items.push(item);
+        if (items.length === limit) break;
+      }
+      return items;
+    }
+    const similar = pick(related, 5);
+    return { similar, picks: pick(popular, 6) };
+  }, [story]);
+  const { data } = useLoad(load);
+  if (!data) return null;
+  return (
+    <>
+      {!!data.similar.length && <>
+        <Text style={heading}>Tác phẩm tương tự</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+          {data.similar.map(item => <Tile key={item.id} item={item} width={width * 0.29} />)}
+        </ScrollView>
+      </>}
+      {!!data.picks.length && <>
+        <LinearGradient colors={['#f2ddff', '#f8eaf6', '#eac7fa']} start={{x:0,y:0}} end={{x:1,y:1}}
+          style={[row, { borderRadius: 18, paddingHorizontal: 12, marginHorizontal: -8 }]}>
+          <Ionicons name="star" size={23} color="#b76fe0" />
+          <View style={{ flex: 1, paddingVertical: 10 }}>
+            <Text style={[heading, { fontSize: 22 }]}>Yomii gợi ý</Text>
+            <Text style={{ color: ink }}>Truyện được đọc nhiều</Text>
+          </View>
+          <Image source={mascot} resizeMode="contain" style={{ width: 102, height: 72 }} />
+        </LinearGradient>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          {data.picks.map(item => <Tile key={item.id} item={item} square width={Math.floor((width - 57) / 3)} />)}
+        </View>
+      </>}
+    </>
+  );
+}
+
+export function Details({ story, description, width }) {
+  const [expanded, setExpanded] = useState(false);
+  const [long, setLong] = useState(false);
+  return (
+    <View style={{ padding: 18, gap: 16 }}>
+      {!!story.categories.length && <View style={[row, { flexWrap: 'wrap' }]}>
+        {story.categories.map((c, i) => (
+          <Pressable key={c.id} onPress={() => router.push({ pathname: '/category/[id]', params: { id: c.id, name: c.name } })}
+            style={[row, { backgroundColor: '#f2e2f5', borderRadius: 20, paddingHorizontal: 13, paddingVertical: 7 }]}>
+            <Ionicons name={['heart-outline', 'school-outline', 'star-outline'][i % 3]} size={17} color={ink} />
+            <Text style={{ color: ink }}>{c.name}</Text>
+          </Pressable>
+        ))}
+      </View>}
+      {!!description && <View>
+        <Text style={{ fontSize: 16, color: '#381132', lineHeight: 24 }} numberOfLines={long && !expanded ? 3 : undefined}
+          onTextLayout={e => { if (e.nativeEvent.lines.length > 3) setLong(true); }}>{description}</Text>
+        {long && <Text onPress={() => setExpanded(!expanded)} style={{ fontWeight: '800', color: purple, paddingVertical: 6 }}>
+          {expanded ? 'Thu gọn ⌃' : 'Xem thêm ﹀'}
+        </Text>}
+      </View>}
+      <Comments id={story.id} />
+      <Recommendations story={story} width={width} />
+    </View>
+  );
+}

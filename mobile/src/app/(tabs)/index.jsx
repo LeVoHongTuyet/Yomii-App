@@ -3,6 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Categories, Healing, Rank } from '../../components/HomeExtras';
+import HomeShelves, { Pick, pickPageSize, suggestions, UpdateRow, useMinute } from '../../components/HomeShelves';
 import StoryTypes from '../../components/StoryTypes';
 import { getCategories } from '../../data/api';
 import { useLoad } from '../../hooks/useLoad';
@@ -31,7 +32,7 @@ const open = (story) => router.push('/story/' + story.id);
 function Heading({ title, action, onPress }) {
   return (
     <View style={[s.row, { marginVertical: 12, paddingHorizontal: 4 }]}>
-      <Text style={{ fontSize: 22, fontWeight: '900' }}>{title}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1, fontSize: 22, fontWeight: '900' }}>{title}</Text>
       {action ? (
         <Pressable hitSlop={8} onPress={onPress}>
           <Text style={{ color: purple, fontWeight: '700' }}>{action}</Text>
@@ -126,40 +127,44 @@ export default function Home() {
   const soul = categories?.find((c) => c.slug === 'tam-hon');
   const [type, setType] = useState('');
   const [expanded, setExpanded] = useState(false);
-  const [latest, setLatest] = useState(false);
+  const [section, setSection] = useState('');
+  const latest = section === 'updates';
+  const now = useMinute();
   const navigation = useNavigation();
   const resetHome = useCallback(() => {
     setType('');
-    setLatest(false);
+    setSection('');
     setExpanded(false);
   }, []);
 
   useEffect(() => navigation.addListener('tabPress', resetHome), [navigation, resetHome]);
   const width = Math.min(useWindowDimensions().width, 620) - 24;
-  const { stories, loading, error, refresh, loadMore } = useStories({
-    sort: latest ? 'new' : 'views',
-    type,
-  });
+  const popular = useStories({ sort: 'views', type, size: pickPageSize });
+  const updates = useStories({ sort: 'updated', type });
+  const { stories, loading, error, refresh, loadMore } = latest ? updates : popular;
   const { history, hideUnavailable } = useHistory();
+  const picks = suggestions(popular.stories, history, updates.stories);
   const recent = history.find((row) => !type || row.type === type);
   const featured = stories.slice(3, 6);
-  const toggleLatest = () => {
-    setLatest(!latest);
-    setExpanded(!latest);
+  const show = (name) => {
+    setSection(name);
+    setExpanded(!!name);
   };
+  const toggleLatest = () => show(latest ? '' : 'updates');
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: '#fffcf8' }}>
       <FlatList
-        key={type + latest}
+        key={type + section}
         style={{ width, alignSelf: 'center' }}
         contentContainerStyle={{ paddingBottom: 20 }}
         showsVerticalScrollIndicator={false}
-        data={expanded ? stories : stories.slice(0, 3)}
-        numColumns={3}
-        columnWrapperStyle={{ gap: 8 }}
+        data={section === 'picks' ? picks : expanded ? stories : stories.slice(0, 3)}
+        numColumns={latest ? 1 : 3}
+        columnWrapperStyle={latest ? undefined : { gap: 8 }}
         keyExtractor={(item) => String(item.id)}
         onRefresh={() => {
-          refresh();
+          popular.refresh();
+          updates.refresh();
           reload();
         }}
         refreshing={loading && stories.length === 0}
@@ -197,9 +202,9 @@ export default function Home() {
                 <Text style={{ color: '#ad2031', padding: 14 }}>{error} Chạm để thử lại.</Text>
               </Pressable>
             ) : null}
-            {stories.length ? (
+            {stories.length || section ? (
               <>
-                {!latest ? (
+                {!section ? (
                   <>
                     <Featured
                       key={width + ':' + stories[0].id}
@@ -221,15 +226,19 @@ export default function Home() {
                   </>
                 ) : null}
                 <Heading
-                  title={latest ? 'Mới cập nhật' : 'Thịnh hành'}
-                  action={latest ? 'Trang chủ' : expanded ? 'Thu gọn' : 'Xem tất cả'}
-                  onPress={latest ? toggleLatest : () => setExpanded(!expanded)}
+                  title={latest ? 'Mới cập nhật' : section === 'picks' ? 'Có thể bạn sẽ thích' : 'Thịnh hành'}
+                  action={section ? 'Trang chủ' : expanded ? 'Thu gọn' : 'Xem tất cả'}
+                  onPress={section ? () => show('') : () => setExpanded(!expanded)}
                 />
               </>
             ) : null}
           </>
         }
-        renderItem={({ item, index }) => (
+        renderItem={({ item, index }) => latest ? (
+          <UpdateRow item={item} open={open} now={now} />
+        ) : section === 'picks' ? (
+          <Pick item={item} width={(width - 16) / 3} open={open} />
+        ) : (
           <Pressable onPress={() => open(item)} style={{ width: (width - 16) / 3, marginBottom: 16 }}>
             <Cover
               story={item}
@@ -251,7 +260,10 @@ export default function Home() {
           loading ? (
             <ActivityIndicator color={purple} />
           ) : !expanded ? (
-            <Healing onPress={soul ? () => openCategory(soul) : undefined} />
+            <>
+              {!!stories.length && <HomeShelves {...{ picks, updates, width, open, show, now }} />}
+              <Healing onPress={soul ? () => openCategory(soul) : undefined} />
+            </>
           ) : null
         }
       />

@@ -24,6 +24,14 @@
                                  "expo-router",
                                  "expo-secure-store",
                                  [
+                                     "expo-audio",
+                                     {
+                                         "microphonePermission": false,
+                                         "recordAudioAndroid": false,
+                                         "enableBackgroundPlayback": false
+                                     }
+                                 ],
+                                 [
                                      "expo-image-picker",
                                      {
                                          "photosPermission": "Yomii cần quyền truy cập ảnh để bạn chọn ảnh đại diện và ảnh bìa.",

@@ -1,6 +1,7 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo } from 'react';
 import { useHistoryKey, rememberChapter } from '../../hooks/useHistory';
+import { useAuth } from '../../hooks/useAuth';
 import { View } from 'react-native';
 
 import Chip from '../../components/Chip';
@@ -16,6 +17,7 @@ export default function Chapter() {
   const fetcher = useCallback(() => getChapter(id), [id]);
   const { data: chapter, error, loading, reload } = useLoad(fetcher);
   const key = useHistoryKey();
+  const { user, ready } = useAuth();
   useReadingTimer();
   const tracker = useMemo(() => {
     if (!key || !chapter || String(chapter.id) !== id) return null;
@@ -66,19 +68,33 @@ export default function Chapter() {
     }, [tracker]),
   );
 
-  if (loading || error) return <Status error={error} onRetry={reload} />;
+  if (loading || error) return (
+    <>
+      {error ? <Stack.Screen options={{ headerShown: true, title: 'Đọc truyện' }} /> : null}
+      <Status error={error} onRetry={reload} />
+    </>
+  );
 
-  const go = (chapterId) => router.replace(`/chapter/${chapterId}`);
+  const go = (chapterId) => router.replace({
+    pathname: '/chapter/[id]', params: { id: chapterId, type: chapter.type },
+  });
+
+  if (chapter.type === 'NOVEL') {
+    const userId = user?.id ?? user?.username ?? 'guest';
+    return (
+      <View style={{ flex: 1 }}>
+        <Stack.Screen options={{ headerShown: false }} />
+        {ready ? <NovelReader key={JSON.stringify([userId, chapter.id])} userId={userId}
+          chapter={chapter} scrollProps={tracker?.scrollProps} go={go} /> : <Status />}
+      </View>
+    );
+  }
 
   return (
     <View className="flex-1">
-      <Stack.Screen options={{ title: `Chương ${chapter.number}: ${chapter.title}` }} />
+      <Stack.Screen options={{ headerShown: true, title: `Chương ${chapter.number}: ${chapter.title}` }} />
 
-      {chapter.type === 'NOVEL' ? (
-        <NovelReader key={chapter.id} content={chapter.content} scrollProps={tracker?.scrollProps} />
-      ) : (
-        <ComicReader key={chapter.id} pages={chapter.pages} scrollProps={tracker?.scrollProps} />
-      )}
+      <ComicReader key={chapter.id} pages={chapter.pages} scrollProps={tracker?.scrollProps} />
 
       {chapter.previousChapterId || chapter.nextChapterId ? (
         <View className="flex-row justify-between border-t border-gray-200 bg-white px-4 pb-8 pt-3">

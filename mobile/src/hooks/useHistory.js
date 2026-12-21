@@ -1,3 +1,4 @@
+import { addVisit } from '../services/library';
 import { useFocusEffect } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { useCallback, useState } from 'react';
@@ -20,6 +21,26 @@ async function read(key) {
 }
 
 let pending = Promise.resolve();
+export async function loadHistory(key) {
+  await pending.catch(() => {});
+  return read(key);
+}
+
+export function rememberVisit(key, storyId, genre) {
+  const now = Date.now();
+  pending = pending.catch(() => {}).then(async () => {
+    if ((await read(key)).some(row => row.storyId === storyId)) return;
+    const visits = addVisit(await read(key + '.views'), storyId, genre, now);
+    await SecureStore.setItemAsync(key + '.views', JSON.stringify(visits));
+  });
+  return pending;
+}
+
+export function clearVisits(key) {
+  pending = pending.catch(() => {}).then(() => SecureStore.deleteItemAsync(key + '.views'));
+  return pending;
+}
+
 export function rememberChapter(key, { storyId, id, number, type }, reached = 0) {
   pending = pending
     .catch(() => {})
@@ -32,6 +53,13 @@ export function rememberChapter(key, { storyId, id, number, type }, reached = 0)
         ...previous.filter((row) => row.storyId !== storyId),
       ];
       await SecureStore.setItemAsync(key, JSON.stringify(entries.slice(0, 20)));
+      if (!previous.some(row => row.storyId === storyId)) {
+        const views = await read(key + '.views');
+        const remaining = views.filter(row => row.storyId !== storyId);
+        if (remaining.length !== views.length) {
+          await SecureStore.setItemAsync(key + '.views', JSON.stringify(remaining));
+        }
+      }
     });
   return pending;
 }
@@ -44,9 +72,7 @@ export function useHistory() {
       let active = true;
       setHistory([]);
       if (key)
-        pending
-          .catch(() => {})
-          .then(() => read(key))
+        loadHistory(key)
           .then((rows) => {
             if (active) setHistory(rows);
           })

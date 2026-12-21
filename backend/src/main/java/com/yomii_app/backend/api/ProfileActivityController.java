@@ -1,6 +1,11 @@
 package com.yomii_app.backend.api;
 
 import jakarta.persistence.EntityManager;
+import com.yomii_app.backend.entity.Favorite;
+import com.yomii_app.backend.entity.User;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,7 +17,35 @@ import java.util.List;
 public class ProfileActivityController {
     private final EntityManager entities;
 
-    public ProfileActivityController(EntityManager entities) {
+    private final ReadingApiService reading;
+
+    @PutMapping("/api/v1/profile/favorites/{storyId}")
+    @Transactional
+    public boolean favorite(Authentication authentication, @PathVariable Long storyId, @RequestParam boolean enabled) {
+        var story = reading.visibleStory(storyId);
+        var user = entities.find(User.class, authentication.getName());
+        if (user == null || user.getDeletedAt() != null) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED);
+        }
+        var existing = entities.createQuery("select f from Favorite f where f.user = :user and f.story = :story", Favorite.class)
+                .setParameter("user", user).setParameter("story", story).getResultList();
+        if (existing.isEmpty()) {
+            if (enabled) {
+                Favorite favorite = new Favorite();
+                favorite.setUser(user);
+                favorite.setStory(story);
+                entities.persist(favorite);
+            }
+        } else {
+            Favorite favorite = existing.get(0);
+            if (enabled) favorite.setDeletedAt(null);
+            else if (favorite.getDeletedAt() == null) favorite.setDeletedAt(java.time.LocalDateTime.now());
+        }
+        return enabled;
+    }
+
+    public ProfileActivityController(EntityManager entities, ReadingApiService reading) {
+        this.reading = reading;
         this.entities = entities;
     }
 

@@ -4,15 +4,20 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
+    "@react-native-async-storage/async-storage": "^2.2.0",
+    "@react-native-community/slider": "^5.2.1",
     "expo": "~58.1.4",
+    "expo-audio": "~58.0.12",
     "expo-constants": "~58.0.16",
     "expo-file-system": "~58.0.18",
+    "expo-font": "~58.0.12",
     "expo-image-manipulator": "~58.0.16",
     "expo-image-picker": "~58.0.10",
     "expo-linear-gradient": "~58.0.4",
     "expo-linking": "~58.0.17",
     "expo-router": "~58.1.1",
     "expo-secure-store": "~58.0.4",
+    "expo-speech": "~58.0.4",
     "expo-status-bar": "~58.0.6",
     "nativewind": "4.2.7",
     "react": "19.3.0",
@@ -34,6 +39,7 @@
     "babel-preset-expo": "~58.0.0",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
-    "tailwindcss": "^3.4.19"
+    "tailwindcss": "^3.4.19",
+    "typescript": "~5.9.2"
   }
 }

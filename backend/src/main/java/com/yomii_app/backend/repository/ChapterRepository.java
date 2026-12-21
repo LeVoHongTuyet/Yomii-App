@@ -45,6 +45,10 @@
                         + " group by c.story.id")
                 List<Object[]> countActiveByStory();
 
+                // Chương trong thùng rác vẫn giữ số khi khôi phục.
+                @Query("select c.story.id, max(c.chapterNumber) from Chapter c where c.story is not null group by c.story.id")
+                List<Object[]> maxChapterNumberByStory();
+
                 // Chương truyện tranh đang dùng, kèm truyện (chương truyện tranh không có nội dung chữ)
                 @Query("select c from Chapter c join fetch c.story s where c.deletedAt is null and s.type = 'COMIC'")
                 List<Chapter> findActiveComicChapters();

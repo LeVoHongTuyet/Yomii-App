@@ -18,7 +18,7 @@
                         <label class="form-label" for="createChapterstoryId">Truyện</label>
                         <select class="form-select" id="createChapterstoryId" name="storyId" required>
                             <option value="" disabled th:selected="${createForm.storyId == null}">Chọn truyện</option>
-                            <option th:each="choice : ${stories}" th:if="${choice.hasChapters}" th:value="${choice.id}" th:attr="data-story-type=${choice.type},data-story-status=${choice.status}" th:text="${choice.title}" th:selected="${createForm.storyId != null and choice.id == createForm.storyId}"></option>
+                            <option th:each="choice : ${stories}" th:if="${choice.hasChapters}" th:value="${choice.id}" th:attr="data-next-number=${nextNumbers[choice.id] ?: 1},data-story-type=${choice.type},data-story-status=${choice.status}" th:text="${choice.title}" th:selected="${createForm.storyId != null and choice.id == createForm.storyId}"></option>
                         </select>
                     </div>
                     <div class="mb-3">

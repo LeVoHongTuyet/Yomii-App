@@ -31,6 +31,12 @@ document.querySelectorAll('form[data-chapter-content]').forEach(function (form) 
     if (form.dataset.contentInitialized) return;
     form.dataset.contentInitialized = 'true';
     const story = form.querySelector('[name="storyId"]');
+    const number = form.querySelector("#createChapterchapterNumber");
+    if (number) {
+        story.addEventListener("change", function () {
+            number.value = story.selectedOptions[0]?.dataset.nextNumber || "";
+        });
+    }
     const group = form.querySelector('[data-novel-content]');
     const content = group.querySelector('textarea');
     const published = form.querySelector('[name="published"]');

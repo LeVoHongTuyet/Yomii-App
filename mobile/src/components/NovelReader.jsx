@@ -1,10 +1,153 @@
-import { ScrollView, Text } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useCallback, useMemo, useState } from 'react';
+import { FlatList, Modal, Pressable, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getChapters, getStory } from '../data/api';
+import { useLoad } from '../hooks/useLoad';
+import { useNarration, loadReader } from '../hooks/useNarration';
+import { sentences } from '../services/narration';
+import Status from './Status';
+import AudioPanel, { Action, speed } from './reader/AudioPanel';
+import ReaderContent from './reader/ReaderContent';
 
-// Đọc truyện chữ
-export default function NovelReader({ content, scrollProps }) {
+const light = { paper: '#fff9f5', text: '#30152f', ink: '#480939', accent: '#8200d9',
+  tint: '#eedbff', sheet: '#fbebff', track: '#dfbdea', line: '#e3d4dc' };
+const dark = { paper: '#201925', text: '#f9eafa', ink: '#fceaff', accent: '#d39aff',
+  tint: '#563665', sheet: '#302337', track: '#76568a', line: '#543c5f' };
+const row = { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' };
+const titles = { chapters: 'Mục lục', voice: 'Giọng đọc', rate: 'Tốc độ đọc', timer: 'Hẹn giờ tắt', font: 'Cài đặt đọc' };
+
+function Options({ menu, dismiss, theme, choices, bottom }) {
   return (
-    <ScrollView {...scrollProps} className="flex-1 bg-amber-50" contentContainerClassName="p-5">
-      <Text className="text-lg leading-8 text-gray-900">{content || 'Chương này chưa có nội dung.'}</Text>
-    </ScrollView>
+    <Modal visible={!!menu} transparent animationType="slide" onRequestClose={dismiss}>
+      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#16042055' }}>
+        <Pressable accessibilityLabel="Đóng" style={{ flex: 1 }} onPress={dismiss} />
+        <View style={{ backgroundColor: theme.paper, borderTopLeftRadius: 28, borderTopRightRadius: 28,
+          paddingHorizontal: 22, paddingBottom: bottom + 12, maxHeight: '75%' }}>
+          <View style={[row, { marginVertical: 8 }]}>
+            <Text style={{ color: theme.ink, fontWeight: '800', fontSize: 20 }}>{titles[menu]}</Text>
+            <Action name="close" label="Đóng" color={theme.ink} onPress={dismiss} />
+          </View>
+          <FlatList data={choices} keyExtractor={(_, i) => String(i)}
+            renderItem={({ item: [label, active, choose] }) => (
+              <Pressable onPress={() => { dismiss(); choose(); }}
+                style={[row, { minHeight: 49, borderTopWidth: 1, borderColor: theme.line }]}>
+                <Text style={{ flex: 1, color: active ? theme.accent : theme.ink, fontSize: 16 }}>{label}</Text>
+                {active && <Ionicons name="checkmark" size={22} color={theme.accent} />}
+              </Pressable>
+            )} />
+        </View>
+      </View>
+    </Modal>
   );
+}
+
+function Reader({ initial, chapter, scrollProps, go }) {
+  const rows = useMemo(() => sentences(chapter.content), [chapter.content]);
+  const { state, session, player, voices, canListen } = useNarration(rows, initial);
+  const { top, bottom } = useSafeAreaInsets();
+  const [menu, setMenu] = useState(null);
+  const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const { height } = useWindowDimensions();
+  const [compact, collapse] = useState(height < 600);
+  const [marked, setMarked] = useState(session.marked);
+  const [size, setSize] = useState(session.size);
+  const [mode, setMode] = useState(session.theme);
+  const system = useColorScheme();
+  const theme = (mode === 'system' ? system : mode) === 'dark' ? dark : light;
+  const title = useLoad(useCallback(() => getStory(chapter.storyId), [chapter.storyId]));
+  const list = useLoad(useCallback(() => getChapters(chapter.storyId), [chapter.storyId]));
+
+  function close() {
+    player.close();
+    session.save();
+    setOpen(false);
+  }
+  function change(id) {
+    if (!id || id === chapter.id) return;
+    close();
+    go(id);
+  }
+  const listen = useCallback(index => {
+    if (!canListen(() => setMenu('voice'))) return;
+    player.jump(index, true);
+  }, [canListen, player]);
+  function toggle() {
+    if (!canListen(() => setMenu('voice'))) return;
+    setOpen(true);
+    player.toggle();
+  }
+
+  function choices() {
+    switch (menu) {
+      case 'voice':
+        return (voices || []).map(v => [v.name + ' · ' + v.language, v.identifier === state.voice?.identifier,
+          () => player.configure({ voice: v })]);
+      case 'rate':
+        return [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(rate =>
+          [speed(rate), rate === state.rate, () => player.configure({ rate })]);
+      case 'timer':
+        return [5, 10, 15, 30, 60, -1, null].map(n => [
+          n === -1 ? 'Hết chương hiện tại' : n ? n + ' phút' : 'Hủy hẹn giờ', state.timer === n, () => player.timer(n)]);
+      case 'font':
+        return [
+          ...[17, 19, 21, 23, 26, 30].map(n => ['Cỡ chữ ' + n, n === size, () => {
+            session.customize({ size: n }); setSize(n);
+          }]),
+          ...[['light', 'Nền kem'], ['dark', 'Nền tối'], ['system', 'Theo thiết bị']].map(([value, name]) =>
+            [name, mode === value, () => { session.customize({ theme: value }); setMode(value); }]),
+        ];
+      case 'chapters':
+        if (!list.data) return [[list.loading ? 'Đang tải…' : 'Tải lại mục lục', false, list.reload]];
+        return list.data.map(c => ['Chương ' + c.number + (c.title ? ' · ' + c.title : ''),
+          c.id === chapter.id, () => change(c.id)]);
+      default: return [];
+    }
+  }
+
+  return (
+    <View style={{ flex: 1, paddingTop: top, backgroundColor: theme.paper }}>
+      <StatusBar style={theme === dark ? 'light' : 'dark'} />
+      <View style={[row, { marginHorizontal: 10, borderBottomWidth: 1, borderColor: theme.line }]}>
+        <Action name="chevron-back" color={theme.ink} label="Quay lại" onPress={() => {
+          close();
+          if (router.canGoBack()) router.back();
+          else router.replace('/story/' + chapter.storyId);
+        }} />
+        <Text style={{ flex: 1, color: theme.ink, fontWeight: '800', fontSize: 16 }} numberOfLines={1}>
+          {title.data?.story.title || chapter.title || 'Chương ' + chapter.number}
+        </Text>
+        {!open && scrolled && !!rows.length && <Action name="headset-outline" label="Nghe tiếp" color={theme.accent} onPress={toggle} />}
+        <Action name={marked ? 'bookmark' : 'bookmark-outline'} label={marked ? 'Bỏ đánh dấu' : 'Đánh dấu chương'}
+          color={marked ? theme.accent : theme.ink} onPress={() => {
+            session.customize({ marked: !marked }); setMarked(!marked);
+          }} />
+        <Pressable onPress={() => setMenu('font')} accessibilityLabel="Cài đặt đọc" style={{ padding: 11 }}>
+          <Text style={{ color: theme.ink, fontWeight: '700', fontSize: 20 }}>Aa</Text>
+        </Pressable>
+      </View>
+      <ReaderContent {...{ chapter, session, rows, theme, size, scrollProps, listen, toggle, open, setScrolled }} />
+      {open ? <AudioPanel {...{ theme, state, player, rows, bottom, compact, collapse, toggle, close }} menu={setMenu} />
+        : <View style={[row, { paddingHorizontal: 16, paddingBottom: Math.max(bottom, 8),
+          paddingTop: 5, borderTopWidth: 1, borderColor: theme.line }]}>
+          {[[chapter.previousChapterId, '‹ Chương trước'], ['list', 'Mục lục'], [chapter.nextChapterId, 'Chương sau ›']].map(([id, label]) => (
+            <Pressable key={label} disabled={!id} style={{ paddingVertical: 15, opacity: id ? 1 : 0.35 }}
+              onPress={() => id === 'list' ? setMenu('chapters') : change(id)}>
+              <Text style={{ fontSize: 14, fontWeight: '700', color: theme.accent }}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>}
+      <Options {...{ menu, theme, bottom }} dismiss={() => setMenu(null)} choices={choices()} />
+    </View>
+  );
+}
+
+export default function NovelReader({ userId, chapter, ...props }) {
+  const load = useCallback(() => loadReader(userId, chapter), [userId, chapter]);
+  const { data, error, reload } = useLoad(load);
+  if (!data) return <Status error={error} onRetry={reload} />;
+  return <Reader {...props} chapter={chapter} initial={data} />;
 }

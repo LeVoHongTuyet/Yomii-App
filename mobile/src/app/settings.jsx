@@ -138,8 +138,8 @@ function Main() {
             <>
               {/* Chưa có ảnh bìa: trang trí trăng và sao */}
               <Ionicons name="moon" size={34} color="#b98af0" style={{ position: 'absolute', top: 14, right: 96 }} />
-              <Ionicons name="sparkles" size={16} color="#a36ee6" style={{ position: 'absolute', top: 18, right: 58 }} />
-              <Ionicons name="sparkles" size={13} color="#a36ee6" style={{ position: 'absolute', top: 54, right: 140 }} />
+              <Ionicons name="star" size={16} color="#a36ee6" style={{ position: 'absolute', top: 18, right: 58 }} />
+              <Ionicons name="star" size={13} color="#a36ee6" style={{ position: 'absolute', top: 54, right: 140 }} />
             </>
           )}
 
@@ -221,7 +221,6 @@ function Main() {
           <Ionicons name="log-out-outline" size={26} color="#d3264f" />
           <Text style={{ color: '#d3264f', fontSize: 19, fontWeight: '800' }}>Đăng xuất</Text>
         </Pressable>
-        <Text style={{ textAlign: 'center', color: '#8a8290', fontSize: 15, marginTop: 14 }}>Yomii</Text>
       </ScrollView>
     </View>
   );

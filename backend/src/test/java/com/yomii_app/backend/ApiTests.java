@@ -127,6 +127,19 @@ class ApiTests {
                 .andExpect(jsonPath("$.pages[1].number").value(2));
     }
 
+    @Test void followStoryAndRestoreFavorite() throws Exception {
+        var token = register();
+        var book = story("Book", true);
+        String url = "/api/v1/profile/favorites/" + book.getId();
+        mvc.perform(put(url + "?enabled=true")).andExpect(status().isUnauthorized());
+        for (boolean enabled : new boolean[]{true, true, false, true}) {
+            mvc.perform(put(url + "?enabled=" + enabled).header("Authorization", token)).andExpect(status().isOk());
+            mvc.perform(get("/api/v1/profile/activity").header("Authorization", token))
+                    .andExpect(jsonPath("$.favorites.length()").value(enabled ? 1 : 0));
+        }
+        mvc.perform(get("/api/v1/stories/" + book.getId() + "/comments")).andExpect(status().isOk());
+    }
+
     @Test void profileActivityIncludesOnlyPublishedStories() throws Exception {
         mvc.perform(get("/api/v1/profile/activity")).andExpect(status().isUnauthorized());
         String token = register();
@@ -142,6 +155,16 @@ class ApiTests {
             comment.setContent("Hello");
             comment.setStatus(true);
             entities.persist(comment);
+            String path = "/api/v1/stories/" + book.getId() + "/comments";
+            if (book.getPublished()) {
+                mvc.perform(get(path)).andExpect(status().isOk())
+                        .andExpect(jsonPath("$[0].content").value("Hello"));
+                comment.setStatus(false);
+                mvc.perform(get(path)).andExpect(jsonPath("$.length()").value(0));
+                comment.setStatus(true);
+            } else {
+                mvc.perform(get(path)).andExpect(status().isNotFound());
+            }
         }
         mvc.perform(get("/api/v1/profile/activity").header("Authorization", token))
                 .andExpect(status().isOk())
@@ -158,6 +181,45 @@ class ApiTests {
         story.setPublished(published);
         story.setCoverImage("/uploads/covers/a.png");
         return stories.save(story);
+    }
+
+    @Test void updatesShowOnlyLatestPublicChapterPerStory() throws Exception {
+        Story book = story("Book", true);
+        book.setType("NOVEL");
+        chapter(book, 1, true);
+        chapter(book, 5, true);
+        chapter(book, 6, false);
+        chapter(book, 7, true).setDeletedAt(java.time.LocalDateTime.now());
+        chapter(story("Draft", false), 1, true);
+        Story comic = story("Comic", true);
+        comic.setType("COMIC");
+        chapter(comic, 2, true);
+        entities.flush();
+        mvc.perform(get("/api/v1/stories/updates?type=NOVEL"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].story.title").value("Book"))
+                .andExpect(jsonPath("$.items[0].chapterNumber").value(5))
+                .andExpect(jsonPath("$.items[0].updatedAt").isNotEmpty());
+        mvc.perform(get("/api/v1/stories/updates?size=1"))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.items[0].chapterNumber").value(2));
+    }
+
+    @Test void libraryReturnsPublishedChapterIdsInReadingOrder() throws Exception {
+        Story book = story("Public", true);
+        Story draft = story("Draft", false);
+        Chapter last = chapter(book, 10, true);
+        chapter(book, 4, false);
+        chapter(book, 3, true).setDeletedAt(java.time.LocalDateTime.now());
+        Chapter first = chapter(book, 1, true);
+        mvc.perform(get("/api/v1/stories/library").param("ids", book.getId() + "," + draft.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].chapterIds.length()").value(2))
+                .andExpect(jsonPath("$[0].chapterIds[0]").value(first.getId()))
+                .andExpect(jsonPath("$[0].chapterIds[1]").value(last.getId()));
     }
 
     private Chapter chapter(Story story, long number, boolean published) {

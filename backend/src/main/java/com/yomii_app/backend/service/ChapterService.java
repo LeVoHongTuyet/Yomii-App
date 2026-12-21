@@ -107,6 +107,15 @@ public class ChapterService {
         return counts;
     }
 
+    public Map<Long, Long> nextChapterNumbers() {
+        Map<Long, Long> next = new LinkedHashMap<>();
+        chapterRepository.maxChapterNumberByStory().forEach(row -> {
+            Long last = (Long) row[1];
+            if (last != null && last < Long.MAX_VALUE) next.put((Long) row[0], last + 1);
+        });
+        return next;
+    }
+
     // Chương truyện tranh đang dùng, sắp theo số chương
     public List<Chapter> getComicChapters() {
         return chapterRepository.findActiveComicChapters().stream()

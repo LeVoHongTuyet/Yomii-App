@@ -31,9 +31,26 @@ public class ReadingApiController {
         return reading.stories(keyword, category, type, hasChapters, status, sort, page, size);
     }
 
+    @GetMapping("/stories/updates")
+    public UpdatePage updates(@RequestParam(defaultValue = "") String type,
+                              @RequestParam(defaultValue = "0") int page,
+                              @RequestParam(defaultValue = "20") int size) {
+        return reading.updates(type, page, size);
+    }
+
+    @GetMapping("/stories/library")
+    public List<ReadingApiService.LibraryBook> library(@RequestParam List<Long> ids) {
+        return reading.library(ids);
+    }
+
     @GetMapping("/stories/{id}")
     public StoryDetail story(@PathVariable Long id) {
         return reading.story(id);
+    }
+
+    @GetMapping("/stories/{id}/comments")
+    public List<ReadingApiService.ReaderComment> comments(@PathVariable Long id) {
+        return reading.recentComments(id);
     }
 
     @GetMapping("/stories/{id}/chapters")

@@ -65,6 +65,17 @@ class AdminListPagingTests {
         assertEquals(0, loaded(Chapter.class).size(), "Trang chọn truyện không được tải chương nào");
     }
 
+    @Test void nextChapterNumberIsPerStoryAndReservesTrashedNumbers() throws Exception {
+        Story fresh = story("Mới", "COMIC");
+        Story other = story("Khác", "NOVEL");
+        chapter(other, 7L, LocalDateTime.now());
+        String url = "/admin/chapters?storyId=";
+        assertEquals(1L, open(url + fresh.getId()).get("createChapterNumber"));
+        chapter(fresh, 1L, null);
+        assertEquals(2L, open(url + fresh.getId()).get("createChapterNumber"));
+        assertEquals(8L, open(url + other.getId()).get("createChapterNumber"));
+    }
+
     @Test void storyChaptersArePagedInChapterOrder() throws Exception {
         Story story = story("Truyện dài", "NOVEL");
         for (long n = 120; n >= 1; n--) {

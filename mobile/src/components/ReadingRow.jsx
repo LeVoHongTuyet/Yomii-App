@@ -35,7 +35,9 @@ export default function ReadingRow({ entry, suggestion, onUnavailable }) {
   const progress = Math.min(100, Math.floor((completed * 100 + (entry?.percent ?? 0)) / chapters));
   return (
     <Pressable
-      onPress={() => router.push(entry ? '/chapter/' + entry.id : '/story/' + story.id)}
+      onPress={() => router.push(entry
+        ? { pathname: '/chapter/[id]', params: { id: entry.id, type: entry.type } }
+        : '/story/' + story.id)}
       style={{
         flexDirection: 'row',
         alignItems: 'center',

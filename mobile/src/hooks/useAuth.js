@@ -50,6 +50,10 @@ export function AuthProvider({ children }) {
     }
   }
 
+  function setFavorite(id, enabled) {
+    return withToken((t) => api.setFavorite(t, id, enabled));
+  }
+
   async function login(username, password) {
     await save(await api.login(username, password));
   }
@@ -84,7 +88,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, ready, login, register, logout, updateProfile, setProfileImage, changePassword, getActivity }}
+      value={{ user, ready, login, register, logout, updateProfile, setProfileImage, changePassword, getActivity, setFavorite }}
     >
       {children}
     </AuthContext.Provider>

@@ -85,7 +85,10 @@ public class ChapterController {
                 storyId = null;
             }
         }
+        var nextNumbers = chapterService.nextChapterNumbers();
+        model.addAttribute("nextNumbers", nextNumbers);
         if (!model.containsAttribute("createForm")) {
+            if (storyId != null) model.addAttribute("createChapterNumber", nextNumbers.getOrDefault(storyId, 1L));
             ChapterCreationRequest form = new ChapterCreationRequest();
             form.setPublished(false);
             form.setStoryId(storyId);

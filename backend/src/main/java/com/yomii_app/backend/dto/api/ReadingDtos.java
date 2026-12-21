@@ -16,6 +16,9 @@ public final class ReadingDtos {
 
     public record StoryPage(List<StoryItem> items, int page, int size, long totalItems, int totalPages) {}
 
+    public record StoryUpdate(StoryItem story, Long chapterNumber, java.time.OffsetDateTime updatedAt) {}
+    public record UpdatePage(List<StoryUpdate> items, int page, int size, long totalItems, int totalPages) {}
+
     public record ChapterItem(Long id, Long number, String title, LocalDateTime createdAt) {}
 
     public record PageImage(Integer number, String imageUrl) {}

@@ -22,7 +22,7 @@ export default function TabsLayout() {
       }}>
       <Tabs.Screen name="index" options={{ headerShown: false, title: 'Trang chủ', tabBarIcon: icon('home') }} />
       <Tabs.Screen name="search" options={{ title: 'Khám phá', tabBarIcon: icon('compass') }} />
-      <Tabs.Screen name="library" options={{ title: 'Tủ truyện', tabBarIcon: icon('library') }} />
+      <Tabs.Screen name="library" options={{ headerShown: false, title: 'Tủ truyện', tabBarIcon: icon('library') }} />
       <Tabs.Screen name="profile" options={{ headerShown: false, title: 'Cá nhân', tabBarIcon: icon('person') }} />
     </Tabs>
   );

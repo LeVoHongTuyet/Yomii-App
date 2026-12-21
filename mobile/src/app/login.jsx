@@ -26,7 +26,8 @@ export default function Login() {
       if (!username.trim() || !password) throw new Error('Vui lòng nhập tên đăng nhập và mật khẩu.');
       Keyboard.dismiss();
       await login(username.trim(), password);
-      router.dismissTo('/profile');
+      if (params.fromStory && router.canGoBack()) router.back();
+      else router.dismissTo('/profile');
     });
 
   return (

@@ -9,6 +9,7 @@ const BASE_URL =
 let permission;
 function askLocalNetwork() {
   if (Platform.OS !== 'android' || Platform.Version < 37) return;
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(BASE_URL)) return;
   permission ??= PermissionsAndroid.request('android.permission.ACCESS_LOCAL_NETWORK');
   return permission;
 }
@@ -55,7 +56,22 @@ export function getStories(filters = {}) {
     .filter(([, value]) => value !== '' && value !== undefined)
     .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
     .join('&');
+  if (filters.sort === 'updated') {
+    return request(`/stories/updates?${query}`).then(page => ({
+      ...page,
+      items: page.items.map(({ story, chapterNumber, updatedAt }) => ({ ...story, chapterNumber, updatedAt })),
+    }));
+  }
   return request(`/stories?${query}`);
+}
+
+export async function getLibraryBooks(ids) {
+  const books = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const page = await request('/stories/library?ids=' + ids.slice(i, i + 50).join(','));
+    books.push(...page);
+  }
+  return books;
 }
 
 export function getStory(id) {
@@ -76,6 +92,10 @@ export const login = (username, password) =>
 export const register = (account) => request('/auth/register', { method: 'POST', body: account });
 
 export const getProfile = (token) => request('/profile', { token });
+export const getComments = (id) => request(`/stories/${id}/comments`);
+export const setFavorite = (token, id, enabled) =>
+  request(`/profile/favorites/${id}?enabled=${enabled}`, { method: 'PUT', token });
+
 export const getActivity = (token) => request('/profile/activity', { token });
 
 export const updateProfile = (token, profile) =>

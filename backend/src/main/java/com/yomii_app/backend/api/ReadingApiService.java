@@ -79,6 +79,64 @@ public class ReadingApiService {
                 result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
     }
 
+    public record UpdateRow(Story story, Long number, java.time.LocalDateTime updated) {}
+
+    public UpdatePage updates(String type, int page, int size) {
+        var paging = PageRequest.of(Math.max(0, page), Math.min(Math.max(1, size), 50));
+        // Không tải nội dung chương. Nếu cùng thời điểm, ưu tiên chương có ID lớn hơn.
+        String filter = """
+                from Chapter c join c.story s
+                where s.deletedAt is null and s.isPublished = true
+                  and c.deletedAt is null and c.isPublished = true
+                  and (:type = '' or coalesce(s.type, 'COMIC') = :type)
+                """;
+        String latest = """
+                  and not exists (select n.id from Chapter n where n.story = s
+                    and n.deletedAt is null and n.isPublished = true
+                    and (n.updateAt > c.updateAt or (n.updateAt = c.updateAt and n.id > c.id)))
+                """;
+        String kind = type.toUpperCase(Locale.ROOT);
+        long total = entities.createQuery("select count(distinct s.id) " + filter, Long.class)
+                .setParameter("type", kind).getSingleResult();
+        var rows = entities.createQuery("select s, c.chapterNumber, c.updateAt " + filter + latest
+                        + " order by c.updateAt desc, c.id desc", UpdateRow.class)
+                .setParameter("type", kind).setFirstResult((int) Math.min(Integer.MAX_VALUE, paging.getOffset()))
+                .setMaxResults(paging.getPageSize()).getResultList();
+        // Nạp thể loại cho cả trang sau khi phân trang, tránh một truy vấn mỗi truyện.
+        if (!rows.isEmpty()) {
+            entities.createQuery("select s from Story s left join fetch s.categories where s.id in :ids", Story.class)
+                    .setParameter("ids", rows.stream().map(row -> row.story().getId()).toList()).getResultList();
+        }
+        var items = rows.stream().map(row -> new StoryUpdate(item(row.story()), row.number(),
+                row.updated().atZone(java.time.ZoneId.systemDefault()).toOffsetDateTime())).toList();
+        return new UpdatePage(items, paging.getPageNumber(), paging.getPageSize(), total,
+                (int) Math.ceil((double) total / paging.getPageSize()));
+    }
+
+    public record LibraryBook(Long id, String title, String authorName, String type,
+                              String coverImage, List<Long> chapterIds) {}
+    public record ChapterKey(Long storyId, Long chapterId) {}
+
+    public List<LibraryBook> library(List<Long> ids) {
+        if (ids.isEmpty()) return List.of();
+        if (ids.size() > 50) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tối đa 50 truyện mỗi lần.");
+        }
+        var books = entities.createQuery("""
+                select s from Story s where s.id in :ids and s.deletedAt is null and s.isPublished = true
+                """, Story.class).setParameter("ids", ids).getResultList();
+        // Chỉ cần thứ tự các chương công khai, không tải nội dung truyện chữ.
+        var order = entities.createQuery("""
+                select c.story.id, c.id from Chapter c where c.story.id in :ids
+                and c.deletedAt is null and c.isPublished = true
+                order by c.story.id, c.chapterNumber, c.id
+                """, ChapterKey.class).setParameter("ids", ids).getResultList().stream()
+                .collect(java.util.stream.Collectors.groupingBy(ChapterKey::storyId,
+                        java.util.stream.Collectors.mapping(ChapterKey::chapterId, java.util.stream.Collectors.toList())));
+        return books.stream().map(s -> new LibraryBook(s.getId(), s.getTitle(), s.getAuthorName(),
+                s.getType(), absolute(s.getCoverImage()), order.getOrDefault(s.getId(), List.of()))).toList();
+    }
+
     public StoryDetail story(Long id) {
         Story story = visibleStory(id);
         return new StoryDetail(item(story), story.getDescription(), visibleChapters(id).size());
@@ -112,7 +170,21 @@ public class ReadingApiService {
         return content;
     }
 
-    private Story visibleStory(Long id) {
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entities;
+
+    public record ReaderComment(Long id, String username, String content) {}
+
+    public List<ReaderComment> recentComments(Long id) {
+        visibleStory(id);
+        return entities.createQuery("""
+                select c.id, u.username, c.content from Comment c join c.user u
+                where c.story.id = :id and c.deletedAt is null and c.status = true and u.deletedAt is null
+                order by c.createAt desc, c.id desc
+                """, ReaderComment.class).setParameter("id", id).setMaxResults(5).getResultList();
+    }
+
+    public Story visibleStory(Long id) {
         return stories.findById(id)
                 .filter(s -> s.getDeletedAt() == null && Boolean.TRUE.equals(s.getPublished()))
                 .orElseThrow(() -> notFound("Không tìm thấy truyện."));

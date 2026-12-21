@@ -20,8 +20,20 @@ export default function Layout() {
         <Stack.Screen name="category/[id]" options={{ title: 'Thể loại', animation: 'none' }} />
         <Stack.Screen name="login" options={{ title: 'Đăng nhập', headerShown: false }} />
         <Stack.Screen name="register" options={{ title: 'Đăng ký', headerShown: false }} />
-        <Stack.Screen name="story/[id]" options={{ title: 'Chi tiết truyện' }} />
-        <Stack.Screen name="chapter/[id]" options={{ title: 'Đọc truyện' }} />
+        <Stack.Screen name="story/[id]" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="chapter/[id]"
+          options={({ route }) => {
+            // Chọn header ngay khi mở màn hình, trước khi API trả nội dung chương.
+            const comic = route.params?.type === 'COMIC';
+            return {
+              title: 'Đọc truyện',
+              headerShown: comic,
+              animation: comic ? 'default' : 'none',
+              contentStyle: { backgroundColor: comic ? '#f6f7fb' : '#fff9f5' },
+            };
+          }}
+        />
       </Stack>
     </AuthProvider>
   );
