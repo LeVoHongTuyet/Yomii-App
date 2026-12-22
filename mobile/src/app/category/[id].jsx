@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
+import Text from '../../components/ThemedText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Categories } from '../../components/HomeExtras';
 import StoryCard from '../../components/StoryCard';
@@ -8,6 +9,7 @@ import StoryTypes from '../../components/StoryTypes';
 import { getCategories } from '../../data/api';
 import { useLoad } from '../../hooks/useLoad';
 import { useStories } from '../../hooks/useStories';
+import { c as tc } from '../../hooks/useTheme';
 
 export default function Category() {
   const { id, name, type: initialType } = useLocalSearchParams();
@@ -22,7 +24,7 @@ export default function Category() {
   }
 
   return (
-    <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: '#fffcf8' }}>
+    <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: tc('#fffcf8') }}>
       <Stack.Screen options={{ title: selected?.name ?? name ?? 'Thể loại' }} />
       <FlatList
         data={stories}
@@ -57,10 +59,10 @@ export default function Category() {
         ListFooterComponent={
           error ? (
             <Pressable accessibilityRole="button" onPress={refresh} style={{ minHeight: 48, justifyContent: 'center' }}>
-              <Text style={{ color: '#ad2031', padding: 14 }}>{error} Chạm để thử lại.</Text>
+              <Text style={{ color: tc('#ad2031'), padding: 14 }}>{error} Chạm để thử lại.</Text>
             </Pressable>
           ) : loading ? (
-            <ActivityIndicator color="#9000ca" />
+            <ActivityIndicator color={tc('#9000ca')} />
           ) : null
         }
       />

@@ -1,8 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import Text from './ThemedText';
 import { storyTypeName } from '../services/storyType';
 import { Cover } from './ReadingRow';
+import { c as tc, themed } from '../hooks/useTheme';
 
 const ink = '#340931';
 const purple = '#9000ca';
@@ -49,12 +51,12 @@ function Title({ label, star, onPress }) {
   return (
     <View style={s.heading}>
       <Text style={s.headingText} numberOfLines={1} adjustsFontSizeToFit>
-        {label}{star && <Text style={{ color: purple }}> ☆</Text>}
+        {label}{star && <Text style={{ color: tc(purple) }}> ☆</Text>}
       </Text>
       <Pressable accessibilityRole="button" accessibilityLabel={'Xem tất cả ' + label}
         style={s.action} onPress={onPress}>
-        <Text style={{ color: purple, fontWeight: '800', fontSize: 14 }}>Xem tất cả</Text>
-        <Ionicons name="chevron-forward" size={16} color={purple} />
+        <Text style={{ color: tc(purple), fontWeight: '800', fontSize: 14 }}>Xem tất cả</Text>
+        <Ionicons name="chevron-forward" size={16} color={tc(purple)} />
       </Pressable>
     </View>
   );
@@ -77,13 +79,13 @@ export function UpdateRow({ item, open, now }) {
       <View style={{ flex: 1, gap: 4 }}>
         <Text numberOfLines={2} style={s.title}>{item.title}</Text>
         <Text numberOfLines={1} style={s.meta}>{genre(item)}</Text>
-        <Text style={{ color: purple, fontWeight: '600', fontSize: 14 }}>
+        <Text style={{ color: tc(purple), fontWeight: '600', fontSize: 14 }}>
           {item.chapterNumber != null ? 'Chương ' + item.chapterNumber : 'Truyện ngắn'}
         </Text>
       </View>
       <View style={[s.action, { maxWidth: '28%', gap: 3 }]}>
-        <Ionicons name="time-outline" color={muted} size={15} />
-        <Text style={{ color: muted, fontSize: 12, flexShrink: 1 }}>{elapsed(item.updatedAt, now)}</Text>
+        <Ionicons name="time-outline" color={tc(muted)} size={15} />
+        <Text style={{ color: tc(muted), fontSize: 12, flexShrink: 1 }}>{elapsed(item.updatedAt, now)}</Text>
       </View>
     </Pressable>
   );
@@ -96,23 +98,23 @@ export default function HomeShelves({ picks, updates, width, open, show, now }) 
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {picks.slice(0, 3).map(item => <Pick key={item.id} item={item} width={(width - 16) / 3} open={open} />)}
       </View>
-      <View style={{ height: 1, backgroundColor: '#eaceed', marginVertical: 6 }} />
+      <View style={{ height: 1, backgroundColor: tc('#eaceed'), marginVertical: 6 }} />
       <Title label="Mới cập nhật" onPress={() => show('updates')} />
       {updates.stories.slice(0, 4).map(item => <UpdateRow key={item.id} item={item} open={open} now={now} />)}
-      {updates.loading && <ActivityIndicator color={purple} />}
+      {updates.loading && <ActivityIndicator color={tc(purple)} />}
       {!!updates.error && <Text accessibilityRole="button" style={[s.meta, { paddingVertical: 15 }]} onPress={updates.refresh}>Chưa tải được truyện mới. Chạm để thử lại.</Text>}
       {!updates.loading && !updates.error && !updates.stories.length && <Text style={s.meta}>Chưa có chương mới.</Text>}
     </View>
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 4 },
-  headingText: { color: ink, flex: 1, fontSize: 21, fontWeight: '900' },
+  headingText: { color: tc(ink), flex: 1, fontSize: 21, fontWeight: '900' },
   action: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
-  cover: { borderRadius: 11, backgroundColor: '#f1e4f5' },
-  title: { fontSize: 16, fontWeight: '800', color: ink },
-  meta: { color: muted, fontSize: 13 },
+  cover: { borderRadius: 11, backgroundColor: tc('#f1e4f5') },
+  title: { fontSize: 16, fontWeight: '800', color: tc(ink) },
+  meta: { color: tc(muted), fontSize: 13 },
   update: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 8,
-    borderBottomColor: '#ecd9ec', borderBottomWidth: StyleSheet.hairlineWidth },
-});
+    borderBottomColor: tc('#ecd9ec'), borderBottomWidth: StyleSheet.hairlineWidth },
+}));

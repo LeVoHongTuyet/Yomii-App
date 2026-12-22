@@ -257,7 +257,23 @@ public class ReadingApiService {
     @jakarta.persistence.PersistenceContext
     private jakarta.persistence.EntityManager entities;
 
-    public record ReaderComment(Long id, String username, String content) {}
+    // name: họ tên người viết (trống thì dùng username). avatar: địa chỉ đầy đủ hoặc null.
+    public record ReaderComment(Long id, String username, String name, String avatar, String content,
+                                java.time.LocalDateTime createdAt) {}
+
+    public ReaderComment readerComment(com.yomii_app.backend.entity.Comment comment) {
+        var user = comment.getUser();
+        return readerComment(comment.getId(), user.getUsername(), user.getLastName(), user.getFirstName(),
+                user.getAvatarImage(), comment.getContent(), comment.getCreateAt());
+    }
+
+    private ReaderComment readerComment(Long id, String username, String lastName, String firstName, String avatar,
+                                        String content, java.time.LocalDateTime createdAt) {
+        String name = java.util.stream.Stream.of(lastName, firstName)
+                .filter(part -> part != null && !part.isBlank()).map(String::strip)
+                .collect(java.util.stream.Collectors.joining(" "));
+        return new ReaderComment(id, username, name.isEmpty() ? username : name, absolute(avatar), content, createdAt);
+    }
 
     // Mới nhất trước, chia trang để app tải thêm. size giới hạn 1–50.
     public List<ReaderComment> recentComments(Long id, int page, int size) {
@@ -265,11 +281,15 @@ public class ReadingApiService {
         int limit = Math.clamp(size, 1, 50);
         int first = (int) Math.min((long) Math.max(page, 0) * limit, Integer.MAX_VALUE);
         return entities.createQuery("""
-                select c.id, u.username, c.content from Comment c join c.user u
+                select c.id, u.username, u.lastName, u.firstName, u.avatarImage, c.content, c.createAt
+                from Comment c join c.user u
                 where c.story.id = :id and c.deletedAt is null and c.status = true and u.deletedAt is null
                 order by c.createAt desc, c.id desc
-                """, ReaderComment.class).setParameter("id", id)
-                .setFirstResult(first).setMaxResults(limit).getResultList();
+                """, Object[].class).setParameter("id", id)
+                .setFirstResult(first).setMaxResults(limit).getResultList().stream()
+                .map(r -> readerComment((Long) r[0], (String) r[1], (String) r[2], (String) r[3], (String) r[4],
+                        (String) r[5], (java.time.LocalDateTime) r[6]))
+                .toList();
     }
 
     public Story visibleStory(Long id) {

@@ -1,18 +1,20 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useCallback, useEffect } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
+import Text from './ThemedText';
 import { getChapters, getStory } from '../data/api';
 import { useLoad } from '../hooks/useLoad';
 import { readingProgress } from '../services/library';
 import Status from './Status';
+import { c as tc } from '../hooks/useTheme';
 
 export function Cover({ story, style }) {
   return story.coverImage ? (
     <Image source={{ uri: story.coverImage }} style={style} />
   ) : (
-    <View style={[style, { backgroundColor: '#dfc5fa', justifyContent: 'center', alignItems: 'center' }]}>
-      <Ionicons name="book-outline" size={32} color="#8101bb" />
+    <View style={[style, { backgroundColor: tc('#dfc5fa'), justifyContent: 'center', alignItems: 'center' }]}>
+      <Ionicons name="book-outline" size={32} color={tc('#8101bb')} />
     </View>
   );
 }
@@ -59,7 +61,7 @@ export default function ReadingRow({ entry, suggestion, onUnavailable }) {
         padding: 10,
         gap: 12,
         borderRadius: 18,
-        backgroundColor: '#f2e6ff',
+        backgroundColor: tc('#f2e6ff'),
       }}
     >
       <Cover story={story} style={{ width: 88, height: 88, borderRadius: 13 }} />
@@ -67,17 +69,17 @@ export default function ReadingRow({ entry, suggestion, onUnavailable }) {
         <Text numberOfLines={2} style={{ fontSize: 18, fontWeight: '800' }}>
           {story.title}
         </Text>
-        <Text numberOfLines={1} style={{ color: '#675d71' }}>
+        <Text numberOfLines={1} style={{ color: tc('#675d71') }}>
           {subtitle}
         </Text>
         {chapter ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <View style={{ flex: 1, height: 7, borderRadius: 4, backgroundColor: '#ddc7f3' }}>
+            <View style={{ flex: 1, height: 7, borderRadius: 4, backgroundColor: tc('#ddc7f3') }}>
               <View
-                style={{ height: 7, borderRadius: 4, backgroundColor: '#9100cb', width: progress + '%' }}
+                style={{ height: 7, borderRadius: 4, backgroundColor: tc('#9100cb'), width: progress + '%' }}
               />
             </View>
-            <Text accessibilityLabel={`Đã đọc ${progress}%`} style={{ color: '#7900ac', fontWeight: '700' }}>
+            <Text accessibilityLabel={`Đã đọc ${progress}%`} style={{ color: tc('#7900ac'), fontWeight: '700' }}>
               {progress}%
             </Text>
           </View>

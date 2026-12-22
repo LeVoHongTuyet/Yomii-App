@@ -13,6 +13,9 @@ server:
         same-site: lax
 
 spring:
+  config:
+    # Khóa bí mật để trong backend/.env (không commit), dạng KEY=giá trị
+    import: "optional:file:.env[.properties],optional:file:backend/.env[.properties]"
   servlet:
     multipart:
       max-file-size: 5MB
@@ -31,3 +34,9 @@ app:
   jwt:
     # Khóa mặc định dùng khi chạy local. Khi triển khai, đặt APP_JWT_SECRET riêng.
     secret: ${APP_JWT_SECRET:fLJKmuR8u80XK-FX2xF7Yk_SVlOiCWl0Z1dOyUAoqggaarA6}
+  mail:
+    # Gửi mã quên mật khẩu qua API Brevo. Để trống key thì không gửi, mã chỉ ghi ra log (chạy local).
+    brevo-api-key: ${YOMII_BREVO_API_KEY:}
+    brevo-url: ${YOMII_BREVO_URL:https://api.brevo.com/v3/smtp/email}
+    sender-email: ${YOMII_MAIL_SENDER_EMAIL:}
+    sender-name: ${YOMII_MAIL_SENDER_NAME:Yomii}

@@ -34,3 +34,6 @@ build/
 
 # Ảnh người dùng tải lên
 uploads/
+
+### Khóa bí mật chạy local (Brevo, ...) ###
+.env

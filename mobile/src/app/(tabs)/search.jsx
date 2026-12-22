@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, View } from 'react-native';
+import Text from '../../components/ThemedText';
 
 import Chip from '../../components/Chip';
 import Input from '../../components/Input';
@@ -9,6 +10,7 @@ import { getCategories } from '../../data/api';
 import { useLoad } from '../../hooks/useLoad';
 import { useStories } from '../../hooks/useStories';
 import { storyTypes } from '../../services/storyType';
+import { c as tc, tw } from '../../hooks/useTheme';
 
 const TYPES = [
   { label: 'Tất cả', filter: {} },
@@ -52,9 +54,9 @@ export default function Search() {
       </View>
 
       {error ? (
-        <Pressable accessibilityRole="button" className="m-4 rounded-xl bg-red-50 p-4" onPress={refresh}>
-          <Text className="text-red-700">{error}</Text>
-          <Text className="mt-1 font-semibold text-red-700">Chạm để thử lại</Text>
+        <Pressable accessibilityRole="button" {...tw('m-4 rounded-xl bg-red-50 p-4')} onPress={refresh}>
+          <Text {...tw('text-red-700')}>{error}</Text>
+          <Text {...tw('mt-1 font-semibold text-red-700')}>Chạm để thử lại</Text>
         </Pressable>
       ) : null}
 
@@ -69,9 +71,9 @@ export default function Search() {
         onEndReached={loadMore}
         onEndReachedThreshold={0.3}
         ListEmptyComponent={
-          !loading && !error ? <Text className="mt-10 text-center text-gray-500">Không tìm thấy truyện.</Text> : null
+          !loading && !error ? <Text {...tw('mt-10 text-center text-gray-500')}>Không tìm thấy truyện.</Text> : null
         }
-        ListFooterComponent={loading ? <ActivityIndicator color="#7c16e0" /> : null}
+        ListFooterComponent={loading ? <ActivityIndicator color={tc('#7c16e0')} /> : null}
       />
     </View>
   );

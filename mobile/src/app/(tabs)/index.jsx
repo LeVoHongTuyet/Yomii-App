@@ -3,7 +3,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Categories, Healing, Rank } from '../../components/HomeExtras';
-import HomeShelves, { Pick, pickPageSize, suggestions, UpdateRow, useMinute } from '../../components/HomeShelves';
+import HomeShelves, { pickPageSize, suggestions, useMinute } from '../../components/HomeShelves';
+import { browseRoute } from '../../services/browse';
 import StoryTypes from '../../components/StoryTypes';
 import { getCategories } from '../../data/api';
 import { useLoad } from '../../hooks/useLoad';
@@ -14,14 +15,15 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from 'react-native';
+import Text from '../../components/ThemedText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ReadingRow, { Cover } from '../../components/ReadingRow';
 import { useStories } from '../../hooks/useStories';
 import { useHistory } from '../../hooks/useHistory';
+import { c as tc } from '../../hooks/useTheme';
 
 const purple = '#9000ca';
 function openCategory({ id, name }, type = '') {
@@ -35,7 +37,7 @@ function Heading({ title, action, onPress }) {
       <Text numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1, fontSize: 22, fontWeight: '900' }}>{title}</Text>
       {action ? (
         <Pressable accessibilityRole="button" onPress={onPress} style={{ minHeight: 48, justifyContent: 'center' }}>
-          <Text style={{ color: purple, fontWeight: '700' }}>{action}</Text>
+          <Text style={{ color: tc(purple), fontWeight: '700' }}>{action}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -115,7 +117,7 @@ function Featured({ stories, width }) {
         {stories.map((story, i) => (
           <View
             key={story.id}
-            style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: i === page ? purple : '#e5cff7' }}
+            style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: i === page ? tc(purple) : '#e5cff7' }}
           />
         ))}
       </View>
@@ -127,17 +129,10 @@ export default function Home() {
   const { data: categories, error: categoriesError, reload } = useLoad(getCategories);
   const soul = categories?.find((c) => c.slug === 'tam-hon');
   const [type, setType] = useState('');
-  const [expanded, setExpanded] = useState(false);
-  const [section, setSection] = useState('');
   const [refreshing, setRefreshing] = useState(false);
-  const latest = section === 'updates';
   const now = useMinute();
   const navigation = useNavigation();
-  const resetHome = useCallback(() => {
-    setType('');
-    setSection('');
-    setExpanded(false);
-  }, []);
+  const resetHome = useCallback(() => setType(''), []);
 
   useEffect(() => navigation.addListener('tabPress', () => {
     // Chỉ đặt lại khi người dùng bấm lại tab Trang chủ đang mở.
@@ -146,36 +141,32 @@ export default function Home() {
   const width = Math.min(useWindowDimensions().width, 620) - 24;
   const popular = useStories({ sort: 'views', type, size: pickPageSize });
   const updates = useStories({ sort: 'updated', type });
-  const { stories, loading, error, refresh, loadMore } = latest ? updates : popular;
+  const { stories, loading, error, refresh } = popular;
   const { history, hideUnavailable } = useHistory();
   const picks = suggestions(popular.stories, history, updates.stories);
   const recent = history.find((row) => !type || row.type === type);
   const featured = stories.slice(3, 6);
-  const show = (name) => {
-    setSection(name);
-    setExpanded(!!name);
-  };
+  // "Xem tất cả" mở trang riêng nên nút Back quay về đúng Trang chủ.
+  const show = (name) => router.push(browseRoute(name, type));
   const refreshAll = async () => {
     setRefreshing(true);
     reload();
     await Promise.all([popular.refresh(), updates.refresh()]);
     setRefreshing(false);
   };
-  const toggleLatest = () => show(latest ? '' : 'updates');
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: '#fffcf8' }}>
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: tc('#fffcf8') }}>
       <FlatList
-        key={type + section}
+        key={type}
         style={{ width, alignSelf: 'center' }}
         contentContainerStyle={{ paddingBottom: 20 }}
         showsVerticalScrollIndicator={false}
-        data={section === 'picks' ? picks : expanded ? stories : stories.slice(0, 3)}
-        numColumns={latest ? 1 : 3}
-        columnWrapperStyle={latest ? undefined : { gap: 8 }}
+        data={stories.slice(0, 3)}
+        numColumns={3}
+        columnWrapperStyle={{ gap: 8 }}
         keyExtractor={(item) => String(item.id)}
         onRefresh={refreshAll}
         refreshing={refreshing}
-        onEndReached={expanded && !error ? loadMore : undefined}
         ListHeaderComponent={
           <>
             <View style={[s.row, { paddingVertical: 6 }]}>
@@ -192,79 +183,62 @@ export default function Home() {
                   style={s.icon}
                   onPress={() => router.push('/quick-search')}
                 >
-                  <Ionicons name="search-outline" size={27} />
+                  <Ionicons name="search-outline" size={27}  color={tc('#000000')}/>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Truyện mới cập nhật"
-                  accessibilityState={{ selected: latest }}
                   style={s.icon}
-                  onPress={toggleLatest}
+                  onPress={() => show('updates')}
                 >
-                  <Ionicons
-                    name={latest ? 'sparkles' : 'sparkles-outline'}
-                    color={latest ? purple : 'black'}
-                    size={26}
-                  />
+                  <Ionicons name="sparkles-outline" color={tc('#000000')} size={26} />
                 </Pressable>
               </View>
             </View>
             <StoryTypes type={type} setType={setType} />
             {error ? (
               <Pressable accessibilityRole="button" onPress={refresh} style={{ minHeight: 48, justifyContent: 'center' }}>
-                <Text style={{ color: '#ad2031', padding: 14 }}>{error} Chạm để thử lại.</Text>
+                <Text style={{ color: tc('#ad2031'), padding: 14 }}>{error} Chạm để thử lại.</Text>
               </Pressable>
             ) : null}
-            {!section && stories.length > 0 ? (
+            {stories.length > 0 ? (
               <Featured
                 key={width + ':' + stories[0].id}
                 width={width}
                 stories={featured.length ? featured : stories.slice(0, 3)}
               />
             ) : null}
-            {!section ? <Categories categories={categories} error={categoriesError}
-              onRetry={reload} onSelect={(item) => openCategory(item, type)} /> : null}
-            {stories.length || section ? (
+            <Categories categories={categories} error={categoriesError}
+              onRetry={reload} onSelect={(item) => openCategory(item, type)} />
+            {stories.length ? (
               <>
-                {!section ? (
-                  <>
-                    <Heading
-                      title={recent ? 'Đọc tiếp' : 'Gợi ý cho bạn'}
-                      action={recent ? 'Xem tất cả' : null}
-                      onPress={() => router.push('/library')}
-                    />
-                    <ReadingRow
-                      key={recent?.id ?? 'suggestion'}
-                      entry={recent}
-                      onUnavailable={hideUnavailable}
-                      suggestion={recent ? undefined : (stories[6] ?? stories[0])}
-                    />
-                  </>
-                ) : null}
                 <Heading
-                  title={latest ? 'Mới cập nhật' : section === 'picks' ? 'Có thể bạn sẽ thích' : 'Thịnh hành'}
-                  action={section ? 'Trang chủ' : expanded ? 'Thu gọn' : 'Xem tất cả'}
-                  onPress={section ? () => show('') : () => setExpanded(!expanded)}
+                  title={recent ? 'Đọc tiếp' : 'Gợi ý cho bạn'}
+                  action={recent ? 'Xem tất cả' : null}
+                  onPress={() => router.push('/library')}
                 />
+                <ReadingRow
+                  key={recent?.id ?? 'suggestion'}
+                  entry={recent}
+                  onUnavailable={hideUnavailable}
+                  suggestion={recent ? undefined : (stories[6] ?? stories[0])}
+                />
+                <Heading title="Thịnh hành" action="Xem tất cả" onPress={() => show('popular')} />
               </>
             ) : null}
           </>
         }
-        renderItem={({ item, index }) => latest ? (
-          <UpdateRow item={item} open={open} now={now} />
-        ) : section === 'picks' ? (
-          <Pick item={item} width={(width - 16) / 3} open={open} />
-        ) : (
+        renderItem={({ item, index }) => (
           <Pressable accessibilityRole="button" onPress={() => open(item)} style={{ width: (width - 16) / 3, marginBottom: 16 }}>
             <Cover
               story={item}
-              style={{ width: '100%', aspectRatio: 0.82, borderRadius: 12, backgroundColor: '#efe6f6' }}
+              style={{ width: '100%', aspectRatio: 0.82, borderRadius: 12, backgroundColor: tc('#efe6f6') }}
             />
-            {!latest && index < 3 ? <Rank index={index} /> : null}
+            {index < 3 ? <Rank index={index} /> : null}
             <Text numberOfLines={2} style={{ marginTop: 6, fontWeight: '800', fontSize: 15 }}>
               {item.title}
             </Text>
-            <Text style={{ color: '#6b626e', fontSize: 12, marginTop: 3 }}>{item.viewCount} lượt xem</Text>
+            <Text style={{ color: tc('#6b626e'), fontSize: 12, marginTop: 3 }}>{item.viewCount} lượt xem</Text>
           </Pressable>
         )}
         ListEmptyComponent={
@@ -275,8 +249,8 @@ export default function Home() {
         ListFooterComponent={
           // Đang làm mới thì đã có vòng quay phía trên, giữ nguyên nội dung bên dưới
           loading && !refreshing ? (
-            <ActivityIndicator color={purple} />
-          ) : !expanded ? (
+            <ActivityIndicator color={tc(purple)} />
+          ) : (
             <>
               {!!stories.length && <HomeShelves {...{ picks, updates, width, open, show, now }} />}
               <Healing
@@ -284,7 +258,7 @@ export default function Home() {
                 onPress={soul ? () => openCategory(soul) : () => router.navigate('/search')}
               />
             </>
-          ) : null
+          )
         }
       />
     </SafeAreaView>

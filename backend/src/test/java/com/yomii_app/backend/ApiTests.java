@@ -246,6 +246,9 @@ class ApiTests {
     @Test void commentsArePagedNewestFirst() throws Exception {
         register();
         User reader = users.findByUsernameIgnoreCaseAndDeletedAtIsNull("reader1").orElseThrow();
+        reader.setLastName("Nguyễn");
+        reader.setFirstName("An");
+        reader.setAvatarImage("/uploads/avatars/an.png");
         Story book = story("Nhiều bình luận", true);
         for (int i = 1; i <= 7; i++) {
             Comment comment = new Comment();
@@ -259,13 +262,55 @@ class ApiTests {
         String path = "/api/v1/stories/" + book.getId() + "/comments";
         mvc.perform(get(path)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(5))
-                .andExpect(jsonPath("$[0].content").value("Bình luận 7"));
+                .andExpect(jsonPath("$[0].content").value("Bình luận 7"))
+                .andExpect(jsonPath("$[0].username").value("reader1"))
+                .andExpect(jsonPath("$[0].name").value("Nguyễn An"))
+                .andExpect(jsonPath("$[0].avatar").value("http://localhost/uploads/avatars/an.png"))
+                .andExpect(jsonPath("$[0].createdAt").isNotEmpty());
         mvc.perform(get(path + "?page=1")).andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[1].content").value("Bình luận 1"));
         mvc.perform(get(path + "?page=1&size=3")).andExpect(jsonPath("$.length()").value(3))
                 .andExpect(jsonPath("$[0].content").value("Bình luận 4"));
         mvc.perform(get(path + "?page=-1&size=999")).andExpect(jsonPath("$.length()").value(7));
         mvc.perform(get(path + "?size=0")).andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test void readersDeleteOnlyTheirOwnComments() throws Exception {
+        String token = register();
+        User reader = users.findByUsernameIgnoreCaseAndDeletedAtIsNull("reader1").orElseThrow();
+        User other = new User();
+        other.setUsername("reader2");
+        other.setEmail("reader2@example.com");
+        other.setPassword("x");
+        entities.persist(other);
+        Story book = story("Truyện có bình luận", true);
+        Comment mine = comment(reader, book, "Của tôi");
+        Comment theirs = comment(other, book, "Của người khác");
+        entities.flush();
+        String path = "/api/v1/comments/{id}";
+
+        mvc.perform(delete(path, mine.getId())).andExpect(status().isUnauthorized());
+        mvc.perform(delete(path, theirs.getId()).header("Authorization", token))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("Bạn chỉ xóa được bình luận của mình."));
+        mvc.perform(delete(path, 999999L).header("Authorization", token)).andExpect(status().isNotFound());
+        mvc.perform(delete(path, mine.getId()).header("Authorization", token)).andExpect(status().isNoContent());
+        mvc.perform(delete(path, mine.getId()).header("Authorization", token)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/stories/{id}/comments", book.getId()))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].content").value("Của người khác"));
+        entities.refresh(mine);
+        org.junit.jupiter.api.Assertions.assertNotNull(mine.getDeletedAt()); // vào thùng rác, không mất hẳn
+    }
+
+    private Comment comment(User user, Story story, String content) {
+        Comment comment = new Comment();
+        comment.setUser(user);
+        comment.setStory(story);
+        comment.setContent(content);
+        comment.setStatus(true);
+        entities.persist(comment);
+        return comment;
     }
 
     private Story story(String title, boolean published) {
@@ -536,7 +581,11 @@ class ApiTests {
         mvc.perform(post(comments, book.getId()).header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.username").value("reader1"))
-                .andExpect(jsonPath("$.content").value("Truyện hay!"));
+                .andExpect(jsonPath("$.content").value("Truyện hay!"))
+                // Chưa có họ tên, ảnh thì dùng username và để trống ảnh.
+                .andExpect(jsonPath("$.name").value("reader1"))
+                .andExpect(jsonPath("$.avatar").isEmpty())
+                .andExpect(jsonPath("$.createdAt").isNotEmpty());
         mvc.perform(get(comments, book.getId()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].content").value("Truyện hay!"));
         mvc.perform(get("/api/v1/profile/activity").header("Authorization", token))

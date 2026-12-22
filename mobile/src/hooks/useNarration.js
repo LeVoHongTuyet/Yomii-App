@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { Alert, AppState, Platform } from 'react-native';
 import { markedChapters, readerPrefix, storyPrefix } from '../services/bookmarks';
 import { createNarrator } from '../services/narration';
+import { readPrefs } from '../services/readerPrefs';
 
 // Android's native SpeechOptions accepts scalar fields only. Keep the event
 // callbacks available to expo-speech in JS without sending them across the bridge.
@@ -47,8 +48,9 @@ export async function loadMarked(userId, storyId) {
 export async function loadReader(userId, chapter) {
   const keys = readerKeys(userId, chapter);
   const values = await AsyncStorage.multiGet(keys);
-  const [prefs, saved] = values.map(([, value]) => JSON.parse(value || '{}'));
-  return { ...saved, ...prefs, userId, storyId: chapter.storyId, chapterId: chapter.id, keys };
+  const [stored, saved] = values.map(([, value]) => JSON.parse(value || '{}'));
+  const prefs = readPrefs(stored);
+  return { ...saved, ...prefs, prefs, userId, storyId: chapter.storyId, chapterId: chapter.id, keys };
 }
 
 function makeSession(rows, initial) {
@@ -74,8 +76,9 @@ function makeSession(rows, initial) {
     },
     y: initial.y || 0,
     marked: initial.marked || false,
-    size: initial.size || 21,
-    theme: initial.theme || 'light',
+    size: initial.size,
+    spacing: initial.spacing,
+    theme: initial.theme,
     scroll(y) { session.y = Math.max(0, y); },
     customize(changes) {
       Object.assign(session, changes);
@@ -84,7 +87,9 @@ function makeSession(rows, initial) {
     save() {
       const { index, offset, rate, voice, ended } = player.current();
       const { userId, storyId, chapterId, keys } = initial;
-      const prefs = JSON.stringify({ rate, voice, size: session.size, theme: session.theme });
+      // Giữ các cài đặt khác (vd. chế độ truyện tranh) đã lưu cùng khóa.
+      const prefs = JSON.stringify({ ...initial.prefs, rate, voice,
+        size: session.size, spacing: session.spacing, theme: session.theme });
       const data = JSON.stringify({ userId, storyId, chapterId, index, offset, ended,
         position: (rows[index]?.start || 0) + offset, y: session.y, marked: session.marked });
       if (previous === prefs + data) return;

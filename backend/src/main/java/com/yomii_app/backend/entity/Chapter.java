@@ -45,6 +45,36 @@ public class Chapter {
     @UpdateTimestamp
     private LocalDateTime updateAt;
 
+    // Lần đầu chương được đăng (F11). Chương đăng trước khi có cột này được ChapterPublishBackfill điền.
+    private LocalDateTime publishedAt;
+
+    // Lúc đã báo chương mới cho người yêu thích truyện (F11); null = chưa báo
+    private LocalDateTime notifiedAt;
+
+    @jakarta.persistence.PrePersist
+    @jakarta.persistence.PreUpdate
+    void stampPublished() {
+        if (Boolean.TRUE.equals(isPublished) && publishedAt == null) {
+            publishedAt = LocalDateTime.now();
+        }
+    }
+
+    public LocalDateTime getPublishedAt() {
+        return publishedAt;
+    }
+
+    public void setPublishedAt(LocalDateTime publishedAt) {
+        this.publishedAt = publishedAt;
+    }
+
+    public LocalDateTime getNotifiedAt() {
+        return notifiedAt;
+    }
+
+    public void setNotifiedAt(LocalDateTime notifiedAt) {
+        this.notifiedAt = notifiedAt;
+    }
+
     public Long getId() {
         return id;
     }

@@ -2,7 +2,10 @@ import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router
 import { useCallback, useEffect, useMemo } from 'react';
 import { useHistoryKey, rememberChapter, syncLibrary } from '../../hooks/useHistory';
 import { useAuth } from '../../hooks/useAuth';
-import { AppState, View } from 'react-native';
+import { AppState, Pressable, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useReaderPrefs } from '../../hooks/useReaderPrefs';
+import { markChapterRead } from '../../hooks/useReadChapters';
 
 import Chip from '../../components/Chip';
 import ComicReader from '../../components/ComicReader';
@@ -11,6 +14,7 @@ import Status from '../../components/Status';
 import { getChapter } from '../../data/api';
 import { useLoad } from '../../hooks/useLoad';
 import { useReadingTimer } from '../../hooks/useReadingStats';
+import { c as tc, tw } from '../../hooks/useTheme';
 
 export default function Chapter() {
   const { id } = useLocalSearchParams();
@@ -18,6 +22,9 @@ export default function Chapter() {
   const { data: chapter, error, loading, reload } = useLoad(fetcher);
   const key = useHistoryKey();
   const { user, ready, recordChapterView, exchangeLibrary } = useAuth();
+  const userId = user?.id ?? user?.username ?? 'guest';
+  const [prefs, setPrefs] = useReaderPrefs(userId);
+  const flip = prefs?.comic === 'page';
   const chapterId = chapter?.id;
   useEffect(() => {
     if (chapterId == null || String(chapterId) !== id) return;
@@ -43,6 +50,7 @@ export default function Chapter() {
       if (saved === 0 || saved === 100) sync();
     };
     const advance = (percent) => {
+      if (percent >= 100 && reached < 100) markChapterRead(key, chapter.storyId, chapter.id).catch(console.warn);
       reached = Math.max(reached, percent);
       // Ghi định kỳ khi cuộn, lưu phần còn lại khi rời màn hình.
       if (reached === 100 || reached >= saved + 5) save();
@@ -107,7 +115,6 @@ export default function Chapter() {
   });
 
   if (chapter.type === 'NOVEL') {
-    const userId = user?.id ?? user?.username ?? 'guest';
     return (
       <View style={{ flex: 1 }}>
         <Stack.Screen options={{ headerShown: false }} />
@@ -119,13 +126,24 @@ export default function Chapter() {
 
   return (
     <View className="flex-1">
-      <Stack.Screen options={{ headerShown: true, title: `Chương ${chapter.number}: ${chapter.title}` }} />
+      <Stack.Screen options={{
+        headerShown: true,
+        title: `Chương ${chapter.number}: ${chapter.title}`,
+        headerRight: () => prefs ? (
+          <Pressable accessibilityRole="button" hitSlop={8}
+            accessibilityLabel={flip ? 'Chuyển sang cuộn dọc' : 'Chuyển sang lật trang'}
+            onPress={() => setPrefs({ comic: flip ? 'scroll' : 'page' })}
+            style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name={flip ? 'swap-vertical' : 'swap-horizontal'} size={24} color={tc('#7c16e0')} />
+          </Pressable>
+        ) : null,
+      }} />
 
-      <ComicReader key={chapter.id} pages={chapter.pages} onProgress={tracker?.advance}
-        onRefresh={reload} refreshing={loading} />
+      {prefs ? <ComicReader key={chapter.id + prefs.comic} pages={chapter.pages} mode={prefs.comic}
+        onProgress={tracker?.advance} onRefresh={reload} refreshing={loading} /> : <Status />}
 
       {chapter.previousChapterId || chapter.nextChapterId ? (
-        <View className="flex-row justify-between border-t border-gray-200 bg-white px-4 pb-8 pt-3">
+        <View {...tw('flex-row justify-between border-t border-gray-200 bg-white px-4 pb-8 pt-3')}>
           <View>
             {chapter.previousChapterId ? (
               <Chip label="‹ Chương trước" onPress={() => go(chapter.previousChapterId)} />

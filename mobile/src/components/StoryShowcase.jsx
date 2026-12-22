@@ -2,18 +2,21 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import Text from './ThemedText';
 import { getComments, getStories } from '../data/api';
 import { useLoad } from '../hooks/useLoad';
 import { useAuth } from '../hooks/useAuth';
 import { storyTypeName } from '../services/storyType';
+import { timeAgo } from '../services/timeAgo';
+import { c as tc, themed } from '../hooks/useTheme';
 
 export const ink = '#480c40', purple = '#7019bc', paper = '#fff9f5';
 const mascot = require('../../assets/story-mascot.png');
 const center = { alignItems: 'center', justifyContent: 'center' };
 const row = { flexDirection: 'row', alignItems: 'center', gap: 6 };
-const heading = { fontSize: 20, fontWeight: '800', color: ink };
-const shadow = { shadowColor: '#340635', shadowOpacity: 0.28, shadowRadius: 9, shadowOffset: { width: 0, height: 5 }, elevation: 6 };
+const heading = themed(() => ({ fontSize: 20, fontWeight: '800', color: tc(ink) }));
+const shadow = themed(() => ({ shadowColor: tc('#340635'), shadowOpacity: 0.28, shadowRadius: 9, shadowOffset: { width: 0, height: 5 }, elevation: 6 }));
 
 function views(n) {
   if (n < 1000) return String(n);
@@ -31,10 +34,10 @@ function updated(value) {
 function Cover({ story, style }) {
   const [failed, setFailed] = useState(false);
   return (
-    <LinearGradient colors={['#854bad', '#361747']} style={[center, { overflow: 'hidden', borderRadius: 12 }, style]}>
+    <LinearGradient colors={[tc('#854bad'), tc('#361747')]} style={[center, { overflow: 'hidden', borderRadius: 12 }, style]}>
       {story.coverImage && !failed
         ? <Image source={{ uri: story.coverImage }} style={StyleSheet.absoluteFill} onError={() => setFailed(true)} />
-        : <Text style={{ fontSize: 36, color: paper, fontWeight: '900' }}>{story.title[0]}</Text>}
+        : <Text style={{ fontSize: 36, color: tc(paper), fontWeight: '900' }}>{story.title[0]}</Text>}
     </LinearGradient>
   );
 }
@@ -44,10 +47,10 @@ export function Showcase({ story, book }) {
   return (
     <View style={{ alignItems: 'center' }}>
       <View style={{ width: '100%', alignItems: 'center', paddingTop: 15 }}>
-        <View style={{ position: 'absolute', bottom: 0, width: '100%', height: 40, borderTopLeftRadius: 90, borderTopRightRadius: 90, backgroundColor: paper }} />
-        <View collapsable={false} style={[shadow, { width: book, zIndex: 1, borderRadius: 12, backgroundColor: paper, transform: [{ rotate: '-2deg' }] }]}>
-          <Cover story={story} style={{ aspectRatio: 0.69, width: '100%', borderWidth: 1.5, borderColor: '#ffffffbc' }} />
-          <LinearGradient colors={['#310e6366', '#ffffff73', '#10062175', '#ffffff00']} start={{x:0,y:0}} end={{x:1,y:0}}
+        <View style={{ position: 'absolute', bottom: 0, width: '100%', height: 40, borderTopLeftRadius: 90, borderTopRightRadius: 90, backgroundColor: tc(paper) }} />
+        <View collapsable={false} style={[shadow, { width: book, zIndex: 1, borderRadius: 12, backgroundColor: tc(paper), transform: [{ rotate: '-2deg' }] }]}>
+          <Cover story={story} style={{ aspectRatio: 0.69, width: '100%', borderWidth: 1.5, borderColor: tc('#ffffffbc') }} />
+          <LinearGradient colors={[tc('#310e6366'), tc('#ffffff73'), tc('#10062175'), tc('#ffffff00')]} start={{x:0,y:0}} end={{x:1,y:0}}
             style={{ position: 'absolute', left: 2, top: 4, bottom: 4, width: 17, borderRadius: 8 }} />
         </View>
         <Image source={mascot} resizeMode="contain" style={{
@@ -58,23 +61,23 @@ export function Showcase({ story, book }) {
       <Text style={{ ...heading, fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif', fontSize: 25, textAlign: 'center', marginHorizontal: 16, marginTop: 15 }}>{story.title}</Text>
       <View style={[row, { paddingHorizontal: 20, marginTop: 7 }]}>
         {!!story.authorName && <>
-          <View style={[center, { borderRadius: 18, width: 29, height: 29, backgroundColor: '#f1ddfa' }]}>
-            <Text style={{ color: purple, fontWeight: '800' }}>{story.authorName[0]}</Text>
+          <View style={[center, { borderRadius: 18, width: 29, height: 29, backgroundColor: tc('#f1ddfa') }]}>
+            <Text style={{ color: tc(purple), fontWeight: '800' }}>{story.authorName[0]}</Text>
           </View>
-          <Text numberOfLines={1} style={{ color: ink, flexShrink: 1, fontWeight: '600' }}>{story.authorName}</Text>
+          <Text numberOfLines={1} style={{ color: tc(ink), flexShrink: 1, fontWeight: '600' }}>{story.authorName}</Text>
         </>}
-        <Ionicons name="ellipse" size={10} color="#49cda0" />
-        <Text style={{ color: '#785174' }}>{story.status}</Text>
+        <Ionicons name="ellipse" size={10} color={tc('#49cda0')} />
+        <Text style={{ color: tc('#785174') }}>{story.status}</Text>
       </View>
-      <View style={[row, { borderRadius: 22, borderColor: '#e5ac58', borderWidth: 1, backgroundColor: '#fff0d6', marginTop: 11, paddingVertical: 6, paddingHorizontal: 17 }]}>
-        <Ionicons name="book" size={17} color="#d88a16" />
-        <Text style={{ fontWeight: '700', color: '#915219' }}>{story.hasChapters ? 'Truyện nhiều chương' : 'Truyện ngắn'}</Text>
+      <View style={[row, { borderRadius: 22, borderColor: tc('#e5ac58'), borderWidth: 1, backgroundColor: tc('#fff0d6'), marginTop: 11, paddingVertical: 6, paddingHorizontal: 17 }]}>
+        <Ionicons name="book" size={17} color={tc('#d88a16')} />
+        <Text style={{ fontWeight: '700', color: tc('#915219') }}>{story.hasChapters ? 'Truyện nhiều chương' : 'Truyện ngắn'}</Text>
       </View>
       <View style={[row, { paddingVertical: 16 }]}>
         {stats.map(([value, label], i) => (
-          <View key={label} style={{ alignItems: 'center', flex: 1, borderLeftWidth: i ? 1 : 0, borderColor: '#e5d2dc', paddingHorizontal: 3 }}>
-            <Text adjustsFontSizeToFit numberOfLines={1} style={{ color: ink, fontSize: 17, fontWeight: '800' }}>{value}</Text>
-            <Text style={{ color: '#896583', fontSize: 13, marginTop: 3 }}>{label}</Text>
+          <View key={label} style={{ alignItems: 'center', flex: 1, borderLeftWidth: i ? 1 : 0, borderColor: tc('#e5d2dc'), paddingHorizontal: 3 }}>
+            <Text adjustsFontSizeToFit numberOfLines={1} style={{ color: tc(ink), fontSize: 17, fontWeight: '800' }}>{value}</Text>
+            <Text style={{ color: tc('#896583'), fontSize: 13, marginTop: 3 }}>{label}</Text>
           </View>
         ))}
       </View>
@@ -90,7 +93,10 @@ function Comments({ id, onCollapse }) {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
-  const { user, ready, postComment } = useAuth();
+  const { user, ready, postComment, deleteComment } = useAuth();
+  // Bình luận vừa xóa: ẩn ngay, không cần tải lại (giữ các trang đã tải thêm).
+  const [removed, setRemoved] = useState(() => new Set());
+  const [deleting, setDeleting] = useState(null);
   const load = useCallback(() => getComments(id, 0, COMMENT_PAGE), [id]);
   const { data, error, loading, reload } = useLoad(load);
   // Các trang tải thêm gắn với lần tải đầu; tải lại (vd. sau khi gửi) thì bỏ hết.
@@ -100,7 +106,27 @@ function Comments({ id, onCollapse }) {
   const pages = extra.base === data ? extra
     : { base: data, items: [], page: 0, done: (data?.length ?? 0) < COMMENT_PAGE };
   const seen = new Set();
-  const comments = [...(data || []), ...pages.items].filter(c => !seen.has(c.id) && seen.add(c.id));
+  const comments = [...(data || []), ...pages.items]
+    .filter(c => !removed.has(c.id) && !seen.has(c.id) && seen.add(c.id));
+
+  function confirmDelete(comment) {
+    Alert.alert('Xóa bình luận?', comment.content, [
+      { text: 'Hủy', style: 'cancel' },
+      { text: 'Xóa', style: 'destructive', onPress: async () => {
+        setDeleting(comment.id);
+        try {
+          await deleteComment(comment.id);
+          setRemoved(prev => new Set(prev).add(comment.id));
+          // Xóa hết những gì đang có mà server còn bình luận khác thì tải lại trang đầu.
+          if (comments.length === 1 && !pages.done) reload();
+        } catch (e) {
+          Alert.alert('Chưa xóa được bình luận', e.message);
+        } finally {
+          setDeleting(null);
+        }
+      } },
+    ]);
+  }
 
   async function loadMore() {
     if (busy) return;
@@ -134,46 +160,59 @@ function Comments({ id, onCollapse }) {
   }
 
   return (
-    <View style={{ borderTopWidth: 1, borderColor: '#ebdbe5', paddingTop: 15, gap: 10 }}>
+    <View style={{ borderTopWidth: 1, borderColor: tc('#ebdbe5'), paddingTop: 15, gap: 10 }}>
       <View style={[row, { justifyContent: 'space-between' }]}>
         <Text style={heading}>Bình luận mới</Text>
-        {data?.length > 1 && <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
+        {comments.length > 1 && <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
           onPress={() => setExpanded(!expanded)} style={{ minHeight: 48, justifyContent: 'center' }}>
-          <Text style={{ color: purple }}>{expanded ? 'Thu gọn' : 'Xem thêm ›'}</Text>
+          <Text style={{ color: tc(purple) }}>{expanded ? 'Thu gọn' : 'Xem thêm ›'}</Text>
         </Pressable>}
       </View>
       {ready && (user ? (
         <View style={{ gap: 8 }}>
           <TextInput accessibilityLabel="Nội dung bình luận" placeholder="Viết bình luận…"
-            placeholderTextColor="#85627c" value={draft} onChangeText={setDraft}
+            placeholderTextColor={tc('#85627c')} value={draft} onChangeText={setDraft}
             maxLength={255} editable={!sending} multiline
             style={{ minHeight: 72, padding: 12, borderRadius: 12, borderWidth: 1,
-              borderColor: '#e4cdde', backgroundColor: '#fff', color: ink, textAlignVertical: 'top' }} />
-          {sendError ? <Text accessibilityLiveRegion="polite" style={{ color: '#9f2340' }}>{sendError}</Text> : null}
+              borderColor: tc('#e4cdde'), backgroundColor: tc('#fff'), color: tc(ink), textAlignVertical: 'top' }} />
+          {sendError ? <Text accessibilityLiveRegion="polite" style={{ color: tc('#9f2340') }}>{sendError}</Text> : null}
           <Pressable accessibilityRole="button" disabled={sending || !draft.trim()} onPress={submit}
             style={{ alignSelf: 'flex-end', justifyContent: 'center', minHeight: 48, paddingHorizontal: 16,
-              borderRadius: 24, backgroundColor: sending || !draft.trim() ? '#85627c' : purple }}>
-            <Text style={{ color: '#fff', fontWeight: '700' }}>{sending ? 'Đang gửi…' : 'Gửi bình luận'}</Text>
+              borderRadius: 24, backgroundColor: sending || !draft.trim() ? tc('#85627c') : tc(purple) }}>
+            <Text style={{ color: tc('#fff'), fontWeight: '700' }}>{sending ? 'Đang gửi…' : 'Gửi bình luận'}</Text>
           </Pressable>
         </View>
       ) : (
         <Pressable accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center' }}
           onPress={() => router.push({ pathname: '/login', params: { fromStory: id } })}>
-          <Text style={{ color: purple }}>Đăng nhập để bình luận</Text>
+          <Text style={{ color: tc(purple) }}>Đăng nhập để bình luận</Text>
         </Pressable>
       ))}
-      {loading ? <Text style={{ color: '#85627c' }}>Đang tải bình luận…</Text>
+      {loading ? <Text style={{ color: tc('#85627c') }}>Đang tải bình luận…</Text>
         : error ? <Pressable accessibilityRole="button" onPress={reload} style={{ minHeight: 48, justifyContent: 'center' }}>
-          <Text style={{ color: purple }}>Tải lại bình luận</Text>
+          <Text style={{ color: tc(purple) }}>Tải lại bình luận</Text>
         </Pressable>
-        : !data.length ? <Text style={{ color: '#85627c' }}>Chưa có bình luận nào.</Text>
+        : !comments.length ? <Text style={{ color: tc('#85627c') }}>Chưa có bình luận nào.</Text>
         : comments.slice(0, expanded ? comments.length : 1).map(c => (
-          <View key={c.id} style={[row, { padding: 13, borderRadius: 15, backgroundColor: '#f5e8f3', gap: 10 }]}>
-            <Ionicons name="person-circle" size={38} color="#b577bf" />
+          <View key={c.id} style={[row, { padding: 13, borderRadius: 15, backgroundColor: tc('#f5e8f3'), gap: 10, alignItems: 'flex-start' }]}>
+            {c.avatar ? <Image source={{ uri: c.avatar }} accessibilityIgnoresInvertColors
+              style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: tc('#e8d3ec') }} />
+              : <Ionicons name="person-circle" size={38} color={tc('#b577bf')} />}
             <View style={{ flex: 1 }}>
-              <Text style={{ color: '#791075', fontWeight: '800' }}>{c.username}</Text>
-              <Text style={{ color: ink, lineHeight: 21 }}>{c.content}</Text>
+              <View style={[row, { flexWrap: 'wrap', columnGap: 8, rowGap: 0 }]}>
+                <Text style={{ color: tc('#791075'), fontWeight: '800', flexShrink: 1 }}>{c.name || c.username}</Text>
+                {timeAgo(c.createdAt) ? <Text style={{ color: tc('#85627c'), fontSize: 12 }}>{timeAgo(c.createdAt)}</Text> : null}
+              </View>
+              <Text style={{ color: tc(ink), lineHeight: 21 }}>{c.content}</Text>
             </View>
+            {user && c.username === user.username && (
+              <Pressable accessibilityRole="button" accessibilityLabel="Xóa bình luận của bạn"
+                accessibilityState={{ busy: deleting === c.id }} disabled={deleting === c.id}
+                onPress={() => confirmDelete(c)} hitSlop={6}
+                style={{ width: 40, height: 40, margin: -6, ...center, opacity: deleting === c.id ? 0.4 : 1 }}>
+                <Ionicons name="trash-outline" size={20} color={tc('#9f2340')} />
+              </Pressable>
+            )}
           </View>
         ))}
       {expanded && !loading && !error && comments.length > 1 && (
@@ -181,9 +220,9 @@ function Comments({ id, onCollapse }) {
           {!pages.done && (
             <Pressable accessibilityRole="button" accessibilityState={{ busy }} disabled={busy} onPress={loadMore}
               style={{ minHeight: 48, justifyContent: 'center' }}>
-              <View style={[row, pill, { backgroundColor: busy ? '#b99ec9' : purple, borderColor: busy ? '#b99ec9' : purple }]}>
-                <Ionicons name={moreError ? 'refresh' : 'chatbubbles-outline'} size={17} color="#fff" />
-                <Text style={{ color: '#fff', fontWeight: '800' }}>
+              <View style={[row, pill, { backgroundColor: busy ? tc('#b99ec9') : tc(purple), borderColor: busy ? tc('#b99ec9') : tc(purple) }]}>
+                <Ionicons name={moreError ? 'refresh' : 'chatbubbles-outline'} size={17} color={tc('#fff')} />
+                <Text style={{ color: tc('#fff'), fontWeight: '800' }}>
                   {busy ? 'Đang tải…' : moreError ? 'Thử lại' : 'Xem thêm bình luận'}
                 </Text>
               </View>
@@ -191,14 +230,14 @@ function Comments({ id, onCollapse }) {
           )}
           <Pressable accessibilityRole="button" accessibilityLabel="Thu gọn bình luận" accessibilityState={{ expanded }}
             onPress={() => { setExpanded(false); onCollapse?.(); }} style={{ minHeight: 48, justifyContent: 'center' }}>
-            <View style={[row, pill, { borderColor: purple }]}>
-              <Ionicons name="chevron-up" size={17} color={purple} />
-              <Text style={{ color: purple, fontWeight: '800' }}>Thu gọn</Text>
+            <View style={[row, pill, { borderColor: tc(purple) }]}>
+              <Ionicons name="chevron-up" size={17} color={tc(purple)} />
+              <Text style={{ color: tc(purple), fontWeight: '800' }}>Thu gọn</Text>
             </View>
           </Pressable>
         </View>
       )}
-      {moreError ? <Text accessibilityLiveRegion="polite" style={{ color: '#9f2340', textAlign: 'center' }}>{moreError}</Text> : null}
+      {moreError ? <Text accessibilityLiveRegion="polite" style={{ color: tc('#9f2340'), textAlign: 'center' }}>{moreError}</Text> : null}
     </View>
   );
 }
@@ -207,9 +246,9 @@ function Tile({ item, width, square }) {
   return (
     <Pressable accessibilityRole="button" style={{ width, gap: 4 }} onPress={() => router.push('/story/' + item.id)}>
       <Cover story={item} style={{ aspectRatio: square ? 1 : 0.74, width: '100%' }} />
-      <Text numberOfLines={2} style={{ color: ink, fontWeight: '800', fontSize: 15 }}>{item.title}</Text>
-      {square ? <Text numberOfLines={1} style={{ color: '#88577e', fontSize: 13 }}>{item.categories[0]?.name || item.status}</Text>
-        : <Text style={{ color: ink, fontSize: 13 }}><Ionicons name="flame" color="#ee8811" /> {views(item.viewCount)}</Text>}
+      <Text numberOfLines={2} style={{ color: tc(ink), fontWeight: '800', fontSize: 15 }}>{item.title}</Text>
+      {square ? <Text numberOfLines={1} style={{ color: tc('#88577e'), fontSize: 13 }}>{item.categories[0]?.name || item.status}</Text>
+        : <Text style={{ color: tc(ink), fontSize: 13 }}><Ionicons name="flame" color={tc('#ee8811')} /> {views(item.viewCount)}</Text>}
     </Pressable>
   );
 }
@@ -245,12 +284,12 @@ function Recommendations({ story, width }) {
         </ScrollView>
       </>}
       {!!data.picks.length && <>
-        <LinearGradient colors={['#f2ddff', '#f8eaf6', '#eac7fa']} start={{x:0,y:0}} end={{x:1,y:1}}
+        <LinearGradient colors={[tc('#f2ddff'), tc('#f8eaf6'), tc('#eac7fa')]} start={{x:0,y:0}} end={{x:1,y:1}}
           style={[row, { borderRadius: 18, paddingHorizontal: 12, marginHorizontal: -8 }]}>
-          <Ionicons name="star" size={23} color="#b76fe0" />
+          <Ionicons name="star" size={23} color={tc('#b76fe0')} />
           <View style={{ flex: 1, paddingVertical: 10 }}>
             <Text style={[heading, { fontSize: 22 }]}>Yomii gợi ý</Text>
-            <Text style={{ color: ink }}>Truyện được đọc nhiều</Text>
+            <Text style={{ color: tc(ink) }}>Truyện được đọc nhiều</Text>
           </View>
           <Image source={mascot} resizeMode="contain" style={{ width: 102, height: 72 }} />
         </LinearGradient>
@@ -272,17 +311,17 @@ export function Details({ story, description, width, onCollapse }) {
         {story.categories.map((c, i) => (
           <Pressable key={c.id} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center' }}
             onPress={() => router.push({ pathname: '/category/[id]', params: { id: c.id, name: c.name } })}>
-            <View style={[row, { backgroundColor: '#f2e2f5', borderRadius: 20, paddingHorizontal: 13, paddingVertical: 7 }]}>
-              <Ionicons name={['heart-outline', 'school-outline', 'star-outline'][i % 3]} size={17} color={ink} />
-              <Text style={{ color: ink }}>{c.name}</Text>
+            <View style={[row, { backgroundColor: tc('#f2e2f5'), borderRadius: 20, paddingHorizontal: 13, paddingVertical: 7 }]}>
+              <Ionicons name={['heart-outline', 'school-outline', 'star-outline'][i % 3]} size={17} color={tc(ink)} />
+              <Text style={{ color: tc(ink) }}>{c.name}</Text>
             </View>
           </Pressable>
         ))}
       </View>}
       {!!description && <View>
-        <Text style={{ fontSize: 16, color: '#381132', lineHeight: 24 }} numberOfLines={long && !expanded ? 3 : undefined}
+        <Text style={{ fontSize: 16, color: tc('#381132'), lineHeight: 24 }} numberOfLines={long && !expanded ? 3 : undefined}
           onTextLayout={e => { if (e.nativeEvent.lines.length > 3) setLong(true); }}>{description}</Text>
-        {long && <Text accessibilityRole="button" onPress={() => setExpanded(!expanded)} style={{ fontWeight: '800', color: purple, paddingVertical: 15 }}>
+        {long && <Text accessibilityRole="button" onPress={() => setExpanded(!expanded)} style={{ fontWeight: '800', color: tc(purple), paddingVertical: 15 }}>
           {expanded ? 'Thu gọn ⌃' : 'Xem thêm ﹀'}
         </Text>}
       </View>}

@@ -13,6 +13,7 @@ import com.yomii_app.backend.entity.Story;
 import com.yomii_app.backend.entity.User;
 import com.yomii_app.backend.repository.ChapterRepository;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -79,7 +80,24 @@ public class ProfileActivityController {
         comment.setContent(request.content().strip());
         comment.setStatus(true);
         entities.persist(comment);
-        return new ReadingApiService.ReaderComment(comment.getId(), user.getUsername(), comment.getContent());
+        entities.flush(); // để có createAt từ @CreationTimestamp
+        return reading.readerComment(comment);
+    }
+
+    // Người đọc chỉ xóa được bình luận của chính mình. Xóa mềm: bình luận vào thùng rác của admin.
+    @DeleteMapping("/api/v1/comments/{commentId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    public void deleteComment(Authentication authentication, @PathVariable Long commentId) {
+        var user = activeUser(authentication, LockModeType.NONE);
+        var comment = entities.find(Comment.class, commentId, LockModeType.PESSIMISTIC_WRITE);
+        if (comment == null || comment.getDeletedAt() != null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bình luận.");
+        }
+        if (!comment.getUser().getId().equals(user.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn chỉ xóa được bình luận của mình.");
+        }
+        comment.setDeletedAt(java.time.LocalDateTime.now());
     }
 
     @PutMapping("/api/v1/profile/reading-history/{chapterId}")

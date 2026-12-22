@@ -16,7 +16,8 @@ import java.util.Map;
 
 // Mọi lỗi của API trả về {"message": "...", "errors": {...}}
 @RestControllerAdvice(assignableTypes = {AccountApiController.class, ReadingApiController.class,
-        ProfileActivityController.class, LibrarySyncController.class})
+        ProfileActivityController.class, LibrarySyncController.class, PasswordResetController.class,
+        com.yomii_app.backend.push.PushDeviceController.class})
 public class ApiExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<Map<String, Object>> invalid(MethodArgumentNotValidException exception) {

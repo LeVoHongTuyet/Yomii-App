@@ -4,6 +4,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } f
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { visibleOffset } from '../../services/narration';
 import { Wave } from './AudioPanel';
+import { lineHeight } from '../../services/readerPrefs';
 
 const serif = Platform.OS === 'ios' ? 'Georgia' : 'serif';
 
@@ -32,7 +33,7 @@ const Sentence = memo(function Sentence({ session, item, index, style, theme, ta
   );
 });
 
-export default function ReaderContent({ chapter, session, rows, theme, size, scrollProps, listen, toggle, open, setScrolled }) {
+export default function ReaderContent({ chapter, session, rows, theme, size, spacing, scrollProps, listen, toggle, open, setScrolled }) {
   const ref = useRef(null);
   const positions = useRef([]);
   const measure = useCallback((index, data) => {
@@ -42,8 +43,8 @@ export default function ReaderContent({ chapter, session, rows, theme, size, scr
   const restored = useRef(false);
   const target = useRef(session.y);
   const state = useSyncExternalStore(session.subscribe, session.player.current);
-  const style = useMemo(() => ({ fontSize: size, lineHeight: Math.round(size * 1.43),
-    color: theme.text, fontFamily: serif }), [theme, size]);
+  const style = useMemo(() => ({ fontSize: size, lineHeight: lineHeight(size, spacing),
+    color: theme.text, fontFamily: serif }), [theme, size, spacing]);
   const elements = useMemo(() => rows.map((item, index) => (
     <Sentence key={index} {...{ session, item, index, style, theme, measure }} tap={open ? listen : undefined} />
   )), [rows, session, style, theme, open, listen, measure]);
@@ -71,7 +72,7 @@ export default function ReaderContent({ chapter, session, rows, theme, size, scr
     if (!state.playing) return;
     const frame = requestAnimationFrame(follow);
     return () => cancelAnimationFrame(frame);
-  }, [state, follow, size]);
+  }, [state, follow, size, spacing]);
 
   return (
     <ScrollView ref={ref} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 52 }}

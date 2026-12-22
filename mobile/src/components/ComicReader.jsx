@@ -1,16 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Pressable, Text, View } from 'react-native';
-import { comicLayout, comicProgress, comicTarget, prepareComicPages, visiblePage, withPlaceholders } from '../services/comicPages';
+import { ActivityIndicator, FlatList, Image, Pressable, View } from 'react-native';
+import Text from './ThemedText';
+import { COMIC_AHEAD, comicLayout, comicProgress, comicTarget, prepareComicPages, visiblePage, withPlaceholders } from '../services/comicPages';
+import { comicPageProgress } from '../services/readerPrefs';
+import { c as tc } from '../hooks/useTheme';
 
 function Page({ page, height, onReady }) {
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState(page.imageUrl ? 'loading' : 'error');
   const failed = status === 'error';
   return (
-    <View style={{ height, backgroundColor: '#211d26', alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ height, backgroundColor: tc('#211d26'), alignItems: 'center', justifyContent: 'center' }}>
       {!failed ? (
         <>
-          {status === 'loading' && <ActivityIndicator color="#e1b9ff" />}
+          {status === 'loading' && <ActivityIndicator color={tc('#e1b9ff')} />}
           <Image
             key={attempt}
             source={{ uri: page.imageUrl }}
@@ -27,7 +30,7 @@ function Page({ page, height, onReady }) {
         </>
       ) : (
         <View style={{ alignItems: 'center', gap: 12, padding: 14 }}>
-          <Text accessibilityLiveRegion="polite" style={{ color: '#fff', textAlign: 'center' }}>
+          <Text accessibilityLiveRegion="polite" style={{ color: tc('#fff'), textAlign: 'center' }}>
             Không tải được trang {page.number}
           </Text>
           {page.imageUrl && (
@@ -40,7 +43,7 @@ function Page({ page, height, onReady }) {
               }}
               style={{ minHeight: 48, paddingHorizontal: 16, justifyContent: 'center' }}
             >
-              <Text style={{ color: '#e1b9ff', fontWeight: '700' }}>Thử lại</Text>
+              <Text style={{ color: tc('#e1b9ff'), fontWeight: '700' }}>Thử lại</Text>
             </Pressable>
           )}
         </View>
@@ -49,15 +52,74 @@ function Page({ page, height, onReady }) {
   );
 }
 
-export default function ComicReader({ pages, onProgress, onRefresh, refreshing = false }) {
+// mode: 'scroll' cuộn dọc, 'page' lật trang ngang.
+export default function ComicReader({ pages, mode = 'scroll', onProgress, onRefresh, refreshing = false }) {
   // Kéo xuống để tải lại: dựng lại danh sách nên ảnh lỗi cũng được tải lại.
   const [generation, setGeneration] = useState(0);
+  if (mode === 'page') return <ComicFlip pages={pages} onProgress={onProgress} />;
   return (
     <ComicPages key={generation} pages={pages} onProgress={onProgress} refreshing={refreshing}
       onRefresh={() => {
         setGeneration(value => value + 1);
         onRefresh?.();
       }} />
+  );
+}
+
+// Lật trang: mỗi trang chiếm trọn màn hình, vuốt ngang để sang trang. Tải trước COMIC_AHEAD trang kế tiếp.
+function ComicFlip({ pages, onProgress }) {
+  const [size, setSize] = useState(null);
+  const [index, setIndex] = useState(0);
+  const current = useRef(0);
+  const loaded = useRef(new Set());
+  useEffect(() => {
+    pages.slice(index, index + COMIC_AHEAD + 1)
+      .forEach(page => page.imageUrl && Image.prefetch(page.imageUrl).catch(() => {}));
+  }, [pages, index]);
+  const publish = () => onProgress?.(
+    comicPageProgress(current.current, pages.length, loaded.current.has(pages.length - 1)));
+
+  return (
+    <View className="flex-1 bg-black" onLayout={({ nativeEvent: { layout } }) =>
+      setSize(previous => previous?.width === layout.width && previous?.height === layout.height
+        ? previous : { width: layout.width, height: layout.height })}>
+      {size && (
+        <FlatList
+          key={size.width}
+          data={pages}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          initialNumToRender={2}
+          windowSize={5}
+          keyExtractor={(page) => String(page.number)}
+          getItemLayout={(_, i) => ({ length: size.width, offset: size.width * i, index: i })}
+          onMomentumScrollEnd={({ nativeEvent }) => {
+            const next = Math.round(nativeEvent.contentOffset.x / size.width);
+            if (next === current.current) return;
+            current.current = next;
+            setIndex(next);
+            publish();
+          }}
+          renderItem={({ item, index: i }) => (
+            <View style={{ width: size.width }}>
+              <Page page={item} height={size.height} onReady={() => {
+                loaded.current.add(i);
+                if (i === current.current) publish();
+              }} />
+            </View>
+          )}
+          ListEmptyComponent={<Text className="mt-10 text-center text-neutral-400">Chương này chưa có ảnh.</Text>}
+        />
+      )}
+      {pages.length > 0 && (
+        <View pointerEvents="none" accessibilityLiveRegion="polite"
+          style={{ position: 'absolute', bottom: 14, alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 6,
+            borderRadius: 16, backgroundColor: tc('#000000aa') }}>
+          <Text style={{ color: tc('#fff'), fontWeight: '700' }}>Trang {index + 1} / {pages.length}</Text>
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -95,7 +157,7 @@ function ComicPages({ pages, onProgress, onRefresh, refreshing }) {
       setWidth(nativeEvent.layout.width);
     }}>
       {waiting ? (
-        <ActivityIndicator color="#e1b9ff" style={{ flex: 1 }} accessibilityLabel="Đang chuẩn bị trang truyện" />
+        <ActivityIndicator color={tc('#e1b9ff')} style={{ flex: 1 }} accessibilityLabel="Đang chuẩn bị trang truyện" />
       ) : width > 0 ? (
         <FlatList
           data={ready}
@@ -120,7 +182,7 @@ function ComicPages({ pages, onProgress, onRefresh, refreshing }) {
             }} />
           )}
           ListFooterComponent={ready.length < pages.length ? (
-            <ActivityIndicator color="#e1b9ff" style={{ paddingVertical: 40 }} accessibilityLabel="Đang tải thêm trang" />
+            <ActivityIndicator color={tc('#e1b9ff')} style={{ paddingVertical: 40 }} accessibilityLabel="Đang tải thêm trang" />
           ) : null}
           ListEmptyComponent={<Text className="mt-10 text-center text-neutral-400">Chương này chưa có ảnh.</Text>}
         />

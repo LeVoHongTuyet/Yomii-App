@@ -39,6 +39,12 @@ public class UserService {
     @Autowired
     private FileUploadService fileUploadService;
 
+    @Autowired
+    private com.yomii_app.backend.repository.PushDeviceRepository pushDeviceRepository;
+
+    @Autowired
+    private com.yomii_app.backend.repository.PasswordResetCodeRepository passwordResetCodeRepository;
+
     public List<User> getUsers(){
         return userRepository.findByDeletedAtIsNull();
     }
@@ -104,6 +110,10 @@ public class UserService {
                     + " (kể cả trong thùng rác). Vui lòng xóa vĩnh viễn các dữ liệu này trước.");
         }
 
+        // Mã thông báo đẩy của máy chỉ để gửi tin cho user này (F11)
+        pushDeviceRepository.deleteAll(pushDeviceRepository.findByUser_Id(userId));
+        // Mã đặt lại mật khẩu (F9) cũng chỉ thuộc user này
+        passwordResetCodeRepository.deleteByUserId(userId);
         userRepository.delete(user);
         // Ảnh đại diện và ảnh bìa chỉ thuộc user này: xóa file sau khi xóa user thành công (Q11)
         for (String image : new String[]{user.getAvatarImage(), user.getCoverImage()}) {

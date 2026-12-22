@@ -1,7 +1,9 @@
 package com.yomii_app.backend.dto.api;
 
 import com.yomii_app.backend.entity.User;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Past;
 import jakarta.validation.constraints.Size;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
@@ -70,4 +72,15 @@ public final class AccountDtos {
     }
 
     public record Token(String token, Instant expiresAt, Profile user) {}
+
+    public record ForgotPasswordRequest(
+            @NotBlank(message = "Vui lòng nhập email.")
+            @Email(message = "Email không hợp lệ.") @Size(max = 255, message = "Email quá dài.") String email) {}
+
+    public record ResetPasswordRequest(
+            @NotBlank(message = "Vui lòng nhập email.") @Size(max = 255, message = "Email quá dài.") String email,
+            @NotBlank(message = "Vui lòng nhập mã gồm 6 số.")
+            @Pattern(regexp = "\\s*\\d{6}\\s*", message = "Mã gồm 6 số.") String code,
+            @NotBlank(message = "Vui lòng nhập mật khẩu mới.")
+            @Size(min = 8, max = 72, message = "Mật khẩu từ 8 đến 72 ký tự.") String newPassword) {}
 }

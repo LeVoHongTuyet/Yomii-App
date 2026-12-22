@@ -10,15 +10,19 @@ import { sentences } from '../services/narration';
 import Status from './Status';
 import AudioPanel, { Action, speed } from './reader/AudioPanel';
 import ReaderContent from './reader/ReaderContent';
+import ReaderSettings from './reader/ReaderSettings';
+import { resolveTheme } from '../services/readerPrefs';
 
 const light = { paper: '#fff9f5', text: '#30152f', ink: '#480939', accent: '#8200d9',
   tint: '#eedbff', sheet: '#fbebff', track: '#dfbdea', line: '#e3d4dc' };
+const sepia = { paper: '#f3e5c8', text: '#3b2814', ink: '#4a2a10', accent: '#8a2fc4',
+  tint: '#e9d2f2', sheet: '#f8ecd6', track: '#d9c29b', line: '#dcc8a2' };
 const dark = { paper: '#201925', text: '#f9eafa', ink: '#fceaff', accent: '#d39aff',
   tint: '#563665', sheet: '#302337', track: '#76568a', line: '#543c5f' };
 const row = { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' };
 const titles = { chapters: 'Mục lục', voice: 'Giọng đọc', rate: 'Tốc độ đọc', timer: 'Hẹn giờ tắt', font: 'Cài đặt đọc' };
 
-function Options({ menu, dismiss, theme, choices, bottom }) {
+function Options({ menu, dismiss, theme, choices, bottom, children }) {
   return (
     <Modal visible={!!menu} transparent animationType="slide" onRequestClose={dismiss}>
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#16042055' }}>
@@ -29,7 +33,7 @@ function Options({ menu, dismiss, theme, choices, bottom }) {
             <Text style={{ color: theme.ink, fontWeight: '800', fontSize: 20 }}>{titles[menu]}</Text>
             <Action name="close" label="Đóng" color={theme.ink} onPress={dismiss} />
           </View>
-          <FlatList data={choices} keyExtractor={(_, i) => String(i)}
+          {children || <FlatList data={choices} keyExtractor={(_, i) => String(i)}
             renderItem={({ item: [label, active, choose, flagged] }) => (
               <Pressable accessibilityRole="button" accessibilityState={{ selected: !!active }} onPress={() => { dismiss(); choose(); }}
                 accessibilityLabel={flagged ? label + ', đã đánh dấu' : label}
@@ -38,7 +42,7 @@ function Options({ menu, dismiss, theme, choices, bottom }) {
                 {flagged && <Ionicons name="bookmark" size={20} color={theme.accent} style={{ marginRight: 6 }} />}
                 {active && <Ionicons name="checkmark" size={22} color={theme.accent} />}
               </Pressable>
-            )} />
+            )} />}
         </View>
       </View>
     </Modal>
@@ -61,10 +65,14 @@ function Reader({ initial, chapter, scrollProps, go }) {
     const timer = setTimeout(() => setToast(null), 2000);
     return () => clearTimeout(timer);
   }, [toast]);
-  const [size, setSize] = useState(session.size);
-  const [mode, setMode] = useState(session.theme);
+  const [prefs, setPrefs] = useState({ size: session.size, spacing: session.spacing, theme: session.theme });
+  const { size, spacing } = prefs;
   const system = useColorScheme();
-  const theme = (mode === 'system' ? system : mode) === 'dark' ? dark : light;
+  const theme = { light, sepia, dark }[resolveTheme(prefs.theme, system)];
+  const customize = (changes) => {
+    session.customize(changes);
+    setPrefs(previous => ({ ...previous, ...changes }));
+  };
   const title = useLoad(useCallback(() => getStory(chapter.storyId), [chapter.storyId]));
   const list = useLoad(useCallback(() => getChapters(chapter.storyId), [chapter.storyId]));
   const saved = useLoad(useCallback(() => loadMarked(initial.userId, chapter.storyId), [initial.userId, chapter.storyId]));
@@ -100,14 +108,6 @@ function Reader({ initial, chapter, scrollProps, go }) {
       case 'timer':
         return [5, 10, 15, 30, 60, -1, null].map(n => [
           n === -1 ? 'Hết chương hiện tại' : n ? n + ' phút' : 'Hủy hẹn giờ', state.timer === n, () => player.timer(n)]);
-      case 'font':
-        return [
-          ...[17, 19, 21, 23, 26, 30].map(n => ['Cỡ chữ ' + n, n === size, () => {
-            session.customize({ size: n }); setSize(n);
-          }]),
-          ...[['light', 'Nền kem'], ['dark', 'Nền tối'], ['system', 'Theo thiết bị']].map(([value, name]) =>
-            [name, mode === value, () => { session.customize({ theme: value }); setMode(value); }]),
-        ];
       case 'chapters':
         if (!list.data) return [[list.loading ? 'Đang tải…' : 'Tải lại mục lục', false, list.reload]];
         return list.data.map(c => ['Chương ' + c.number + (c.title ? ' · ' + c.title : ''),
@@ -140,7 +140,7 @@ function Reader({ initial, chapter, scrollProps, go }) {
           <Text style={{ color: theme.ink, fontWeight: '700', fontSize: 20 }}>Aa</Text>
         </Pressable>
       </View>
-      <ReaderContent {...{ chapter, session, rows, theme, size, scrollProps, listen, toggle, open, setScrolled }} />
+      <ReaderContent {...{ chapter, session, rows, theme, size, spacing, scrollProps, listen, toggle, open, setScrolled }} />
       {open ? <AudioPanel {...{ theme, state, player, rows, bottom, compact, collapse, toggle, close }} menu={setMenu} />
         : <View style={[row, { paddingHorizontal: 16, paddingBottom: Math.max(bottom, 8),
           paddingTop: 5, borderTopWidth: 1, borderColor: theme.line }]}>
@@ -160,7 +160,11 @@ function Reader({ initial, chapter, scrollProps, go }) {
           <Text style={{ color: theme.paper, fontWeight: '700', fontSize: 15 }}>{toast.text}</Text>
         </View>
       </View>}
-      <Options {...{ menu, theme, bottom }} dismiss={() => setMenu(null)} choices={choices()} />
+      <Options {...{ menu, theme, bottom }} dismiss={() => setMenu(null)} choices={choices()}>
+        {menu === 'font' ? <View style={{ paddingTop: 4, paddingBottom: 8 }}>
+          <ReaderSettings prefs={prefs} onChange={customize} colors={theme} />
+        </View> : null}
+      </Options>
     </View>
   );
 }

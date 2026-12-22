@@ -6,6 +6,8 @@ import * as api from '../data/api';
 import { checkSession, parseProfile } from '../services/session';
 
 const TOKEN_KEY = 'yomii_token';
+// Mã thông báo đẩy của máy đã gửi lên server (F11), dùng chung với useChapterNotifications
+export const PUSH_TOKEN_KEY = 'yomii.pushToken';
 const PROFILE_KEY = 'yomii_profile';
 const RETRY_MS = 15000;
 const AuthContext = createContext(null);
@@ -22,6 +24,13 @@ export function AuthProvider({ children }) {
   const checking = useRef(false);
   const restored = useRef(null); // hồ sơ đang hiện lấy từ máy; null thì phải cập nhật lại màn hình
   const getActivity = useCallback(() => (token ? api.getActivity(token) : Promise.resolve(null)), [token]);
+  const getNewChapters = useCallback((since) => (
+    token ? api.getNewChapters(token, since) : Promise.resolve([])
+  ), [token]);
+  const setPushDevice = useCallback((pushToken, enabled) => {
+    if (!token) return Promise.resolve();
+    return enabled ? api.registerPushDevice(token, pushToken) : api.unregisterPushDevice(token, pushToken);
+  }, [token]);
   const recordChapterView = useCallback((id) => (
     token ? api.recordChapterView(token, id) : Promise.resolve()
   ), [token]);
@@ -56,6 +65,12 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     version.current++;
+    // Máy này thôi nhận thông báo chương mới của tài khoản vừa đăng xuất (F11)
+    const [oldToken, pushToken] = await Promise.all([
+      SecureStore.getItemAsync(TOKEN_KEY),
+      SecureStore.getItemAsync(PUSH_TOKEN_KEY),
+    ]);
+    if (oldToken && pushToken) api.unregisterPushDevice(oldToken, pushToken).catch(() => {});
     await SecureStore.deleteItemAsync(TOKEN_KEY);
     await SecureStore.deleteItemAsync(PROFILE_KEY);
     setUnverified(null);
@@ -141,6 +156,10 @@ export function AuthProvider({ children }) {
     return withToken((t) => api.postComment(t, id, content));
   }
 
+  function deleteComment(commentId) {
+    return withToken((t) => api.deleteComment(t, commentId));
+  }
+
   async function login(username, password) {
     await save(await api.login(username, password));
   }
@@ -169,14 +188,19 @@ export function AuthProvider({ children }) {
     );
   }
 
+  // Quên mật khẩu: nhập đúng mã thì server trả token mới, đăng nhập luôn
+  async function resetPassword(email, code, newPassword) {
+    await save(await api.resetPassword(email, code, newPassword));
+  }
+
   async function changePassword(currentPassword, newPassword) {
     await save(await withToken((t) => api.changePassword(t, currentPassword, newPassword)));
   }
 
   return (
     <AuthContext.Provider
-      value={{ user, ready, sessionError, retrySession, login, register, logout, updateProfile, setProfileImage, changePassword, getActivity,
-        setFavorite, recordChapterView, postComment, exchangeLibrary, clearServerVisits }}
+      value={{ user, ready, sessionError, retrySession, login, register, logout, updateProfile, setProfileImage, changePassword, resetPassword, getActivity,
+        setFavorite, recordChapterView, postComment, deleteComment, exchangeLibrary, clearServerVisits, getNewChapters, setPushDevice }}
     >
       {children}
     </AuthContext.Provider>

@@ -2,7 +2,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, View } from 'react-native';
+import Text from './ThemedText';
+import { c as tc, themed } from '../hooks/useTheme';
 
 const themes = new Map([
   ['tam-hon', ['leaf', '#dcf6e8', '#157e60']],
@@ -26,11 +28,11 @@ export function Categories({ categories, selected, onSelect, error, onRetry }) {
         accessibilityLabel="Không tải được thể loại. Thử lại"
         onPress={onRetry}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, marginTop: 14,
-          paddingHorizontal: 14, borderRadius: 16, backgroundColor: '#fdecef' }}
+          paddingHorizontal: 14, borderRadius: 16, backgroundColor: tc('#fdecef') }}
       >
-        <Ionicons name="cloud-offline-outline" size={20} color="#ad2031" />
-        <Text style={{ flex: 1, color: '#ad2031' }}>Không tải được thể loại.</Text>
-        <Text style={{ color: '#7019bc', fontWeight: '800' }}>Thử lại</Text>
+        <Ionicons name="cloud-offline-outline" size={20} color={tc('#ad2031')} />
+        <Text style={{ flex: 1, color: tc('#ad2031') }}>Không tải được thể loại.</Text>
+        <Text style={{ color: tc('#7019bc'), fontWeight: '800' }}>Thử lại</Text>
       </Pressable>
     );
   }
@@ -41,7 +43,9 @@ export function Categories({ categories, selected, onSelect, error, onRetry }) {
       contentContainerStyle={{ gap: 10, paddingTop: 14, paddingBottom: 4 }}
     >
       {categories.map((category) => {
-        const [icon, bg, color] = themes.get(category.slug) ?? defaultTheme;
+        const [icon, lightBg, lightColor] = themes.get(category.slug) ?? defaultTheme;
+        const bg = tc(lightBg);
+        const color = tc(lightColor);
         const active = category.id === selected?.id;
         return (
           <Pressable
@@ -68,7 +72,7 @@ export function Categories({ categories, selected, onSelect, error, onRetry }) {
             >
               <Ionicons name={icon} size={25} color={color} />
             </View>
-            <Text style={{ fontSize: 12, fontWeight: '700', color: active ? color : '#35293e' }}>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: active ? color : tc('#35293e') }}>
               {category.name}
             </Text>
           </Pressable>
@@ -78,11 +82,11 @@ export function Categories({ categories, selected, onSelect, error, onRetry }) {
   );
 }
 
-const medals = [
-  ['#fff0a5', '#ffc344', '#623600'],
-  ['#f8fbff', '#bdcce1', '#2f425e'],
-  ['#ffdec3', '#ec9b62', '#692c10'],
-];
+const medals = themed(() => [
+  [tc('#fff0a5'), tc('#ffc344'), tc('#623600')],
+  [tc('#f8fbff'), tc('#bdcce1'), tc('#2f425e')],
+  [tc('#ffdec3'), tc('#ec9b62'), tc('#692c10')],
+]);
 export function Rank({ index }) {
   const [light, dark, ink] = medals[index];
   return (
@@ -99,7 +103,7 @@ export function Rank({ index }) {
         paddingHorizontal: 6,
         paddingVertical: 4,
         borderWidth: 1,
-        borderColor: '#ffffffaa',
+        borderColor: tc('#ffffffaa'),
       }}
     >
       <Ionicons name="trophy" size={12} color={ink} />
@@ -133,17 +137,17 @@ export function Healing({ onPress, actionLabel }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={actionLabel} style={{ marginTop: 8 }}>
       <LinearGradient
-        colors={['#eee2ff', '#ffeaf4']}
+        colors={[tc('#eee2ff'), tc('#ffeaf4')]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{ padding: 17, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 8 }}
       >
         <View style={{ flex: 1, gap: 8 }}>
-          <Text style={{ fontSize: 19, fontWeight: '900', color: '#552078' }}>Góc chữa lành</Text>
-          <Text style={{ fontSize: 15, lineHeight: 22, color: '#50395f' }}>
+          <Text style={{ fontSize: 19, fontWeight: '900', color: tc('#552078') }}>Góc chữa lành</Text>
+          <Text style={{ fontSize: 15, lineHeight: 22, color: tc('#50395f') }}>
             {quotes[day % quotes.length]}
           </Text>
-          <Text style={{ fontWeight: '700', color: '#8500b4' }}>{actionLabel} ›</Text>
+          <Text style={{ fontWeight: '700', color: tc('#8500b4') }}>{actionLabel} ›</Text>
         </View>
         <Image
           source={require('../../assets/yomii.png')}

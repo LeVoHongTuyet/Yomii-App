@@ -93,12 +93,20 @@ export const login = (username, password) =>
 
 export const register = (account) => request('/auth/register', { method: 'POST', body: account });
 
+export const forgotPassword = (email) =>
+  request('/auth/password/forgot', { method: 'POST', body: { email } });
+
+export const resetPassword = (email, code, newPassword) =>
+  request('/auth/password/reset', { method: 'POST', body: { email, code, newPassword } });
+
 export const getProfile = (token) => request('/profile', { token });
 // Mới nhất trước; page bắt đầu từ 0.
 export const getComments = (id, page = 0, size = 10) =>
   request(`/stories/${id}/comments?page=${page}&size=${size}`);
 export const postComment = (token, id, content) =>
   request(`/stories/${id}/comments`, { method: 'POST', token, body: { content } });
+export const deleteComment = (token, commentId) =>
+  request(`/comments/${commentId}`, { method: 'DELETE', token });
 export const getLibraryHistory = (token) => request('/profile/library', { token });
 export const syncLibraryHistory = (token, changes) =>
   request('/profile/library', { method: 'PUT', token, body: changes });
@@ -108,6 +116,14 @@ export const setFavorite = (token, id, enabled) =>
   request(`/profile/favorites/${id}?enabled=${enabled}`, { method: 'PUT', token });
 
 export const getActivity = (token) => request('/profile/activity', { token });
+
+// Thông báo chương mới (F11): máy nhận thông báo đẩy, và chương mới của truyện yêu thích từ mốc since (ms)
+export const registerPushDevice = (token, pushToken) =>
+  request('/profile/push-devices', { method: 'PUT', token, body: { token: pushToken } });
+export const unregisterPushDevice = (token, pushToken) =>
+  request('/profile/push-devices', { method: 'DELETE', token, body: { token: pushToken } });
+export const getNewChapters = (token, since) =>
+  request(`/profile/new-chapters?since=${Math.max(0, Math.floor(since || 0))}`, { token });
 
 export const updateProfile = (token, profile) =>
   request('/profile', { method: 'PUT', body: profile, token });

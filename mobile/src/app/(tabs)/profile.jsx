@@ -11,10 +11,10 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from 'react-native';
+import Text from '../../components/ThemedText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../hooks/useAuth';
 import { useHistory } from '../../hooks/useHistory';
@@ -22,16 +22,17 @@ import { useLoad } from '../../hooks/useLoad';
 import { formatDuration, useReadingStats } from '../../hooks/useReadingStats';
 import { getLibraryBooks } from '../../data/api';
 import { buildShelves } from '../../services/library';
-import ComingSoon from '../../components/ComingSoon';
 import Status from '../../components/Status';
+import { useThemePicker } from '../../hooks/useThemePicker';
+import { c as tc, themed } from '../../hooks/useTheme';
 
 const cream = '#fbf7f3';
 const deep = '#2b0f45';
-const shortcuts = [
-  ['time-outline', 'Lịch sử', '#efe6fb', '#5b1fb0', '/library'],
-  ['heart-outline', 'Yêu thích', '#fde8ee', '#e0436e', '/activity?section=favorites'],
-  ['chatbubble-ellipses-outline', 'Bình luận', '#e1eefc', '#1f5fae', '/activity?section=comments'],
-];
+const shortcuts = themed(() => [
+  ['time-outline', 'Lịch sử', tc('#efe6fb'), tc('#5b1fb0'), '/library'],
+  ['heart-outline', 'Yêu thích', tc('#fde8ee'), tc('#e0436e'), '/activity?section=favorites'],
+  ['chatbubble-ellipses-outline', 'Bình luận', tc('#e1eefc'), tc('#1f5fae'), '/activity?section=comments'],
+]);
 
 function WeekCard({ week, weekSeconds, streak }) {
   const max = Math.max(...week.map((d) => d.seconds), 1);
@@ -71,6 +72,7 @@ function WeekCard({ week, weekSeconds, streak }) {
 }
 
 export default function Profile() {
+  const theme = useThemePicker('/profile');
   const { user, ready, sessionError, retrySession, getActivity, setProfileImage } = useAuth();
   const focused = useIsFocused();
   const { history } = useHistory();
@@ -144,7 +146,7 @@ export default function Profile() {
 
   return (
     <ScrollView
-      style={{ flex: 1, backgroundColor: cream }}
+      style={{ flex: 1, backgroundColor: tc(cream) }}
       contentContainerStyle={{ paddingBottom: 28 }}
       showsVerticalScrollIndicator={false}
     >
@@ -161,7 +163,7 @@ export default function Profile() {
             <Image source={{ uri: user.cover }} resizeMode="cover" style={StyleSheet.absoluteFill} />
           ) : (
             <LinearGradient
-              colors={['#c9a8f2', '#a98ee8', '#8f9be8']}
+              colors={[tc('#c9a8f2'), tc('#a98ee8'), tc('#8f9be8')]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={[StyleSheet.absoluteFill, { alignItems: 'center', paddingTop: top + 80 }]}
@@ -186,7 +188,7 @@ export default function Profile() {
             width: width * 2,
             height: width * 2,
             borderRadius: width,
-            backgroundColor: cream,
+            backgroundColor: tc(cream),
           }}
         />
         <View pointerEvents="box-none" style={[s.row, { paddingTop: top + 10, paddingHorizontal: 18 }]}>
@@ -218,8 +220,8 @@ export default function Profile() {
                 height: avatar,
                 borderRadius: avatar / 2,
                 borderWidth: 5,
-                borderColor: 'white',
-                backgroundColor: '#efe2ff',
+                borderColor: tc('#ffffff'),
+                backgroundColor: tc('#efe2ff'),
                 alignItems: 'center',
                 justifyContent: 'center',
                 overflow: 'hidden',
@@ -228,7 +230,7 @@ export default function Profile() {
               {user.avatar ? (
                 <Image source={{ uri: user.avatar }} style={StyleSheet.absoluteFill} />
               ) : (
-                <Ionicons name="person" size={68} color="#a274e0" />
+                <Ionicons name="person" size={68} color={tc('#a274e0')} />
               )}
               {busy === 'avatar' ? (
                 <View style={[StyleSheet.absoluteFill, p.loading]}>
@@ -237,13 +239,13 @@ export default function Profile() {
               ) : null}
             </View>
             <View style={p.edit}>
-              <Ionicons name={user.avatar ? 'pencil' : 'camera'} size={18} color="#5b1fb0" />
+              <Ionicons name={user.avatar ? 'pencil' : 'camera'} size={18} color={tc('#5b1fb0')} />
             </View>
           </Pressable>
-          <Text style={{ fontSize: 30, fontWeight: '900', color: deep, marginTop: 8 }}>{name}</Text>
-          <Text style={{ fontSize: 16, color: '#6b6472', marginTop: 2 }}>@{user.username}</Text>
+          <Text style={{ fontSize: 30, fontWeight: '900', color: tc(deep), marginTop: 8 }}>{name}</Text>
+          <Text style={{ fontSize: 16, color: tc('#6b6472'), marginTop: 2 }}>@{user.username}</Text>
           <View style={p.level}>
-            <Text style={{ color: '#3f1a63', fontWeight: '700', fontSize: 15 }}>
+            <Text style={{ color: tc('#3f1a63'), fontWeight: '700', fontSize: 15 }}>
               Lv.{reading.level} · {reading.title}
             </Text>
           </View>
@@ -252,7 +254,7 @@ export default function Profile() {
               <View style={p.track}>
                 <View style={[p.fill, { width: `${Math.round(reading.progress * 100)}%` }]} />
               </View>
-              <Text style={{ fontSize: 12, color: '#7b7283' }}>
+              <Text style={{ fontSize: 12, color: tc('#7b7283') }}>
                 Còn {reading.minutesToNext} phút đọc để lên Lv.{reading.level + 1}
               </Text>
             </View>
@@ -263,10 +265,10 @@ export default function Profile() {
           {stats.map(([label, count], i) => (
             <View
               key={label}
-              style={{ flex: 1, alignItems: 'center', borderLeftWidth: i ? 1 : 0, borderColor: '#ddd5e2' }}
+              style={{ flex: 1, alignItems: 'center', borderLeftWidth: i ? 1 : 0, borderColor: tc('#ddd5e2') }}
             >
-              <Text style={{ fontWeight: '900', fontSize: 26, color: deep }}>{count}</Text>
-              <Text style={{ fontSize: 15, color: '#5f5866' }}>{label}</Text>
+              <Text style={{ fontWeight: '900', fontSize: 26, color: tc(deep) }}>{count}</Text>
+              <Text style={{ fontSize: 15, color: tc('#5f5866') }}>{label}</Text>
             </View>
           ))}
         </View>
@@ -283,38 +285,39 @@ export default function Profile() {
               style={[p.tile, { backgroundColor: bg }]}
             >
               <Ionicons name={icon} size={34} color={color} />
-              <Text style={{ fontSize: 16, fontWeight: '600', color: deep }}>{title}</Text>
+              <Text style={{ fontSize: 16, fontWeight: '600', color: tc(deep) }}>{title}</Text>
             </Pressable>
           ))}
         </View>
 
-        <View style={{ marginTop: 18, borderTopWidth: 1, borderColor: '#e6dfe2' }}>
+        <View style={{ marginTop: 18, borderTopWidth: 1, borderColor: tc('#e6dfe2') }}>
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push('/settings')}
             style={[p.option, p.optionLine]}
           >
-            <Ionicons name="book-outline" size={26} color={deep} />
+            <Ionicons name="book-outline" size={26} color={tc(deep)} />
             <Text style={p.optionText}>Cài đặt đọc truyện</Text>
-            <Ionicons name="chevron-forward" size={20} color="#4b4452" />
+            <Ionicons name="chevron-forward" size={20} color={tc('#4b4452')} />
           </Pressable>
-          <View style={p.option}>
-            <Ionicons name="moon-outline" size={26} color={deep} />
+          <Pressable accessibilityRole="button" onPress={theme.pick} style={p.option}>
+            <Ionicons name="moon-outline" size={26} color={tc(deep)} />
             <Text style={p.optionText}>Chế độ tối</Text>
-            <ComingSoon />
-          </View>
+            <Text style={{ fontSize: 15, color: tc('#7b7283') }}>{theme.label}</Text>
+            <Ionicons name="chevron-forward" size={20} color={tc('#4b4452')} />
+          </Pressable>
         </View>
       </View>
     </ScrollView>
   );
 }
 
-const p = StyleSheet.create({
+const p = themed(() => StyleSheet.create({
   coverTitle: {
     color: 'white',
     fontSize: 30,
     fontWeight: '900',
-    textShadowColor: '#0006',
+    textShadowColor: tc('#0006'),
     textShadowRadius: 6,
   },
   edit: {
@@ -325,8 +328,8 @@ const p = StyleSheet.create({
     height: 38,
     borderRadius: 19,
     borderWidth: 3,
-    borderColor: 'white',
-    backgroundColor: '#e6d4ff',
+    borderColor: tc('#ffffff'),
+    backgroundColor: tc('#e6d4ff'),
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -336,25 +339,25 @@ const p = StyleSheet.create({
     borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#ffffff33',
+    backgroundColor: tc('#ffffff33'),
   },
-  loading: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#0005' },
+  loading: { alignItems: 'center', justifyContent: 'center', backgroundColor: tc('#0005') },
   level: {
     marginTop: 10,
     paddingHorizontal: 18,
     paddingVertical: 6,
     borderRadius: 16,
-    backgroundColor: '#e4d2fb',
+    backgroundColor: tc('#e4d2fb'),
   },
-  track: { width: '100%', height: 6, borderRadius: 3, backgroundColor: '#eadff7', overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: 3, backgroundColor: '#8a3fd6' },
+  track: { width: '100%', height: 6, borderRadius: 3, backgroundColor: tc('#eadff7'), overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 3, backgroundColor: tc('#8a3fd6') },
   week: { backgroundColor: '#4a1d68', borderRadius: 24, padding: 20, paddingBottom: 14 },
-  section: { fontSize: 22, fontWeight: '900', color: deep, marginTop: 24, marginBottom: 12 },
+  section: { fontSize: 22, fontWeight: '900', color: tc(deep), marginTop: 24, marginBottom: 12 },
   tile: { flex: 1, alignItems: 'center', gap: 10, paddingVertical: 20, borderRadius: 18 },
   option: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 60, paddingHorizontal: 6 },
-  optionLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#e6dfe2' },
-  optionText: { flex: 1, fontSize: 17, fontWeight: '500', color: deep },
-});
+  optionLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: tc('#e6dfe2') },
+  optionText: { flex: 1, fontSize: 17, fontWeight: '500', color: tc(deep) },
+}));
 
 // Hồ sơ khi chưa đăng nhập
 const ink = '#1d1228';
@@ -372,33 +375,29 @@ function MenuRow({ icon, color, bg, title, onPress, right, last }) {
         <Ionicons name={icon} size={24} color={color} />
       </View>
       <Text style={g.menuText}>{title}</Text>
-      {right ?? <Ionicons name="chevron-forward" size={20} color="#4b4452" />}
+      {right ?? <Ionicons name="chevron-forward" size={20} color={tc('#4b4452')} />}
     </Pressable>
   );
 }
 
 function Guest() {
+  const theme = useThemePicker('/profile');
   const { top } = useSafeAreaInsets();
-  const help = () =>
-    Alert.alert(
-      'Trợ giúp',
-      'Tạo tài khoản để lưu truyện yêu thích, bình luận và đồng bộ lịch sử đọc. Bạn vẫn có thể đọc truyện khi chưa đăng nhập.',
-    );
 
   return (
     <ScrollView
-      style={{ flex: 1, backgroundColor: '#f6f4fc' }}
+      style={{ flex: 1, backgroundColor: tc('#f6f4fc') }}
       contentContainerStyle={{ paddingBottom: 28 }}
       showsVerticalScrollIndicator={false}
     >
       <LinearGradient
-        colors={['#ead6ff', '#c9c2fb', '#a9b3f8']}
+        colors={[tc('#ead6ff'), tc('#c9c2fb'), tc('#a9b3f8')]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{ paddingTop: top + 28, paddingHorizontal: 22, paddingBottom: 150 }}
       >
         <View style={s.row}>
-          <Text accessibilityRole="header" style={{ fontSize: 30, fontWeight: '900', color: ink }}>
+          <Text accessibilityRole="header" style={{ fontSize: 30, fontWeight: '900', color: tc(ink) }}>
             Hồ sơ
           </Text>
           <Pressable
@@ -407,7 +406,7 @@ function Guest() {
             onPress={() => router.push('/settings')}
             style={g.gear}
           >
-            <Ionicons name="settings-outline" size={24} color={ink} />
+            <Ionicons name="settings-outline" size={24} color={tc(ink)} />
           </Pressable>
         </View>
       </LinearGradient>
@@ -415,26 +414,26 @@ function Guest() {
       <View style={g.card}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 14 }}>
           <View style={g.avatar}>
-            <Ionicons name="person" size={58} color="#8a3fd6" />
+            <Ionicons name="person" size={58} color={tc('#8a3fd6')} />
           </View>
         </View>
-        <Text style={{ fontSize: 16, lineHeight: 23, color: '#6b6472', marginTop: 14 }}>
+        <Text style={{ fontSize: 16, lineHeight: 23, color: tc('#6b6472'), marginTop: 14 }}>
           Đăng nhập để lưu truyện yêu thích và đồng bộ lịch sử đọc.
         </Text>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 20 }}>
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push('/login')}
-            style={[g.button, { backgroundColor: brand }]}
+            style={[g.button, { backgroundColor: tc(brand) }]}
           >
             <Text style={[g.buttonText, { color: 'white' }]}>Đăng nhập</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push('/register')}
-            style={[g.button, { backgroundColor: '#efe4ff' }]}
+            style={[g.button, { backgroundColor: tc('#efe4ff') }]}
           >
-            <Text style={[g.buttonText, { color: brand }]}>Đăng ký</Text>
+            <Text style={[g.buttonText, { color: tc(brand) }]}>Đăng ký</Text>
           </Pressable>
         </View>
       </View>
@@ -443,16 +442,16 @@ function Guest() {
       <View style={g.group}>
         <MenuRow
           icon="time-outline"
-          color="#7a2fd0"
-          bg="#f1e8ff"
+          color={tc('#7a2fd0')}
+          bg={tc('#f1e8ff')}
           title="Lịch sử đọc"
           onPress={() => router.push('/login')}
         />
         <MenuRow
           last
           icon="heart-outline"
-          color="#d6336c"
-          bg="#ffe6f0"
+          color={tc('#d6336c')}
+          bg={tc('#ffe6f0')}
           title="Truyện yêu thích"
           onPress={() => router.push('/login')}
         />
@@ -462,48 +461,48 @@ function Guest() {
       <View style={g.group}>
         <MenuRow
           icon="book-outline"
-          color="#3f51c9"
-          bg="#e6e9ff"
+          color={tc('#3f51c9')}
+          bg={tc('#e6e9ff')}
           title="Cài đặt đọc truyện"
           onPress={() => router.push('/settings')}
         />
         <MenuRow
           icon="moon-outline"
-          color="#7a2fd0"
-          bg="#f1e8ff"
-          title="Chế độ tối"
-          right={<ComingSoon />}
+          color={tc('#7a2fd0')}
+          bg={tc('#f1e8ff')}
+          title={'Chế độ tối · ' + theme.label}
+          onPress={theme.pick}
         />
         <MenuRow
           last
           icon="help-circle-outline"
-          color="#139a74"
-          bg="#ddf7ee"
+          color={tc('#139a74')}
+          bg={tc('#ddf7ee')}
           title="Trợ giúp"
-          onPress={help}
+          onPress={() => router.push('/help')}
         />
       </View>
     </ScrollView>
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  muted: { fontSize: 14, color: '#68636b' },
-});
+  muted: { fontSize: 14, color: tc('#68636b') },
+}));
 
-const g = StyleSheet.create({
+const g = themed(() => StyleSheet.create({
   gear: {
     width: 50,
     height: 50,
     borderRadius: 25,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#ffffff99',
+    backgroundColor: tc('#ffffff99'),
   },
   card: {
     marginTop: -100,
-    backgroundColor: 'white',
+    backgroundColor: tc('#ffffff'),
     borderRadius: 30,
     paddingHorizontal: 20,
     paddingBottom: 24,
@@ -514,17 +513,17 @@ const g = StyleSheet.create({
     borderRadius: 55,
     marginTop: -50,
     borderWidth: 6,
-    borderColor: 'white',
-    backgroundColor: '#efe2ff',
+    borderColor: tc('#ffffff'),
+    backgroundColor: tc('#efe2ff'),
     alignItems: 'center',
     justifyContent: 'center',
   },
   button: { flex: 1, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontSize: 18, fontWeight: '800' },
-  section: { fontSize: 21, fontWeight: '900', color: ink, marginTop: 26, marginBottom: 12, marginHorizontal: 22 },
-  group: { backgroundColor: 'white', borderRadius: 18, marginHorizontal: 14, paddingHorizontal: 12 },
+  section: { fontSize: 21, fontWeight: '900', color: tc(ink), marginTop: 26, marginBottom: 12, marginHorizontal: 22 },
+  group: { backgroundColor: tc('#ffffff'), borderRadius: 18, marginHorizontal: 14, paddingHorizontal: 12 },
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 62, paddingVertical: 8 },
-  divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#e3dfe8' },
+  divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: tc('#e3dfe8') },
   menuIcon: { width: 44, height: 40, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  menuText: { flex: 1, fontSize: 17, fontWeight: '700', color: ink },
-});
+  menuText: { flex: 1, fontSize: 17, fontWeight: '700', color: tc(ink) },
+}));

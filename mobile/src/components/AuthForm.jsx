@@ -9,12 +9,13 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
+import Text from './ThemedText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { c as tc, themed } from '../hooks/useTheme';
 
 const cream = '#fff8e9';
 const headerBottom = '#48065d';
@@ -78,7 +79,7 @@ export function AuthField({ label, icon = 'person-outline', password = false, in
   const [visible, setVisible] = useState(false);
   return (
     <View style={s.field}>
-      <Ionicons name={password ? 'lock-closed-outline' : icon} size={22} color={muted} />
+      <Ionicons name={password ? 'lock-closed-outline' : icon} size={22} color={tc(muted)} />
       <TextInput
         ref={inputRef}
         returnKeyType={nextRef ? 'next' : 'go'}
@@ -86,7 +87,7 @@ export function AuthField({ label, icon = 'person-outline', password = false, in
         onSubmitEditing={() => nextRef?.current?.focus()}
         accessibilityLabel={label}
         placeholder={label}
-        placeholderTextColor={muted}
+        placeholderTextColor={tc(muted)}
         autoCapitalize="none"
         autoCorrect={false}
         secureTextEntry={password && !visible}
@@ -100,15 +101,17 @@ export function AuthField({ label, icon = 'person-outline', password = false, in
           accessibilityLabel={(visible ? 'Ẩn ' : 'Hiện ') + label.toLowerCase()}
           onPress={() => setVisible((v) => !v)}
         >
-          <Ionicons name={visible ? 'eye-outline' : 'eye-off-outline'} size={23} color={muted} />
+          <Ionicons name={visible ? 'eye-outline' : 'eye-off-outline'} size={23} color={tc(muted)} />
         </Pressable>
       ) : null}
     </View>
   );
 }
 
-export default function AuthForm({ children, registering = false, busy, error, notice, onSubmit }) {
-  const title = registering ? 'Đăng ký' : 'Đăng nhập';
+// heading/submitLabel/plain dùng cho màn quên mật khẩu: tiêu đề riêng, ẩn các nút đăng nhập khác
+export default function AuthForm({ children, registering = false, busy, error, notice, onSubmit,
+  heading, submitLabel, plain = false, below = null }) {
+  const title = heading ?? (registering ? 'Đăng ký' : 'Đăng nhập');
   const { top, bottom } = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const size = Math.round(
@@ -159,30 +162,25 @@ export default function AuthForm({ children, registering = false, busy, error, n
             {notice && !error ? (
               <Text
                 accessibilityRole="alert"
-                style={{ color: '#17734f', backgroundColor: '#e3f7ee', padding: 12, borderRadius: 12, marginBottom: 14 }}
+                style={{ color: tc('#17734f'), backgroundColor: tc('#e3f7ee'), padding: 12, borderRadius: 12, marginBottom: 14 }}
               >
                 {notice}
               </Text>
             ) : null}
             <View style={{ gap: 14 }}>{children}</View>
             {error ? (
-              <Text accessibilityRole="alert" style={{ color: '#ac203d', marginTop: 10 }}>
+              <Text accessibilityRole="alert" style={{ color: tc('#ac203d'), marginTop: 10 }}>
                 {error}
               </Text>
             ) : null}
 
-            {registering ? (
+            {registering || plain ? (
               <View style={{ height: 18 }} />
             ) : (
               <Pressable
                 accessibilityRole="button"
                 style={{ alignSelf: 'flex-end', paddingVertical: 15 }}
-                onPress={() =>
-                  Alert.alert(
-                    'Quên mật khẩu?',
-                    'Yomii chưa hỗ trợ tự đặt lại mật khẩu. Vui lòng liên hệ quản trị viên để được hỗ trợ.',
-                  )
-                }
+                onPress={() => router.push('/forgot-password')}
               >
                 <Text style={s.link}>Quên mật khẩu?</Text>
               </Pressable>
@@ -196,17 +194,19 @@ export default function AuthForm({ children, registering = false, busy, error, n
               {busy ? (
                 <ActivityIndicator color="white" />
               ) : (
-                <Text style={{ color: 'white', fontSize: 21, fontWeight: '900' }}>{title}</Text>
+                <Text style={{ color: 'white', fontSize: 21, fontWeight: '900' }}>{submitLabel ?? title}</Text>
               )}
             </Pressable>
+            {below}
+            {plain ? null : (<>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginVertical: 17 }}>
               <View style={s.line} />
-              <Text style={{ color: muted, fontSize: 16 }}>hoặc</Text>
+              <Text style={{ color: tc(muted), fontSize: 16 }}>hoặc</Text>
               <View style={s.line} />
             </View>
             <Pressable
               accessibilityRole="button"
-              style={[s.button, { backgroundColor: 'white', borderWidth: 1.2, borderColor: purple }]}
+              style={[s.button, { backgroundColor: tc('#ffffff'), borderWidth: 1.2, borderColor: tc(purple) }]}
               onPress={() =>
                 Alert.alert(
                   'Đăng nhập với Google',
@@ -219,28 +219,29 @@ export default function AuthForm({ children, registering = false, busy, error, n
                 style={{ width: 24, height: 24 }}
                 resizeMode="contain"
               />
-              <Text style={{ fontSize: 17, fontWeight: '800', color: '#251937' }}>Tiếp tục với Google</Text>
+              <Text style={{ fontSize: 17, fontWeight: '800', color: tc('#251937') }}>Tiếp tục với Google</Text>
             </Pressable>
             <Pressable
               accessibilityRole="link"
               style={{ alignSelf: 'center', minHeight: 48, paddingTop: 18, paddingBottom: 8 }}
               onPress={() => (registering ? router.dismissTo('/login') : router.push('/register'))}
             >
-              <Text style={{ fontSize: 16, color: '#251937' }}>
+              <Text style={{ fontSize: 16, color: tc('#251937') }}>
                 {registering ? 'Đã có tài khoản? ' : 'Chưa có tài khoản? '}
                 <Text style={s.link}>{registering ? 'Đăng nhập' : 'Đăng ký'}</Text>
               </Text>
             </Pressable>
+            </>)}
           </View>
         </View>
       </ScrollView>
     </View>
   );
 }
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   sheet: {
     flexGrow: 1,
-    backgroundColor: cream,
+    backgroundColor: tc(cream),
     borderTopLeftRadius: 40,
     borderTopRightRadius: 40,
     alignItems: 'center',
@@ -250,7 +251,7 @@ const s = StyleSheet.create({
   title: {
     fontSize: 37,
     fontWeight: '900',
-    color: '#160f1a',
+    color: tc('#160f1a'),
     textAlign: 'center',
     marginTop: 6,
     marginBottom: 20,
@@ -259,16 +260,16 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 13,
-    backgroundColor: 'white',
-    borderColor: '#a35acf',
+    backgroundColor: tc('#ffffff'),
+    borderColor: tc('#a35acf'),
     borderWidth: 1.2,
     borderRadius: 13,
     paddingHorizontal: 15,
     minHeight: 50,
   },
-  input: { flex: 1, fontSize: 16, minHeight: 48, color: '#241630', paddingVertical: 10 },
-  link: { color: purple, fontSize: 16, fontWeight: '800' },
-  primaryButton: { backgroundColor: purple, width: '100%' },
+  input: { flex: 1, fontSize: 16, minHeight: 48, color: tc('#241630'), paddingVertical: 10 },
+  link: { color: tc(purple), fontSize: 16, fontWeight: '800' },
+  primaryButton: { backgroundColor: tc(purple), width: '100%' },
   button: {
     minHeight: 52,
     borderRadius: 13,
@@ -277,5 +278,5 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  line: { flex: 1, height: 1, backgroundColor: '#ab74bf' },
-});
+  line: { flex: 1, height: 1, backgroundColor: tc('#ab74bf') },
+}));

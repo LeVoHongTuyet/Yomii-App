@@ -1,8 +1,10 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { FlatList, Pressable, Text } from 'react-native';
+import { FlatList, Pressable } from 'react-native';
+import Text from '../components/ThemedText';
 import { useAuth } from '../hooks/useAuth';
 import { useLoad } from '../hooks/useLoad';
 import Status from '../components/Status';
+import { c as tc } from '../hooks/useTheme';
 
 export default function Activity() {
   const { section } = useLocalSearchParams();
@@ -22,11 +24,11 @@ export default function Activity() {
           renderItem={({ item }) => (
             <Pressable
               accessibilityRole="button"
-              style={{ backgroundColor: 'white', borderRadius: 14, padding: 16, gap: 6 }}
+              style={{ backgroundColor: tc('#ffffff'), borderRadius: 14, padding: 16, gap: 6 }}
               onPress={() => router.push('/story/' + item.storyId)}
             >
-              <Text style={{ color: '#7215b3', fontWeight: '700', fontSize: 16 }}>{item.title}</Text>
-              <Text style={{ color: '#524959', lineHeight: 22 }}>
+              <Text style={{ color: tc('#7215b3'), fontWeight: '700', fontSize: 16 }}>{item.title}</Text>
+              <Text style={{ color: tc('#524959'), lineHeight: 22 }}>
                 {favorites ? item.author : item.content}
               </Text>
             </Pressable>
