@@ -259,13 +259,17 @@ public class ReadingApiService {
 
     public record ReaderComment(Long id, String username, String content) {}
 
-    public List<ReaderComment> recentComments(Long id) {
+    // Mới nhất trước, chia trang để app tải thêm. size giới hạn 1–50.
+    public List<ReaderComment> recentComments(Long id, int page, int size) {
         visibleStory(id);
+        int limit = Math.clamp(size, 1, 50);
+        int first = (int) Math.min((long) Math.max(page, 0) * limit, Integer.MAX_VALUE);
         return entities.createQuery("""
                 select c.id, u.username, c.content from Comment c join c.user u
                 where c.story.id = :id and c.deletedAt is null and c.status = true and u.deletedAt is null
                 order by c.createAt desc, c.id desc
-                """, ReaderComment.class).setParameter("id", id).setMaxResults(5).getResultList();
+                """, ReaderComment.class).setParameter("id", id)
+                .setFirstResult(first).setMaxResults(limit).getResultList();
     }
 
     public Story visibleStory(Long id) {

@@ -124,7 +124,7 @@ function Featured({ stories, width }) {
 }
 
 export default function Home() {
-  const { data: categories, reload } = useLoad(getCategories);
+  const { data: categories, error: categoriesError, reload } = useLoad(getCategories);
   const soul = categories?.find((c) => c.slug === 'tam-hon');
   const [type, setType] = useState('');
   const [expanded, setExpanded] = useState(false);
@@ -139,7 +139,10 @@ export default function Home() {
     setExpanded(false);
   }, []);
 
-  useEffect(() => navigation.addListener('tabPress', resetHome), [navigation, resetHome]);
+  useEffect(() => navigation.addListener('tabPress', () => {
+    // Chỉ đặt lại khi người dùng bấm lại tab Trang chủ đang mở.
+    if (navigation.isFocused()) resetHome();
+  }), [navigation, resetHome]);
   const width = Math.min(useWindowDimensions().width, 620) - 24;
   const popular = useStories({ sort: 'views', type, size: pickPageSize });
   const updates = useStories({ sort: 'updated', type });
@@ -219,7 +222,8 @@ export default function Home() {
                 stories={featured.length ? featured : stories.slice(0, 3)}
               />
             ) : null}
-            {!section ? <Categories categories={categories} onSelect={(item) => openCategory(item, type)} /> : null}
+            {!section ? <Categories categories={categories} error={categoriesError}
+              onRetry={reload} onSelect={(item) => openCategory(item, type)} /> : null}
             {stories.length || section ? (
               <>
                 {!section ? (

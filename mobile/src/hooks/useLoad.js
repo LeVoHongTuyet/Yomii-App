@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 
 // Gọi API khi mở màn hình. fetcher phải bọc trong useCallback.
 // Khi tải lại (reload), data cũ được giữ tới lúc có data mới để màn hình không nhấp nháy.
-export function useLoad(fetcher) {
+export function useLoad(fetcher, { enabled = true } = {}) {
   const [result, setResult] = useState(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
     const finish = (state) => {
       if (!active) return;
@@ -22,7 +23,7 @@ export function useLoad(fetcher) {
     return () => {
       active = false;
     };
-  }, [fetcher, attempt]);
+  }, [fetcher, attempt, enabled]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
   const current = result?.fetcher === fetcher ? result : null;

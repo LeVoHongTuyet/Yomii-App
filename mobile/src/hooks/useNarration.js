@@ -4,6 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import * as Speech from 'expo-speech';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { Alert, AppState, Platform } from 'react-native';
+import { markedChapters, readerPrefix, storyPrefix } from '../services/bookmarks';
 import { createNarrator } from '../services/narration';
 
 // Android's native SpeechOptions accepts scalar fields only. Keep the event
@@ -33,8 +34,14 @@ const driver = {
 };
 
 export function readerKeys(userId, chapter) {
-  const prefix = 'yomii.reader.' + encodeURIComponent(userId);
-  return [prefix + '.preferences', prefix + '.' + chapter.storyId + '.' + chapter.id];
+  return [readerPrefix(userId) + '.preferences', storyPrefix(userId, chapter.storyId) + chapter.id];
+}
+
+// Các chương đã đánh dấu của một truyện, lấy từ dữ liệu đọc lưu trên máy.
+export async function loadMarked(userId, storyId) {
+  const prefix = storyPrefix(userId, storyId);
+  const keys = (await AsyncStorage.getAllKeys()).filter(key => key.startsWith(prefix));
+  return markedChapters(await AsyncStorage.multiGet(keys));
 }
 
 export async function loadReader(userId, chapter) {

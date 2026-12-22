@@ -1,7 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -119,7 +118,6 @@ export default function AuthForm({ children, registering = false, busy, error, n
 
   return (
     <View style={{ flex: 1, backgroundColor: headerBottom }}>
-      <StatusBar style="light" />
       <ScrollView
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"

@@ -16,8 +16,24 @@ const themes = new Map([
 ]);
 const defaultTheme = ['book-outline', '#f2e3ff', '#7019bc'];
 
-export function Categories({ categories, selected, onSelect }) {
-  if (!categories?.length) return null;
+// error, onRetry: khi chưa có thể loại nào mà tải lỗi thì báo và cho thử lại, không ẩn im lặng.
+export function Categories({ categories, selected, onSelect, error, onRetry }) {
+  if (!categories?.length) {
+    if (!error) return null;
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Không tải được thể loại. Thử lại"
+        onPress={onRetry}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, marginTop: 14,
+          paddingHorizontal: 14, borderRadius: 16, backgroundColor: '#fdecef' }}
+      >
+        <Ionicons name="cloud-offline-outline" size={20} color="#ad2031" />
+        <Text style={{ flex: 1, color: '#ad2031' }}>Không tải được thể loại.</Text>
+        <Text style={{ color: '#7019bc', fontWeight: '800' }}>Thử lại</Text>
+      </Pressable>
+    );
+  }
   return (
     <ScrollView
       horizontal
@@ -33,7 +49,9 @@ export function Categories({ categories, selected, onSelect }) {
             accessibilityRole="button"
             accessibilityLabel={category.name}
             accessibilityState={{ selected: active }}
-            onPress={() => onSelect(active ? null : category)}
+            onPress={() => {
+              if (!active) onSelect(category);
+            }}
             style={{ alignItems: 'center', gap: 6, minWidth: 62 }}
           >
             <View

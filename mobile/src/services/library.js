@@ -14,8 +14,8 @@ export function buildShelves(books, history, favorites) {
   for (const entry of history) {
     const book = byId.get(entry.storyId);
     if (!book) continue;
-    const { position, done, progress } = readingProgress(book.chapterIds, entry);
-    const item = { ...book, progress, entry: position ? entry : null };
+    const { position, total, done, progress } = readingProgress(book.chapterIds, entry);
+    const item = { ...book, progress, position, total, entry: position ? entry : null };
     entries.set(book.id, item);
     (done ? finished : reading).push(item);
   }

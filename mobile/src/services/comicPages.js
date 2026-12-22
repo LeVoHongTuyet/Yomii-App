@@ -53,3 +53,21 @@ export function comicProgress(offset, viewport, layout, loaded) {
   if (!loaded.has(visible)) return 0;
   return Math.min(99, Math.floor(Math.max(0, offset) / distance * 100));
 }
+
+// Số trang tải trước: mở chương tải 10 trang đầu, đang xem trang N thì tải tới trang N + 9.
+export const COMIC_AHEAD = 10;
+
+export function comicTarget(target, visibleIndex, total, ahead = COMIC_AHEAD) {
+  return Math.min(total, Math.max(target, ahead, visibleIndex + ahead));
+}
+
+export function visiblePage(layout, offset, viewport) {
+  const edge = offset + viewport;
+  const index = layout.rows.findIndex(row => row.offset + row.length >= edge);
+  return index < 0 ? layout.rows.length - 1 : index;
+}
+
+// Trang chưa tải dùng tỉ lệ tạm để tính tiến độ trên cả chương, không chỉ phần đã tải.
+export function withPlaceholders(ready, total) {
+  return ready.concat(Array.from({ length: Math.max(0, total - ready.length) }, () => ({ ratio: fallbackRatio })));
+}

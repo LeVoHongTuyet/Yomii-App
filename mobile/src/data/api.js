@@ -94,7 +94,9 @@ export const login = (username, password) =>
 export const register = (account) => request('/auth/register', { method: 'POST', body: account });
 
 export const getProfile = (token) => request('/profile', { token });
-export const getComments = (id) => request(`/stories/${id}/comments`);
+// Mới nhất trước; page bắt đầu từ 0.
+export const getComments = (id, page = 0, size = 10) =>
+  request(`/stories/${id}/comments?page=${page}&size=${size}`);
 export const postComment = (token, id, content) =>
   request(`/stories/${id}/comments`, { method: 'POST', token, body: { content } });
 export const getLibraryHistory = (token) => request('/profile/library', { token });

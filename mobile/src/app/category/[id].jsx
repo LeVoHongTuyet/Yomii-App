@@ -13,14 +13,12 @@ export default function Category() {
   const { id, name, type: initialType } = useLocalSearchParams();
   const [type, setType] = useState(initialType ?? '');
   const [refreshing, setRefreshing] = useState(false);
-  const { data: categories } = useLoad(getCategories);
+  const { data: categories, error: categoriesError, reload: reloadCategories } = useLoad(getCategories);
   const selected = categories?.find((item) => String(item.id) === id);
   const { stories, loading, error, refresh, loadMore } = useStories({ category: id, type, sort: 'views' });
 
   function changeCategory(item) {
-    if (item) router.setParams({ id: String(item.id), name: item.name, type });
-    else if (router.canGoBack()) router.back();
-    else router.replace('/');
+    router.setParams({ id: String(item.id), name: item.name, type });
   }
 
   return (
@@ -34,6 +32,7 @@ export default function Category() {
         keyExtractor={(item) => String(item.id)}
         onRefresh={async () => {
           setRefreshing(true);
+          reloadCategories();
           try {
             await refresh();
           } finally {
@@ -45,7 +44,8 @@ export default function Category() {
         ListHeaderComponent={
           <View style={{ marginBottom: 16 }}>
             <StoryTypes type={type} setType={setType} />
-            <Categories categories={categories} selected={selected} onSelect={changeCategory} />
+            <Categories categories={categories} selected={selected} onSelect={changeCategory}
+              error={categoriesError} onRetry={reloadCategories} />
           </View>
         }
         renderItem={({ item }) => <StoryCard story={item} onPress={() => router.push('/story/' + item.id)} />}

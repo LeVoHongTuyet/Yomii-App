@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { getComments, getStories } from '../data/api';
 import { useLoad } from '../hooks/useLoad';
@@ -82,14 +82,40 @@ export function Showcase({ story, book }) {
   );
 }
 
-function Comments({ id }) {
+const COMMENT_PAGE = 10;
+const pill = { gap: 6, minHeight: 40, paddingHorizontal: 18, borderRadius: 22, borderWidth: 1.5 };
+
+function Comments({ id, onCollapse }) {
   const [expanded, setExpanded] = useState(false);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
   const { user, ready, postComment } = useAuth();
-  const load = useCallback(() => getComments(id), [id]);
+  const load = useCallback(() => getComments(id, 0, COMMENT_PAGE), [id]);
   const { data, error, loading, reload } = useLoad(load);
+  // Các trang tải thêm gắn với lần tải đầu; tải lại (vd. sau khi gửi) thì bỏ hết.
+  const [extra, setExtra] = useState({ base: null, items: [], page: 0, done: false });
+  const [busy, setBusy] = useState(false);
+  const [moreError, setMoreError] = useState('');
+  const pages = extra.base === data ? extra
+    : { base: data, items: [], page: 0, done: (data?.length ?? 0) < COMMENT_PAGE };
+  const seen = new Set();
+  const comments = [...(data || []), ...pages.items].filter(c => !seen.has(c.id) && seen.add(c.id));
+
+  async function loadMore() {
+    if (busy) return;
+    setBusy(true);
+    setMoreError('');
+    try {
+      const next = pages.page + 1;
+      const items = await getComments(id, next, COMMENT_PAGE);
+      setExtra({ base: data, items: [...pages.items, ...items], page: next, done: items.length < COMMENT_PAGE });
+    } catch (e) {
+      setMoreError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit() {
     const content = draft.trim();
@@ -141,7 +167,7 @@ function Comments({ id }) {
           <Text style={{ color: purple }}>Tải lại bình luận</Text>
         </Pressable>
         : !data.length ? <Text style={{ color: '#85627c' }}>Chưa có bình luận nào.</Text>
-        : data.slice(0, expanded ? 5 : 1).map(c => (
+        : comments.slice(0, expanded ? comments.length : 1).map(c => (
           <View key={c.id} style={[row, { padding: 13, borderRadius: 15, backgroundColor: '#f5e8f3', gap: 10 }]}>
             <Ionicons name="person-circle" size={38} color="#b577bf" />
             <View style={{ flex: 1 }}>
@@ -150,6 +176,29 @@ function Comments({ id }) {
             </View>
           </View>
         ))}
+      {expanded && !loading && !error && comments.length > 1 && (
+        <View style={[row, { justifyContent: 'center', gap: 12 }]}>
+          {!pages.done && (
+            <Pressable accessibilityRole="button" accessibilityState={{ busy }} disabled={busy} onPress={loadMore}
+              style={{ minHeight: 48, justifyContent: 'center' }}>
+              <View style={[row, pill, { backgroundColor: busy ? '#b99ec9' : purple, borderColor: busy ? '#b99ec9' : purple }]}>
+                <Ionicons name={moreError ? 'refresh' : 'chatbubbles-outline'} size={17} color="#fff" />
+                <Text style={{ color: '#fff', fontWeight: '800' }}>
+                  {busy ? 'Đang tải…' : moreError ? 'Thử lại' : 'Xem thêm bình luận'}
+                </Text>
+              </View>
+            </Pressable>
+          )}
+          <Pressable accessibilityRole="button" accessibilityLabel="Thu gọn bình luận" accessibilityState={{ expanded }}
+            onPress={() => { setExpanded(false); onCollapse?.(); }} style={{ minHeight: 48, justifyContent: 'center' }}>
+            <View style={[row, pill, { borderColor: purple }]}>
+              <Ionicons name="chevron-up" size={17} color={purple} />
+              <Text style={{ color: purple, fontWeight: '800' }}>Thu gọn</Text>
+            </View>
+          </Pressable>
+        </View>
+      )}
+      {moreError ? <Text accessibilityLiveRegion="polite" style={{ color: '#9f2340', textAlign: 'center' }}>{moreError}</Text> : null}
     </View>
   );
 }
@@ -213,7 +262,8 @@ function Recommendations({ story, width }) {
   );
 }
 
-export function Details({ story, description, width }) {
+export function Details({ story, description, width, onCollapse }) {
+  const commentsY = useRef(0);
   const [expanded, setExpanded] = useState(false);
   const [long, setLong] = useState(false);
   return (
@@ -236,7 +286,9 @@ export function Details({ story, description, width }) {
           {expanded ? 'Thu gọn ⌃' : 'Xem thêm ﹀'}
         </Text>}
       </View>}
-      <Comments id={story.id} />
+      <View onLayout={e => { commentsY.current = e.nativeEvent.layout.y; }}>
+        <Comments id={story.id} onCollapse={() => onCollapse?.(commentsY.current)} />
+      </View>
       <Recommendations story={story} width={width} />
     </View>
   );

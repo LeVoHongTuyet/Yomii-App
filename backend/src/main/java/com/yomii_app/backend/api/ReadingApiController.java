@@ -53,8 +53,10 @@ public class ReadingApiController {
     }
 
     @GetMapping("/stories/{id}/comments")
-    public List<ReadingApiService.ReaderComment> comments(@PathVariable Long id) {
-        return reading.recentComments(id);
+    public List<ReadingApiService.ReaderComment> comments(@PathVariable Long id,
+                                                          @RequestParam(defaultValue = "0") int page,
+                                                          @RequestParam(defaultValue = "5") int size) {
+        return reading.recentComments(id, page, size);
     }
 
     @GetMapping("/stories/{id}/chapters")

@@ -12,14 +12,15 @@ export default function Layout() {
           gestureEnabled: true,
           fullScreenGestureEnabled: true,
           headerTintColor: '#7c16e0',
+          statusBarStyle: 'dark',
           contentStyle: { backgroundColor: '#f6f7fb' },
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="quick-search" options={{ headerShown: false, animation: 'none' }} />
         <Stack.Screen name="category/[id]" options={{ title: 'Thể loại', animation: 'none' }} />
-        <Stack.Screen name="login" options={{ title: 'Đăng nhập', headerShown: false }} />
-        <Stack.Screen name="register" options={{ title: 'Đăng ký', headerShown: false }} />
+        <Stack.Screen name="login" options={{ title: 'Đăng nhập', headerShown: false, statusBarStyle: 'light' }} />
+        <Stack.Screen name="register" options={{ title: 'Đăng ký', headerShown: false, statusBarStyle: 'light' }} />
         <Stack.Screen name="story/[id]" options={{ headerShown: false }} />
         <Stack.Screen
           name="chapter/[id]"

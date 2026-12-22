@@ -6,7 +6,7 @@ import { mergeStoryPages } from '../services/storyPages';
 const initial = { stories: [], loading: true, error: '' };
 
 // Tải danh sách truyện, kéo xuống cuối thì tải thêm trang sau
-export function useStories(filters) {
+export function useStories(filters, { keepPreviousData = false } = {}) {
   // Đổi bộ lọc thì tải lại từ trang đầu
   const key = JSON.stringify(filters);
   const [result, setResult] = useState(null);
@@ -18,7 +18,10 @@ export function useStories(filters) {
     async (nextPage) => {
       const request = ++latest.current;
       busy.current = true;
-      setResult((prev) => ({ key, stories: prev?.key === key ? prev.stories : [], loading: true, error: '' }));
+      setResult((prev) => {
+        const previous = prev && (prev.key === key || keepPreviousData) ? prev : initial;
+        return { ...previous, key, loading: true, error: '' };
+      });
       try {
         const filters = JSON.parse(key);
         let replace = nextPage === 0;
@@ -44,7 +47,7 @@ export function useStories(filters) {
         if (request !== latest.current) return;
         cursor.current = { key, page: data.page, totalPages: data.totalPages, snapshot: data.snapshot };
         setResult((prev) => ({
-          key, loading: false, error: '',
+          key, displayedFilters: filters, loading: false, error: '',
           stories: mergeStoryPages(replace || prev?.key !== key ? [] : prev.stories, data.items),
         }));
       } catch (e) {
@@ -57,7 +60,7 @@ export function useStories(filters) {
         }
       }
     },
-    [key]
+    [keepPreviousData, key]
   );
 
   const invalidateRequests = useCallback(() => {
@@ -84,6 +87,7 @@ export function useStories(filters) {
     }
   };
 
-  const state = result?.key === key ? result : initial;
-  return { stories: state.stories, loading: state.loading, error: state.error, refresh, loadMore };
+  const state = result?.key === key ? result
+    : keepPreviousData && result ? { ...result, loading: true, error: '' } : initial;
+  return { ...state, refresh, loadMore };
 }

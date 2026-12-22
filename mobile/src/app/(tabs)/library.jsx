@@ -1,7 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useIsFocused } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator, Alert, FlatList, Image, Modal, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions,
@@ -121,7 +120,7 @@ function VisitRow({ item, first, heading, clear }) {
 }
 
 function Book({ item, grid, width }) {
-  const { entry, progress } = item;
+  const { entry, progress, position, total } = item;
   function open() {
     if (entry && progress < 100) {
       router.push({ pathname: '/chapter/[id]', params: { id: entry.id, type: item.type } });
@@ -135,9 +134,10 @@ function Book({ item, grid, width }) {
         <Text numberOfLines={grid ? 1 : 2} style={{ fontWeight: '800', fontSize: grid ? 15 : 17, color: ink }}>{item.title}</Text>
         {!grid && !!item.authorName && <Text numberOfLines={1} style={s.meta}>{item.authorName}</Text>}
         <Text numberOfLines={1} adjustsFontSizeToFit style={s.meta}>
-          {entry ? 'Ch. ' + entry.number + ' · ' + progress + '%' : progress == null ? 'Chưa đọc' : 'Chọn lại chương'}
+          {entry ? (grid ? `Ch. ${entry.number} · ${position}/${total}` : `Chương ${entry.number} · ${position}/${total} chương · ${progress}%`)
+            : progress == null ? 'Chưa đọc' : 'Chọn lại chương'}
         </Text>
-        <View accessibilityLabel={'Tiến độ ' + (progress || 0) + '%'} style={s.track}>
+        <View accessibilityLabel={'Đã đọc ' + (progress || 0) + '% cả truyện'} style={s.track}>
           <LinearGradient colors={['#b000f6', '#8200db']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
             style={{ width: (progress || 0) + '%', height: '100%', borderRadius: 6 }} />
         </View>
@@ -148,7 +148,6 @@ function Book({ item, grid, width }) {
 }
 
 export default function Library() {
-  const focused = useIsFocused();
   const { user } = useAuth();
   const { shelves, loading, error, favoriteError, clearViewed, refresh } = useLibrary();
   const [tab, setTab] = useState(0);
@@ -182,7 +181,6 @@ export default function Library() {
   }
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: '#fffbfa', alignItems: 'center' }}>
-      {focused && <StatusBar style="dark" />}
       <FlatList key={grid ? 'grid' : 'list'} style={{ width }} data={items}
         numColumns={grid ? 3 : 1} columnWrapperStyle={grid ? { gap: 9 } : undefined}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}

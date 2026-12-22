@@ -1,12 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import { useCallback, useMemo, useState } from 'react';
+import { router, Stack } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Modal, Pressable, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getChapters, getStory } from '../data/api';
 import { useLoad } from '../hooks/useLoad';
-import { useNarration, loadReader } from '../hooks/useNarration';
+import { useNarration, loadMarked, loadReader } from '../hooks/useNarration';
 import { sentences } from '../services/narration';
 import Status from './Status';
 import AudioPanel, { Action, speed } from './reader/AudioPanel';
@@ -31,10 +30,12 @@ function Options({ menu, dismiss, theme, choices, bottom }) {
             <Action name="close" label="Đóng" color={theme.ink} onPress={dismiss} />
           </View>
           <FlatList data={choices} keyExtractor={(_, i) => String(i)}
-            renderItem={({ item: [label, active, choose] }) => (
+            renderItem={({ item: [label, active, choose, flagged] }) => (
               <Pressable accessibilityRole="button" accessibilityState={{ selected: !!active }} onPress={() => { dismiss(); choose(); }}
+                accessibilityLabel={flagged ? label + ', đã đánh dấu' : label}
                 style={[row, { minHeight: 49, borderTopWidth: 1, borderColor: theme.line }]}>
                 <Text style={{ flex: 1, color: active ? theme.accent : theme.ink, fontSize: 16 }}>{label}</Text>
+                {flagged && <Ionicons name="bookmark" size={20} color={theme.accent} style={{ marginRight: 6 }} />}
                 {active && <Ionicons name="checkmark" size={22} color={theme.accent} />}
               </Pressable>
             )} />
@@ -54,12 +55,19 @@ function Reader({ initial, chapter, scrollProps, go }) {
   const { height } = useWindowDimensions();
   const [compact, collapse] = useState(height < 600);
   const [marked, setMarked] = useState(session.marked);
+  const [toast, setToast] = useState(null);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 2000);
+    return () => clearTimeout(timer);
+  }, [toast]);
   const [size, setSize] = useState(session.size);
   const [mode, setMode] = useState(session.theme);
   const system = useColorScheme();
   const theme = (mode === 'system' ? system : mode) === 'dark' ? dark : light;
   const title = useLoad(useCallback(() => getStory(chapter.storyId), [chapter.storyId]));
   const list = useLoad(useCallback(() => getChapters(chapter.storyId), [chapter.storyId]));
+  const saved = useLoad(useCallback(() => loadMarked(initial.userId, chapter.storyId), [initial.userId, chapter.storyId]));
 
   function close() {
     player.close();
@@ -103,14 +111,15 @@ function Reader({ initial, chapter, scrollProps, go }) {
       case 'chapters':
         if (!list.data) return [[list.loading ? 'Đang tải…' : 'Tải lại mục lục', false, list.reload]];
         return list.data.map(c => ['Chương ' + c.number + (c.title ? ' · ' + c.title : ''),
-          c.id === chapter.id, () => change(c.id)]);
+          c.id === chapter.id, () => change(c.id),
+          c.id === chapter.id ? marked : !!saved.data?.has(String(c.id))]);
       default: return [];
     }
   }
 
   return (
     <View style={{ flex: 1, paddingTop: top, backgroundColor: theme.paper }}>
-      <StatusBar style={theme === dark ? 'light' : 'dark'} />
+      <Stack.Screen options={{ statusBarStyle: theme === dark ? 'light' : 'dark' }} />
       <View style={[row, { marginHorizontal: 10, borderBottomWidth: 1, borderColor: theme.line }]}>
         <Action name="chevron-back" color={theme.ink} label="Quay lại" onPress={() => {
           close();
@@ -124,6 +133,7 @@ function Reader({ initial, chapter, scrollProps, go }) {
         <Action name={marked ? 'bookmark' : 'bookmark-outline'} label={marked ? 'Bỏ đánh dấu' : 'Đánh dấu chương'}
           color={marked ? theme.accent : theme.ink} onPress={() => {
             session.customize({ marked: !marked }); setMarked(!marked);
+            setToast({ text: marked ? 'Đã bỏ đánh dấu chương' : 'Đã đánh dấu chương', icon: marked ? 'bookmark-outline' : 'bookmark' });
           }} />
         <Pressable accessibilityRole="button" onPress={() => setMenu('font')} accessibilityLabel="Cài đặt đọc"
           style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
@@ -142,6 +152,14 @@ function Reader({ initial, chapter, scrollProps, go }) {
             </Pressable>
           ))}
         </View>}
+      {!!toast && <View pointerEvents="none" accessibilityLiveRegion="polite"
+        style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(bottom, 8) + 72, alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, paddingVertical: 10,
+          borderRadius: 22, backgroundColor: theme.ink, elevation: 4 }}>
+          <Ionicons name={toast.icon} size={18} color={theme.paper} />
+          <Text style={{ color: theme.paper, fontWeight: '700', fontSize: 15 }}>{toast.text}</Text>
+        </View>
+      </View>}
       <Options {...{ menu, theme, bottom }} dismiss={() => setMenu(null)} choices={choices()} />
     </View>
   );

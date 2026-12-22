@@ -8,11 +8,13 @@ import { Cover } from '../components/ReadingRow';
 
 const purple = '#9000ca';
 
-function Results({ keyword }) {
-  const featured = !keyword;
-  const { stories, loading, error, refresh, loadMore } = useStories(
-    featured ? { sort: 'views', size: 10 } : { keyword },
+function Results({ keyword, typing }) {
+  const { stories, displayedFilters, loading, error, refresh, loadMore } = useStories(
+    keyword ? { keyword } : { sort: 'views', size: 10 },
+    { keepPreviousData: true },
   );
+  const featured = !displayedFilters?.keyword;
+  const pending = typing || loading;
   return (
     <FlatList
       keyboardShouldPersistTaps="handled"
@@ -20,7 +22,7 @@ function Results({ keyword }) {
       automaticallyAdjustKeyboardInsets
       data={stories}
       keyExtractor={(item) => String(item.id)}
-      onEndReached={featured || error ? undefined : loadMore}
+      onEndReached={pending || !keyword || error ? undefined : loadMore}
       ListHeaderComponent={
         featured ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 10 }}>
@@ -50,16 +52,16 @@ function Results({ keyword }) {
         </Pressable>
       )}
       ListEmptyComponent={
-        !loading && !error ? (
+        !pending && !error ? (
           <Text style={{ textAlign: 'center', marginTop: 36 }}>Không tìm thấy truyện phù hợp.</Text>
         ) : null
       }
       ListFooterComponent={
-        error ? (
+        error && !typing ? (
           <Pressable accessibilityRole="button" onPress={refresh} style={{ minHeight: 48, justifyContent: 'center' }}>
             <Text style={{ color: '#ad2031', padding: 14 }}>{error} Chạm để thử lại.</Text>
           </Pressable>
-        ) : loading ? (
+        ) : pending ? (
           <ActivityIndicator color={purple} />
         ) : null
       }
@@ -118,6 +120,7 @@ export default function QuickSearch() {
                 style={{ width: 48, height: 48, marginRight: -14, alignItems: 'center', justifyContent: 'center' }}
                 onPress={() => {
                   setText('');
+                  setKeyword('');
                   input.current?.focus();
                 }}
               >
@@ -133,7 +136,7 @@ export default function QuickSearch() {
             <Text style={{ color: purple, fontSize: 16, fontWeight: '600' }}>Hủy</Text>
           </Pressable>
         </View>
-        {!query || query === keyword ? <Results key={query} keyword={query} /> : null}
+        <Results keyword={keyword} typing={query !== keyword} />
       </View>
     </SafeAreaView>
   );

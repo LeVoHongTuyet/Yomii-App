@@ -243,6 +243,31 @@ class ApiTests {
                 .andExpect(jsonPath("$.comments[0].content").value("Hello"));
     }
 
+    @Test void commentsArePagedNewestFirst() throws Exception {
+        register();
+        User reader = users.findByUsernameIgnoreCaseAndDeletedAtIsNull("reader1").orElseThrow();
+        Story book = story("Nhiều bình luận", true);
+        for (int i = 1; i <= 7; i++) {
+            Comment comment = new Comment();
+            comment.setUser(reader);
+            comment.setStory(book);
+            comment.setContent("Bình luận " + i);
+            comment.setStatus(true);
+            entities.persist(comment);
+        }
+        entities.flush();
+        String path = "/api/v1/stories/" + book.getId() + "/comments";
+        mvc.perform(get(path)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(5))
+                .andExpect(jsonPath("$[0].content").value("Bình luận 7"));
+        mvc.perform(get(path + "?page=1")).andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[1].content").value("Bình luận 1"));
+        mvc.perform(get(path + "?page=1&size=3")).andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].content").value("Bình luận 4"));
+        mvc.perform(get(path + "?page=-1&size=999")).andExpect(jsonPath("$.length()").value(7));
+        mvc.perform(get(path + "?size=0")).andExpect(jsonPath("$.length()").value(1));
+    }
+
     private Story story(String title, boolean published) {
         var story = new Story();
         story.setTitle(title);

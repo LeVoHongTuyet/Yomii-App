@@ -94,7 +94,8 @@ export default function Chapter() {
     }, [tracker]),
   );
 
-  if (loading || error) return (
+  // Đang tải lại (kéo xuống) thì giữ nội dung cũ trên màn hình.
+  if (!chapter || String(chapter.id) !== id) return (
     <>
       {error ? <Stack.Screen options={{ headerShown: true, title: 'Đọc truyện' }} /> : null}
       <Status error={error} onRetry={reload} />
@@ -120,7 +121,8 @@ export default function Chapter() {
     <View className="flex-1">
       <Stack.Screen options={{ headerShown: true, title: `Chương ${chapter.number}: ${chapter.title}` }} />
 
-      <ComicReader key={chapter.id} pages={chapter.pages} onProgress={tracker?.advance} />
+      <ComicReader key={chapter.id} pages={chapter.pages} onProgress={tracker?.advance}
+        onRefresh={reload} refreshing={loading} />
 
       {chapter.previousChapterId || chapter.nextChapterId ? (
         <View className="flex-row justify-between border-t border-gray-200 bg-white px-4 pb-8 pt-3">

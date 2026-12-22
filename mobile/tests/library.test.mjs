@@ -62,6 +62,8 @@ test('progress follows visible chapter order even when numbers are skipped', () 
   ], [{ storyId: 6 }, { storyId: 3 }, { storyId: 7 }]);
   assert.equal(reading.length, 1);
   assert.equal(reading[0].progress, 50);
+  // Nhãn tủ truyện dùng vị trí trong danh sách chương, không dùng số chương.
+  assert.deepEqual([reading[0].position, reading[0].total], [2, 3]);
   assert.deepEqual(liked.map(item => item.id), [6, 3]);
   assert.equal(liked[1].progress, 50);
   assert.equal(done[0].progress, 100);

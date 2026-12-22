@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useState } from 'react';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
@@ -72,10 +72,11 @@ function WeekCard({ week, weekSeconds, streak }) {
 
 export default function Profile() {
   const { user, ready, sessionError, retrySession, getActivity, setProfileImage } = useAuth();
+  const focused = useIsFocused();
   const { history } = useHistory();
   const reading = useReadingStats();
-  // Phụ thuộc user để tải lại khi server có kết nối trở lại
-  const activity = useLoad(useCallback(() => (user ? getActivity() : Promise.resolve(null)), [user, getActivity]));
+  // Tab vẫn được giữ trong bộ nhớ. Tải lại hoạt động khi quay về tab.
+  const activity = useLoad(getActivity, { enabled: focused && !!user });
   const { top } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [busy, setBusy] = useState(null);

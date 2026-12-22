@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Image, Pressable, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +10,7 @@ import { Details, Showcase, ink, paper, purple } from '../../components/StorySho
 import { getChapters, getStory } from '../../data/api';
 import { useAuth } from '../../hooks/useAuth';
 import { useHistory, useHistoryKey, rememberVisit, syncLibrary } from '../../hooks/useHistory';
+import { loadMarked } from '../../hooks/useNarration';
 import { useLoad } from '../../hooks/useLoad';
 
 const row = { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 };
@@ -25,7 +25,6 @@ function Toolbar({ story, compact }) {
   }).catch(e => Alert.alert('Không thể chia sẻ', e.message));
   return (
     <View style={[row, { paddingTop: top, paddingHorizontal: 6, backgroundColor: compact ? paper : 'transparent' }]}>
-      <StatusBar style={compact ? 'dark' : 'light'} />
       <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" style={hit} onPress={back}>
         <Ionicons name="arrow-back" size={26} color={color} />
       </Pressable>
@@ -110,6 +109,14 @@ function StoryPage({ detail, chapters }) {
         .then(() => syncLibrary(historyKey, exchangeLibrary)).catch(() => {});
     }
   }, [historyKey, story.id, genre, exchangeLibrary]));
+  const readerId = user?.id ?? user?.username ?? 'guest';
+  const [marked, setMarked] = useState(() => new Set());
+  // Tải lại mỗi lần quay về từ màn đọc, nơi người đọc đánh dấu chương.
+  useFocusEffect(useCallback(() => {
+    let live = true;
+    loadMarked(readerId, story.id).then(ids => { if (live) setMarked(ids); }).catch(console.warn);
+    return () => { live = false; };
+  }, [readerId, story.id]));
   const [compact, setCompact] = useState(false);
   const [showChapters, setShowChapters] = useState(false);
   const list = useRef(null);
@@ -157,15 +164,20 @@ function StoryPage({ detail, chapters }) {
         })}
       </View>
     );
-    if (item === 'details') return <Details story={story} description={description} width={width} />;
+    // Thu gọn bình luận từ cuối danh sách thì cuộn về đầu mục bình luận, ngay dưới thanh tab.
+    if (item === 'details') return <Details story={story} description={description} width={width}
+      onCollapse={y => list.current?.scrollToOffset({ offset: headerHeight.current + y, animated: true })} />;
     if (item === 'empty') return <Text style={{ color: ink, padding: 20 }}>Chưa có chương nào.</Text>;
     const selected = item.id === current?.id;
+    const flagged = marked.has(String(item.id));
     return (
-      <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={() => open(item)} style={[row, { padding: 17, gap: 10, backgroundColor: selected ? '#f6eaff' : paper, borderBottomWidth: 1, borderColor: '#f1e2eb' }]}>
-        <Ionicons name={selected ? 'bookmark' : 'book-outline'} size={20} color={purple} />
+      <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={() => open(item)}
+        accessibilityLabel={`Chương ${item.number}${item.title ? ': ' + item.title : ''}${flagged ? ', đã đánh dấu' : ''}`} style={[row, { padding: 17, gap: 10, backgroundColor: selected ? '#f6eaff' : paper, borderBottomWidth: 1, borderColor: '#f1e2eb' }]}>
+        <Ionicons name={selected ? 'book' : 'book-outline'} size={20} color={purple} />
         <Text style={{ flex: 1, color: selected ? purple : ink, lineHeight: 22, fontSize: 16, fontWeight: '600' }}>
           Chương {item.number}{item.title ? ': ' + item.title : ''}
         </Text>
+        {flagged && <Ionicons name="bookmark" size={19} color="#e0436e" />}
         <Ionicons name="chevron-forward" size={19} color="#996b96" />
       </Pressable>
     );
@@ -173,6 +185,7 @@ function StoryPage({ detail, chapters }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: paper }}>
+      <Stack.Screen options={{ statusBarStyle: compact ? 'dark' : 'light' }} />
       <Animated.View pointerEvents="none" style={{
         position: 'absolute', top: 0, width: '100%', height: backdropHeight,
         backgroundColor: '#43215c', transform: [{ translateY }, { scale }],
