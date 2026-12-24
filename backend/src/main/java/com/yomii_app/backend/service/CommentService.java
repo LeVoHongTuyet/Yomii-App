@@ -13,6 +13,10 @@ import java.time.LocalDateTime;
 public class CommentService {
     @Autowired
     private CommentRepository commentRepository;
+    @Autowired
+    private com.yomii_app.backend.repository.ReportRepository reportRepository;
+    @Autowired
+    private com.yomii_app.backend.community.NoticeService noticeService;
 
     @Autowired
     private UserService userService;
@@ -33,10 +37,21 @@ public class CommentService {
         // Bình luận luôn thuộc người viết và truyện ban đầu: admin chỉ sửa nội dung, trạng thái (Q15).
         // userId, storyId gửi lên (nếu có) bị bỏ qua.
         validateContent(request.getContent(), request.getStatus());
+        boolean hiding = Boolean.TRUE.equals(comment.getStatus()) && Boolean.FALSE.equals(request.getStatus());
         comment.setContent(request.getContent().strip());
         comment.setStatus(request.getStatus());
+        if (hiding) notifyHidden(comment);
 
         return commentRepository.save(comment);
+    }
+
+    // Báo người viết khi bình luận bị ẩn (GM11)
+    public void notifyHidden(Comment comment) {
+        String story = comment.getStory() == null ? "một truyện" : "truyện \"" + comment.getStory().getTitle() + "\"";
+        noticeService.send(comment.getUser(), com.yomii_app.backend.entity.Notice.COMMENT_HIDDEN,
+                "Bình luận của bạn đã bị ẩn",
+                "Bình luận ở " + story + " bị ẩn vì không phù hợp: " + comment.getContent(),
+                comment.getStory() == null ? null : comment.getStory().getId());
     }
 
     public void deleteComment(Long commentId){
@@ -57,6 +72,8 @@ public class CommentService {
             );
         }
 
+        // Báo cáo về bình luận này không còn ý nghĩa khi bình luận bị xóa hẳn (GM4)
+        reportRepository.deleteByCommentId(commentId);
         commentRepository.delete(comment);
     }
 

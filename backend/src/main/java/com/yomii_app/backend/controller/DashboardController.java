@@ -45,4 +45,11 @@ public class DashboardController {
         model.addAttribute("topStories", stories.findTop5ByDeletedAtIsNullOrderByViewCountDescIdDesc());
         return "admin/dashboard";
     }
+
+    // Vào trang không thuộc vai trò của mình (GA7)
+    @org.springframework.web.bind.annotation.RequestMapping("/admin/denied")
+    public String denied(jakarta.servlet.http.HttpServletResponse response) {
+        response.setStatus(403);
+        return "admin/denied";
+    }
 }

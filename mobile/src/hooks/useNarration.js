@@ -4,7 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import * as Speech from 'expo-speech';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { Alert, AppState, Platform } from 'react-native';
-import { markedChapters, readerPrefix, storyPrefix } from '../services/bookmarks';
+import { bookmarkList, markedChapters, readerPrefix, storyPrefix } from '../services/bookmarks';
 import { createNarrator } from '../services/narration';
 import { readPrefs } from '../services/readerPrefs';
 
@@ -39,18 +39,33 @@ export function readerKeys(userId, chapter) {
 }
 
 // Các chương đã đánh dấu của một truyện, lấy từ dữ liệu đọc lưu trên máy.
+// Mọi dấu trang của người đọc, mới nhất trước (GM5)
+export async function loadBookmarks(userId) {
+  const prefix = readerPrefix(userId) + '.';
+  const keys = (await AsyncStorage.getAllKeys()).filter(key => key.startsWith(prefix) && !key.endsWith('.preferences'));
+  return bookmarkList(await AsyncStorage.multiGet(keys));
+}
+
+// Bỏ dấu trang nhưng giữ vị trí đọc của chương
+export async function removeBookmark(key) {
+  const data = JSON.parse((await AsyncStorage.getItem(key)) || '{}');
+  await AsyncStorage.setItem(key, JSON.stringify({ ...data, marked: false, note: '', markY: null, markedAt: null }));
+}
+
 export async function loadMarked(userId, storyId) {
   const prefix = storyPrefix(userId, storyId);
   const keys = (await AsyncStorage.getAllKeys()).filter(key => key.startsWith(prefix));
   return markedChapters(await AsyncStorage.multiGet(keys));
 }
 
-export async function loadReader(userId, chapter) {
+export async function loadReader(userId, chapter, jumpToMark = false) {
   const keys = readerKeys(userId, chapter);
   const values = await AsyncStorage.multiGet(keys);
   const [stored, saved] = values.map(([, value]) => JSON.parse(value || '{}'));
   const prefs = readPrefs(stored);
-  return { ...saved, ...prefs, prefs, userId, storyId: chapter.storyId, chapterId: chapter.id, keys };
+  // Mở từ danh sách Dấu trang thì cuộn tới chỗ đã đánh dấu thay vì chỗ đọc dở
+  const y = jumpToMark && saved.marked && saved.markY != null ? saved.markY : saved.y;
+  return { ...saved, y, ...prefs, prefs, userId, storyId: chapter.storyId, chapterId: chapter.id, keys };
 }
 
 function makeSession(rows, initial) {
@@ -76,6 +91,11 @@ function makeSession(rows, initial) {
     },
     y: initial.y || 0,
     marked: initial.marked || false,
+    // Dấu trang (GM5): vị trí cuộn lúc đánh dấu, ghi chú, và tên để hiện trong danh sách Dấu trang
+    note: initial.note || '',
+    markY: initial.markY ?? null,
+    markedAt: initial.markedAt ?? null,
+    label: initial.label || null,
     size: initial.size,
     spacing: initial.spacing,
     theme: initial.theme,
@@ -91,7 +111,8 @@ function makeSession(rows, initial) {
       const prefs = JSON.stringify({ ...initial.prefs, rate, voice,
         size: session.size, spacing: session.spacing, theme: session.theme });
       const data = JSON.stringify({ userId, storyId, chapterId, index, offset, ended,
-        position: (rows[index]?.start || 0) + offset, y: session.y, marked: session.marked });
+        position: (rows[index]?.start || 0) + offset, y: session.y, marked: session.marked,
+        note: session.note, markY: session.markY, markedAt: session.markedAt, label: session.label });
       if (previous === prefs + data) return;
       previous = prefs + data;
       AsyncStorage.multiSet([[keys[0], prefs], [keys[1], data]]).catch(e => {

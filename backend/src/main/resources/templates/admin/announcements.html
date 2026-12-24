@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Gửi thông báo')}"></head>
+<body>
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+  <aside th:replace="~{fragments/sidebar :: sidebar('announcements')}"></aside>
+  <div class="workspace">
+    <header th:replace="~{fragments/header :: header('Gửi thông báo', null, null)}"></header>
+    <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+      <div class="mb-4">
+        <h1 class="h4 page-heading fw-bold mb-1">Gửi thông báo</h1>
+        <p class="text-secondary small mb-0">Tin vào hộp thư trong app của người nhận; máy đã bật thông báo còn nhận thông báo đẩy.</p>
+      </div>
+      <div class="alert alert-success" role="status" th:if="${successMessage != null}" th:text="${successMessage}"></div>
+      <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
+      <div class="row g-3">
+        <section class="col-xl-5" aria-labelledby="composeHeading">
+          <form class="card" method="post" th:action="@{/admin/announcements}"
+                onsubmit="return confirm('Gửi thông báo này? Gửi rồi không thu hồi được.')">
+            <div class="card-body">
+              <h2 class="h6 fw-semibold mb-3" id="composeHeading">Soạn thông báo</h2>
+              <fieldset class="mb-3">
+                <legend class="form-label fs-6">Người nhận</legend>
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="audience" id="audienceAll" value="all" checked>
+                  <label class="form-check-label" for="audienceAll" th:text="|Toàn bộ người dùng (${userCount} người)|"></label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="audience" id="audienceStory" value="story">
+                  <label class="form-check-label" for="audienceStory">Người theo dõi một truyện</label>
+                </div>
+                <label class="visually-hidden" for="announceStory">Truyện</label>
+                <select class="form-select mt-2" id="announceStory" name="storyId">
+                  <option value="">Chọn truyện (khi gửi cho người theo dõi)</option>
+                  <option th:each="story : ${stories}" th:value="${story.id}" th:text="${story.title}"></option>
+                </select>
+              </fieldset>
+              <div class="mb-3">
+                <label class="form-label" for="announceTitle">Tiêu đề</label>
+                <input class="form-control" id="announceTitle" name="title" required th:maxlength="${titleMax}" pattern=".*\S.*" th:value="${draftTitle}">
+              </div>
+              <div class="mb-3">
+                <label class="form-label" for="announceBody">Nội dung</label>
+                <textarea class="form-control" id="announceBody" name="body" rows="4" required th:maxlength="${bodyMax}" th:text="${draftBody}"></textarea>
+                <div class="form-text" th:text="|Tối đa ${bodyMax} ký tự. Gửi cho người theo dõi truyện thì bấm vào tin sẽ mở truyện đó.|"></div>
+              </div>
+              <button type="submit" class="btn btn-primary"><i class="bi bi-send" aria-hidden="true"></i><span class="ms-1">Gửi thông báo</span></button>
+            </div>
+          </form>
+        </section>
+        <section class="col-xl-7" aria-labelledby="historyHeading">
+          <div class="card h-100">
+            <div class="card-body border-bottom py-3"><h2 class="h6 fw-semibold mb-0" id="historyHeading">Đã gửi gần đây</h2></div>
+            <div class="list-group list-group-flush">
+              <div class="list-group-item py-3" th:each="item : ${history}">
+                <div class="d-flex justify-content-between gap-2">
+                  <strong th:text="${item.title}"></strong>
+                  <span class="small text-secondary text-nowrap" th:text="${#temporals.format(item.createAt, 'HH:mm dd/MM/yyyy')}"></span>
+                </div>
+                <div class="small" th:text="${item.body}"></div>
+                <div class="small text-secondary mt-1"
+                     th:text="|${item.story != null ? 'Người theo dõi ' + item.story.title : 'Toàn bộ người dùng'} · ${item.recipients} người · ${item.pushed} máy · ${item.sentBy}|"></div>
+              </div>
+              <div class="list-group-item text-center text-secondary py-5" th:if="${#lists.isEmpty(history)}">Chưa gửi thông báo nào.</div>
+            </div>
+          </div>
+        </section>
+      </div>
+      <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

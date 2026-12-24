@@ -22,6 +22,7 @@ import { useLoad } from '../../hooks/useLoad';
 import { formatDuration, useReadingStats } from '../../hooks/useReadingStats';
 import { getLibraryBooks } from '../../data/api';
 import { buildShelves } from '../../services/library';
+import { formatCoins } from '../../services/wallet';
 import Status from '../../components/Status';
 import { useThemePicker } from '../../hooks/useThemePicker';
 import { c as tc, themed } from '../../hooks/useTheme';
@@ -32,6 +33,8 @@ const shortcuts = themed(() => [
   ['time-outline', 'Lịch sử', tc('#efe6fb'), tc('#5b1fb0'), '/library'],
   ['heart-outline', 'Yêu thích', tc('#fde8ee'), tc('#e0436e'), '/activity?section=favorites'],
   ['chatbubble-ellipses-outline', 'Bình luận', tc('#e1eefc'), tc('#1f5fae'), '/activity?section=comments'],
+  ['bookmark-outline', 'Dấu trang', tc('#fff1d9'), tc('#b5650d'), '/bookmarks'],
+  ['cloud-download-outline', 'Đã tải', tc('#ddf7ee'), tc('#13805f'), '/downloads'],
 ]);
 
 function WeekCard({ week, weekSeconds, streak }) {
@@ -73,12 +76,13 @@ function WeekCard({ week, weekSeconds, streak }) {
 
 export default function Profile() {
   const theme = useThemePicker('/profile');
-  const { user, ready, sessionError, retrySession, getActivity, setProfileImage } = useAuth();
+  const { user, ready, sessionError, retrySession, getActivity, setProfileImage, getWallet } = useAuth();
   const focused = useIsFocused();
   const { history } = useHistory();
   const reading = useReadingStats();
   // Tab vẫn được giữ trong bộ nhớ. Tải lại hoạt động khi quay về tab.
   const activity = useLoad(getActivity, { enabled: focused && !!user });
+  const wallet = useLoad(getWallet, { enabled: focused && !!user });
   const { top } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [busy, setBusy] = useState(null);
@@ -275,8 +279,30 @@ export default function Profile() {
 
         <WeekCard {...reading} />
 
+        {/* TT1: số dư ví xu, bấm để nạp và xem lịch sử giao dịch */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Ví xu, số dư ${wallet.data ? wallet.data.coins : 'đang tải'} xu. Nạp xu`}
+          onPress={() => router.push('/wallet')}
+          style={p.wallet}
+        >
+          <View style={p.walletIcon}>
+            <Ionicons name="wallet" size={24} color="#ffd166" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: '#e9d5ff', fontSize: 13, fontWeight: '700' }}>Ví xu</Text>
+            <Text style={{ color: '#fff', fontSize: 22, fontWeight: '900' }}>
+              {wallet.data ? formatCoins(wallet.data.coins) : '–'} xu
+            </Text>
+          </View>
+          <View style={p.walletButton}>
+            <Ionicons name="add" size={18} color={tc('#3f0b52')} />
+            <Text style={{ color: tc('#3f0b52'), fontWeight: '800' }}>Nạp xu</Text>
+          </View>
+        </Pressable>
+
         <Text style={p.section}>Thư viện</Text>
-        <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           {shortcuts.map(([icon, title, bg, color, href]) => (
             <Pressable
               key={title}
@@ -313,6 +339,32 @@ export default function Profile() {
 }
 
 const p = themed(() => StyleSheet.create({
+  wallet: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 14,
+    padding: 14,
+    borderRadius: 18,
+    backgroundColor: tc('#3f0b52'),
+  },
+  walletIcon: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#ffffff22',
+  },
+  walletButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    backgroundColor: '#ffd166',
+  },
   coverTitle: {
     color: 'white',
     fontSize: 30,
@@ -353,7 +405,7 @@ const p = themed(() => StyleSheet.create({
   fill: { height: '100%', borderRadius: 3, backgroundColor: tc('#8a3fd6') },
   week: { backgroundColor: '#4a1d68', borderRadius: 24, padding: 20, paddingBottom: 14 },
   section: { fontSize: 22, fontWeight: '900', color: tc(deep), marginTop: 24, marginBottom: 12 },
-  tile: { flex: 1, alignItems: 'center', gap: 10, paddingVertical: 20, borderRadius: 18 },
+  tile: { flexGrow: 1, flexBasis: '30%', alignItems: 'center', gap: 10, paddingVertical: 20, borderRadius: 18 },
   option: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 60, paddingHorizontal: 6 },
   optionLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: tc('#e6dfe2') },
   optionText: { flex: 1, fontSize: 17, fontWeight: '500', color: tc(deep) },

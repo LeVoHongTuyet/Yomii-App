@@ -24,6 +24,9 @@ public class UserService {
     @Autowired
     private UserRepository userRepository;
 
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
+
     @Autowired
     private PasswordEncoder passwordEncoder;
 
@@ -44,6 +47,12 @@ public class UserService {
 
     @Autowired
     private com.yomii_app.backend.repository.PasswordResetCodeRepository passwordResetCodeRepository;
+    @Autowired
+    private com.yomii_app.backend.repository.RatingRepository ratingRepository;
+    @Autowired
+    private com.yomii_app.backend.repository.NoticeRepository noticeRepository;
+    @Autowired
+    private com.yomii_app.backend.repository.ReportRepository reportRepository;
 
     public List<User> getUsers(){
         return userRepository.findByDeletedAtIsNull();
@@ -67,6 +76,40 @@ public class UserService {
         user.setLastName(request.getLastName());
         user.setDob(request.getDob());
 
+        return userRepository.save(user);
+    }
+
+    // Phân quyền (GA7). Không tự hạ quyền của mình để luôn còn ít nhất một quản trị viên vào được.
+    public User changeRole(String userId, String role, String actor) {
+        if (!java.util.Set.of(User.ADMIN, User.EDITOR, User.MODERATOR, User.USER).contains(role)) {
+            throw new IllegalArgumentException("Vai trò không hợp lệ.");
+        }
+        User user = getUser(userId);
+        if (user.getUsername().equalsIgnoreCase(actor) && !User.ADMIN.equals(role)) {
+            throw new IllegalArgumentException("Bạn không thể tự bỏ quyền quản trị của mình.");
+        }
+        user.setRole(role);
+        return userRepository.save(user);
+    }
+
+    // Khóa tài khoản (GA3): days = số ngày, null = khóa vĩnh viễn
+    public User lockUser(String userId, Integer days, String reason, String actor) {
+        User user = getUser(userId);
+        if (user.getDeletedAt() != null) throw new IllegalArgumentException("Người dùng đã nằm trong thùng rác.");
+        if (user.getUsername().equalsIgnoreCase(actor)) throw new IllegalArgumentException("Bạn không thể tự khóa tài khoản của mình.");
+        String why = reason == null ? "" : reason.strip();
+        if (why.isEmpty()) throw new IllegalArgumentException("Vui lòng nhập lý do khóa.");
+        if (why.length() > 255) throw new IllegalArgumentException("Lý do khóa tối đa 255 ký tự.");
+        if (days != null && (days < 1 || days > 3650)) throw new IllegalArgumentException("Thời hạn khóa không hợp lệ.");
+        user.setLockedUntil(days == null ? User.PERMANENT : LocalDateTime.now().plusDays(days));
+        user.setLockReason(why);
+        return userRepository.save(user);
+    }
+
+    public User unlockUser(String userId) {
+        User user = getUser(userId);
+        user.setLockedUntil(null);
+        user.setLockReason(null);
         return userRepository.save(user);
     }
 
@@ -114,6 +157,14 @@ public class UserService {
         pushDeviceRepository.deleteAll(pushDeviceRepository.findByUser_Id(userId));
         // Mã đặt lại mật khẩu (F9) cũng chỉ thuộc user này
         passwordResetCodeRepository.deleteByUserId(userId);
+        // Đánh giá, hộp thư, báo cáo đã gửi (GM2, GM4, GM11)
+        ratingRepository.deleteByUserId(userId);
+        noticeRepository.deleteByUserId(userId);
+        reportRepository.deleteByReporterId(userId);
+        // Thanh toán: lượt mở khóa xóa theo tài khoản; giao dịch giữ lại để đối soát (còn tên đăng nhập)
+        entityManager.createQuery("delete from ChapterUnlock u where u.user.id = :id").setParameter("id", userId).executeUpdate();
+        entityManager.createQuery("delete from CheckIn c where c.user.id = :id").setParameter("id", userId).executeUpdate();
+        entityManager.createQuery("update CoinTransaction t set t.user = null where t.user.id = :id").setParameter("id", userId).executeUpdate();
         userRepository.delete(user);
         // Ảnh đại diện và ảnh bìa chỉ thuộc user này: xóa file sau khi xóa user thành công (Q11)
         for (String image : new String[]{user.getAvatarImage(), user.getCoverImage()}) {

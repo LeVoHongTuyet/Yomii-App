@@ -48,6 +48,27 @@
                             <option value="false" th:selected="${createForm.published == false}">Bản nháp</option>
                         </select>
                     </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="createChapterScheduledAt">Hẹn giờ đăng <span class="text-secondary fw-normal">(không bắt buộc)</span></label>
+                        <input class="form-control" id="createChapterScheduledAt" name="scheduledAt" type="datetime-local"
+                               th:value="${createForm.scheduledAt == null ? '' : #temporals.format(createForm.scheduledAt, 'yyyy-MM-dd''T''HH:mm')}">
+                        <div class="form-text">Chọn giờ thì chương lưu dạng nháp và tự đăng đúng giờ đó, người theo dõi nhận thông báo như thường.</div>
+                    </div>
+                    <fieldset class="mb-3 border rounded-3 p-3">
+                        <legend class="visually-hidden">Đọc sớm</legend>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" role="switch" id="createChapterEarly" name="earlyAccess" value="true" th:checked="${createForm.earlyAccess == true}">
+                            <label class="form-check-label fw-semibold" for="createChapterEarly">Đọc sớm có trả xu</label>
+                        </div>
+                        <div class="form-text mb-2">Ai muốn đọc ngay thì trả 50 xu (giá chung mọi chương); tới ngày mở miễn phí thì mọi người đọc được. 5 chương đầu của truyện luôn miễn phí.</div>
+                        <div class="row g-2">
+                            <div class="col-7">
+                                <label class="form-label small" for="createChapterFreeAt">Mở miễn phí lúc</label>
+                                <input class="form-control" id="createChapterFreeAt" name="freeAt" type="datetime-local"
+                                       th:value="${createForm.freeAt == null ? '' : #temporals.format(createForm.freeAt, 'yyyy-MM-dd''T''HH:mm')}">
+                            </div>
+                        </div>
+                    </fieldset>
             </div>
             <div class="modal-footer" data-chapter-main>
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>

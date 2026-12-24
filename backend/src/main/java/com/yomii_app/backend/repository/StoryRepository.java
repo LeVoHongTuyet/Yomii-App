@@ -23,6 +23,16 @@ public interface StoryRepository extends JpaRepository<Story, Long>,
     @org.springframework.data.jpa.repository.Modifying
     @Query("update Story s set s.viewCount = coalesce(s.viewCount, 0) + 1 where s.id = :id")
     void increaseViewCount(@Param("id") Long id);
+
+    // Lượt xem theo ngày cho bảng xếp hạng (GM3)
+    @org.springframework.data.jpa.repository.Modifying
+    @Query(value = "insert into story_view_day (story_id, view_day, views) values (:id, :day, 1) "
+            + "on duplicate key update views = views + 1", nativeQuery = true)
+    void addDailyView(@Param("id") Long id, @Param("day") java.time.LocalDate day);
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("delete from StoryViewDay d where d.story.id = :id")
+    void deleteDailyViews(@Param("id") Long id);
     List<Story> findBySlug(String slug);
     // Serialize chapter numbering changes for the same story.
     @Lock(LockModeType.PESSIMISTIC_WRITE)

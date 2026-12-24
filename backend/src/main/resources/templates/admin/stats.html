@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Thống kê')}"></head>
+<body>
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+  <aside th:replace="~{fragments/sidebar :: sidebar('stats')}"></aside>
+  <div class="workspace">
+    <header th:replace="~{fragments/header :: header('Thống kê', null, null)}"></header>
+    <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
+        <div>
+          <h1 class="h4 page-heading fw-bold mb-1">Thống kê</h1>
+          <p class="text-secondary small mb-0" th:text="|Số liệu ${rangeText}. Doanh thu là tiền nạp xu qua VNPay đã thành công.|"></p>
+        </div>
+        <nav class="btn-group" aria-label="Chọn khoảng thời gian">
+          <a class="btn" th:classappend="${period == 'day' ? 'btn-primary' : 'btn-light border'}" th:attr="aria-current=${period == 'day' ? 'page' : null}" th:href="@{/admin/stats(period='day')}">Theo ngày</a>
+          <a class="btn" th:classappend="${period == 'week' ? 'btn-primary' : 'btn-light border'}" th:attr="aria-current=${period == 'week' ? 'page' : null}" th:href="@{/admin/stats(period='week')}">Theo tuần</a>
+          <a class="btn" th:classappend="${period == 'month' ? 'btn-primary' : 'btn-light border'}" th:attr="aria-current=${period == 'month' ? 'page' : null}" th:href="@{/admin/stats(period='month')}">Theo tháng</a>
+        </nav>
+      </div>
+
+      <div class="row g-3">
+        <section class="col-lg-6" th:each="s : ${series}" th:attr="aria-labelledby=|stat-${s.key}|">
+          <div class="card h-100"><div class="card-body">
+            <div class="d-flex align-items-center gap-3 mb-2">
+              <span class="stat-icon" th:classappend="${s.tone}"><i class="bi" th:classappend="${s.icon}" aria-hidden="true"></i></span>
+              <div>
+                <h2 class="h6 fw-semibold mb-0" th:id="|stat-${s.key}|" th:text="${s.title}"></h2>
+                <div class="stat-value" th:text="${#numbers.formatInteger(s.total, 1, 'POINT')}"></div>
+              </div>
+            </div>
+            <div class="bar-chart" role="img" th:attr="aria-label=|${s.title}: biểu đồ cột ${rangeText}, tổng ${s.total}|">
+              <div class="bar" th:each="b : ${s.bars}" th:title="|${b.label}: ${b.value}|">
+                <span class="bar-value" th:if="${b.value > 0}" th:text="${s.key == 'revenue' and b.value >= 1000 ? (b.value / 1000) + 'K' : b.value}"></span>
+                <span class="bar-fill" th:classappend="${b.value == 0 ? 'zero' : ''}" th:style="|height:${b.percent}%|"></span>
+              </div>
+            </div>
+            <div class="bar-labels" aria-hidden="true"><span th:each="b : ${s.bars}" th:text="${b.label}"></span></div>
+            <details class="mt-3 small">
+              <summary class="text-secondary">Xem bảng số liệu</summary>
+              <table class="table table-sm mt-2 mb-0">
+                <caption class="visually-hidden" th:text="${s.title}"></caption>
+                <thead><tr><th scope="col" th:text="${period == 'day' ? 'Ngày' : (period == 'week' ? 'Tuần bắt đầu' : 'Tháng')}"></th><th scope="col" class="text-end">Số lượng</th></tr></thead>
+                <tbody><tr th:each="b : ${s.bars}"><td th:text="${b.label}"></td><td class="text-end" th:text="${b.value}"></td></tr></tbody>
+              </table>
+            </details>
+          </div></div>
+        </section>
+      </div>
+      <p class="small text-secondary mt-3 mb-0">Lượt xem theo ngày được đếm từ 22/12/2026; người dùng tạo trước khi có ngày tạo tài khoản không nằm trong số người dùng mới.</p>
+      <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

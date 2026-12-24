@@ -12,6 +12,15 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
 public class UserController {
+    // Tên vai trò hiện trong trang quản trị (GA7)
+    public static final java.util.Map<String, String> ROLE_NAMES = new java.util.LinkedHashMap<>(java.util.Map.of());
+    static {
+        ROLE_NAMES.put(User.USER, "Người đọc");
+        ROLE_NAMES.put(User.MODERATOR, "Kiểm duyệt viên");
+        ROLE_NAMES.put(User.EDITOR, "Biên tập viên");
+        ROLE_NAMES.put(User.ADMIN, "Quản trị viên");
+    }
+
     @Autowired
     private UserService userService;
 
@@ -20,6 +29,7 @@ public class UserController {
     public String getUsers(Model model) {
         model.addAttribute("today", java.time.LocalDate.now());
         model.addAttribute("users", userService.getUsers());
+        model.addAttribute("roleNames", ROLE_NAMES);
 
         return "admin/users/index";
     }
@@ -53,6 +63,47 @@ public class UserController {
         request.setPassword(null);
         model.addAttribute("openModal", "editUser" + userId);
         return getUsers(model);
+    }
+
+    // Khóa tài khoản (GA3): duration là số ngày, "forever" = khóa vĩnh viễn
+    @PostMapping("/admin/users/{userId}/lock")
+    public String lockUser(@PathVariable("userId") String userId, @RequestParam("duration") String duration,
+                           @RequestParam(value = "reason", required = false) String reason,
+                           java.security.Principal principal, RedirectAttributes redirect) {
+        try {
+            Integer days = "forever".equals(duration) ? null : Integer.valueOf(duration);
+            User user = userService.lockUser(userId, days, reason, principal.getName());
+            redirect.addFlashAttribute("successMessage", "Đã khóa " + user.getUsername()
+                    + (days == null ? " vĩnh viễn." : " trong " + days + " ngày."));
+        } catch (NumberFormatException e) {
+            redirect.addFlashAttribute("formError", "Thời hạn khóa không hợp lệ.");
+        } catch (IllegalArgumentException e) {
+            redirect.addFlashAttribute("formError", e.getMessage());
+        }
+        return "redirect:/admin/users";
+    }
+
+    @PostMapping("/admin/users/{userId}/unlock")
+    public String unlockUser(@PathVariable("userId") String userId, RedirectAttributes redirect) {
+        try {
+            redirect.addFlashAttribute("successMessage", "Đã mở khóa " + userService.unlockUser(userId).getUsername() + ".");
+        } catch (IllegalArgumentException e) {
+            redirect.addFlashAttribute("formError", e.getMessage());
+        }
+        return "redirect:/admin/users";
+    }
+
+    // Đổi vai trò (GA7)
+    @PostMapping("/admin/users/{userId}/role")
+    public String changeRole(@PathVariable("userId") String userId, @RequestParam("role") String role,
+                             java.security.Principal principal, RedirectAttributes redirect) {
+        try {
+            User user = userService.changeRole(userId, role, principal.getName());
+            redirect.addFlashAttribute("successMessage", "Đã đổi vai trò của " + user.getUsername() + ".");
+        } catch (IllegalArgumentException e) {
+            redirect.addFlashAttribute("formError", e.getMessage());
+        }
+        return "redirect:/admin/users";
     }
 
     //xóa mềm

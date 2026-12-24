@@ -1,0 +1,136 @@
+package com.yomii_app.backend.payment;
+
+import com.yomii_app.backend.entity.CoinPack;
+import com.yomii_app.backend.entity.CoinTransaction;
+import com.yomii_app.backend.entity.User;
+import jakarta.persistence.EntityManager;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+// API ví xu cho app: số dư và gói (TT1), nạp (TT2), mở khóa chương (TT3), lịch sử (TT4), IPN của VNPay
+@RestController
+@RequestMapping("/api/v1")
+public class WalletApiController {
+    static final Set<String> TYPES = Set.of(CoinTransaction.TOPUP, CoinTransaction.UNLOCK, CoinTransaction.ADJUST,
+            CoinTransaction.CHECKIN);
+
+    public record PackItem(Long id, String name, long price, int coins) {}
+    public record Wallet(long coins, boolean canTopUp, List<PackItem> packs) {}
+    public record TopupRequest(Long packId, String appReturn) {}
+    public record TxnItem(Long id, String type, String status, long coins, Long balanceAfter, Long amount,
+                          String txnRef, String title, String note, LocalDateTime createdAt, LocalDateTime completedAt,
+                          Long storyId, Long chapterId) {}
+
+    private final WalletService wallet;
+    private final CheckInService checkIns;
+    private final EntityManager entities;
+
+    public WalletApiController(WalletService wallet, CheckInService checkIns, EntityManager entities) {
+        this.wallet = wallet;
+        this.checkIns = checkIns;
+        this.entities = entities;
+    }
+
+    // GM10: điểm danh nhận xu
+    @GetMapping("/wallet/checkin")
+    public CheckInService.Status checkInStatus(Authentication authentication) {
+        user(authentication);
+        return checkIns.status(authentication.getName(), CheckInService.today());
+    }
+
+    @PostMapping("/wallet/checkin")
+    public CheckInService.Result checkIn(Authentication authentication) {
+        return checkIns.checkIn(authentication.getName(), CheckInService.today());
+    }
+
+    @GetMapping("/wallet")
+    @Transactional(readOnly = true)
+    public Wallet wallet(Authentication authentication) {
+        User user = user(authentication);
+        return new Wallet(user.getCoins(), wallet.gatewayReady(), wallet.activePacks().stream().map(WalletApiController::pack).toList());
+    }
+
+    @PostMapping("/wallet/topups")
+    public WalletService.Checkout topup(Authentication authentication, @RequestBody TopupRequest body,
+                                        HttpServletRequest request) {
+        // Trình duyệt trên máy người dùng quay về đúng địa chỉ app đang gọi API
+        String returnUrl = ServletUriComponentsBuilder.fromCurrentContextPath().path("/payment/vnpay-return").toUriString();
+        return wallet.startTopup(authentication.getName(), body == null ? null : body.packId(),
+                body == null ? null : body.appReturn(), returnUrl, request.getRemoteAddr());
+    }
+
+    @GetMapping("/wallet/topups/{txnRef}")
+    @Transactional(readOnly = true)
+    public TxnItem topupStatus(Authentication authentication, @PathVariable String txnRef) {
+        return entities.createQuery("select t from CoinTransaction t where t.txnRef = :ref and t.user.id = :user",
+                        CoinTransaction.class).setParameter("ref", txnRef).setParameter("user", authentication.getName())
+                .getResultStream().findFirst().map(WalletApiController::item)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy giao dịch."));
+    }
+
+    @GetMapping("/wallet/transactions")
+    @Transactional(readOnly = true)
+    public List<TxnItem> transactions(Authentication authentication, @RequestParam(required = false) String type) {
+        String kind = type == null || type.isBlank() ? null : type.strip().toUpperCase();
+        if (kind != null && !TYPES.contains(kind)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Loại giao dịch không hợp lệ.");
+        return entities.createQuery("""
+                        select t from CoinTransaction t left join fetch t.chapter c left join fetch c.story
+                        where t.user.id = :user and (:type is null or t.type = :type)
+                        order by t.createAt desc, t.id desc""", CoinTransaction.class)
+                .setParameter("user", authentication.getName()).setParameter("type", kind)
+                .setMaxResults(200).getResultList().stream().map(WalletApiController::item).toList();
+    }
+
+    @PostMapping("/chapters/{id}/unlock")
+    public WalletService.UnlockResult unlock(Authentication authentication, @PathVariable Long id) {
+        return wallet.unlock(authentication.getName(), id);
+    }
+
+    // IPN: máy chủ VNPay gọi thẳng (cần địa chỉ công khai, cấu hình ở trang merchant). Trả mã theo tài liệu VNPay.
+    @GetMapping("/payments/vnpay/ipn")
+    public Map<String, String> ipn(@RequestParam Map<String, String> fields) {
+        var result = wallet.confirm(fields);
+        return switch (result.result()) {
+            case OK -> Map.of("RspCode", "00", "Message", "Confirm Success");
+            case ALREADY -> Map.of("RspCode", "02", "Message", "Order already confirmed");
+            case BAD_AMOUNT -> Map.of("RspCode", "04", "Message", "Invalid amount");
+            case NOT_FOUND -> Map.of("RspCode", "01", "Message", "Order not found");
+            case BAD_SIGNATURE -> Map.of("RspCode", "97", "Message", "Invalid signature");
+        };
+    }
+
+    static PackItem pack(CoinPack p) {
+        return new PackItem(p.getId(), p.getName(), p.getPrice(), p.getCoins());
+    }
+
+    static TxnItem item(CoinTransaction t) {
+        String title = switch (t.getType()) {
+            case CoinTransaction.TOPUP -> "Nạp xu · " + (t.getPackName() == null ? "VNPay" : t.getPackName());
+            case CoinTransaction.UNLOCK -> "Mở khóa " + (t.getChapterLabel() == null ? "chương" : t.getChapterLabel());
+            case CoinTransaction.CHECKIN -> "Điểm danh hằng ngày";
+            default -> t.getCoins() >= 0 ? "Được cộng xu" : "Bị trừ xu";
+        };
+        var chapter = t.getChapter();
+        return new TxnItem(t.getId(), t.getType(), t.getStatus(), t.getCoins(), t.getBalanceAfter(), t.getAmount(),
+                t.getTxnRef(), title, t.getNote(), t.getCreateAt(), t.getCompletedAt(),
+                chapter == null ? null : chapter.getStory().getId(), chapter == null ? null : chapter.getId());
+    }
+
+    private User user(Authentication authentication) {
+        User user = entities.find(User.class, authentication.getName());
+        if (user == null || user.getDeletedAt() != null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Phiên đăng nhập không còn hợp lệ.");
+        }
+        return user;
+    }
+}

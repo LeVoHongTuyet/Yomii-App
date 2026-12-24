@@ -15,14 +15,19 @@ import org.springframework.scheduling.annotation.Scheduled;
 public class NewChapterScheduler {
     private static final Logger log = LoggerFactory.getLogger(NewChapterScheduler.class);
     private final NewChapterService service;
+    private final com.yomii_app.backend.service.ChapterScheduleService schedule;
 
-    public NewChapterScheduler(NewChapterService service) {
+    public NewChapterScheduler(NewChapterService service, com.yomii_app.backend.service.ChapterScheduleService schedule) {
         this.service = service;
+        this.schedule = schedule;
     }
 
     @Scheduled(initialDelayString = "${app.push.initial-delay-ms:30000}", fixedDelayString = "${app.push.delay-ms:60000}")
     public void run() {
         try {
+            // Đăng các chương hẹn giờ đã tới giờ (GA5) trước, để báo luôn trong lượt này
+            int published = schedule.publishDue();
+            if (published > 0) log.info("Đã đăng {} chương hẹn giờ", published);
             int sent = service.notifyPending();
             if (sent > 0) log.info("Đã gửi {} thông báo chương mới", sent);
         } catch (RuntimeException e) {

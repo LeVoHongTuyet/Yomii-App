@@ -113,4 +113,58 @@ public class User {
     public void setDeletedAt(LocalDateTime deletedAt) {
         this.deletedAt = deletedAt;
     }
+
+    // Vai trò trong trang quản trị (GA7). USER là người đọc, không vào được trang quản trị.
+    public static final String ADMIN = "ADMIN";
+    public static final String EDITOR = "EDITOR";
+    public static final String MODERATOR = "MODERATOR";
+    public static final String USER = "USER";
+
+    public boolean isStaff() {
+        return ADMIN.equals(role) || EDITOR.equals(role) || MODERATOR.equals(role);
+    }
+
+    // Ngày tạo tài khoản, dùng cho thống kê (GA1). Tài khoản tạo trước khi có cột này để trống.
+    // Cho phép trống vì bảng user đã có dữ liệu (@CreationTimestamp sẽ tạo cột NOT NULL và thêm cột thất bại)
+    @Column(updatable = false)
+    private LocalDateTime createAt;
+
+    @PrePersist
+    void stampCreateAt() {
+        if (createAt == null) createAt = LocalDateTime.now();
+    }
+
+    public LocalDateTime getCreateAt() { return createAt; }
+
+    // Ví xu (TT1). Cột mới nên cho phép trống; trống = 0 xu
+    private Long coins;
+
+    public long getCoins() { return coins == null ? 0 : coins; }
+    public void setCoins(long coins) { this.coins = coins; }
+
+    // Khóa tài khoản (GA3): khóa đến lockedUntil; khóa hẳn thì lockedUntil = PERMANENT
+    public static final LocalDateTime PERMANENT = LocalDateTime.of(9999, 12, 31, 0, 0);
+    private LocalDateTime lockedUntil;
+    @Column(length = 255)
+    private String lockReason;
+
+    public LocalDateTime getLockedUntil() { return lockedUntil; }
+    public void setLockedUntil(LocalDateTime lockedUntil) { this.lockedUntil = lockedUntil; }
+    public String getLockReason() { return lockReason; }
+    public void setLockReason(String lockReason) { this.lockReason = lockReason; }
+
+    public boolean isLocked() {
+        return lockedUntil != null && lockedUntil.isAfter(LocalDateTime.now());
+    }
+
+    public boolean isLockedForever() {
+        return lockedUntil != null && !lockedUntil.isBefore(PERMANENT);
+    }
+
+    // Câu báo cho người bị khóa khi đăng nhập
+    public String lockMessage() {
+        String until = isLockedForever() ? "Tài khoản đã bị khóa vĩnh viễn."
+                : "Tài khoản bị khóa đến " + lockedUntil.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy")) + ".";
+        return lockReason == null || lockReason.isBlank() ? until : until + " Lý do: " + lockReason;
+    }
 }

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kết quả thanh toán · Yomii</title>
+  <style>
+    body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#fbf5ff;color:#27005d;display:flex;min-height:100vh;align-items:center;justify-content:center}
+    main{background:#fff;border-radius:20px;padding:32px 28px;max-width:380px;width:calc(100% - 40px);text-align:center;box-shadow:0 10px 30px #27005d14}
+    .icon{font-size:48px;line-height:1}
+    h1{font-size:22px;margin:12px 0 8px}
+    p{color:#5b4a6b;line-height:1.5;margin:0 0 6px}
+    .btn{display:block;margin-top:18px;padding:14px 18px;border-radius:26px;background:#8200d9;color:#fff;font-weight:800;text-decoration:none;font-size:17px}
+  </style>
+</head>
+<body>
+<main>
+  <div class="icon" aria-hidden="true" th:text="${status == 'SUCCESS' ? '✅' : '⚠️'}"></div>
+  <h1 th:text="${status == 'SUCCESS' ? 'Nạp xu thành công' : (status == 'INVALID' ? 'Không xác nhận được giao dịch' : 'Thanh toán chưa thành công')}"></h1>
+  <p th:if="${txn != null and status == 'SUCCESS'}" th:text="|+${txn.coins} xu đã vào ví của bạn.|"></p>
+  <p th:if="${txn != null}" th:text="|Mã giao dịch: ${txn.txnRef}|"></p>
+  <a class="btn" th:if="${appLink != null}" th:href="${appLink}">Quay lại Yomii</a>
+  <p th:if="${appLink == null}">Bạn có thể đóng trang này và quay lại app Yomii.</p>
+</main>
+<script th:if="${appLink != null}" th:inline="javascript">
+  // Thử tự về app; trình duyệt chặn thì người dùng bấm nút
+  setTimeout(function () { location.href = /*[[${appLink}]]*/ ''; }, 300);
+</script>
+</body>
+</html>

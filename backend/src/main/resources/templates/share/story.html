@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|${story.title} · Yomii|">Yomii</title>
+    <meta property="og:type" content="book">
+    <meta property="og:site_name" content="Yomii">
+    <meta property="og:title" th:content="${story.title}">
+    <meta property="og:description" th:content="${summary != '' ? summary : 'Đọc truyện trên Yomii'}">
+    <meta property="og:url" th:content="${pageUrl}">
+    <meta property="og:image" th:if="${cover != null}" th:content="${cover}">
+    <meta name="description" th:content="${summary}">
+    <style>
+        body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #fff9f5; color: #30152f; }
+        main { max-width: 520px; margin: 0 auto; padding: 32px 20px 48px; text-align: center; }
+        .brand { color: #8200d9; font-weight: 800; font-size: 22px; letter-spacing: .5px; }
+        img { width: 180px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 16px; margin: 24px auto 16px; display: block; box-shadow: 0 10px 30px #48093926; }
+        h1 { font-size: 24px; margin: 0 0 6px; }
+        .author { color: #85627c; margin: 0 0 18px; }
+        .summary { text-align: left; line-height: 1.6; color: #524959; white-space: pre-line; }
+        .open { display: inline-block; margin-top: 24px; padding: 14px 28px; border-radius: 999px; background: #8200d9; color: #fff; font-weight: 700; text-decoration: none; }
+        .hint { color: #85627c; font-size: 14px; margin-top: 14px; }
+    </style>
+</head>
+<body>
+<main>
+    <div class="brand">yomii~</div>
+    <img th:if="${cover != null}" th:src="${cover}" th:alt="|Ảnh bìa ${story.title}|">
+    <h1 th:text="${story.title}">Tên truyện</h1>
+    <p class="author" th:if="${story.authorName != null}" th:text="${story.authorName}">Tác giả</p>
+    <p class="summary" th:if="${summary != ''}" th:text="${summary}"></p>
+    <a class="open" th:href="${appLink}">Mở trong app Yomii</a>
+    <p class="hint">Nếu nút không mở được, hãy cài app Yomii rồi bấm lại đường dẫn này.</p>
+</main>
+<script th:inline="javascript">
+    // Thử mở app ngay; máy chưa cài app thì vẫn ở lại trang này
+    if (/Android|iPhone|iPad/i.test(navigator.userAgent)) window.location.href = /*[[${appLink}]]*/ 'yomii://';
+</script>
+</body>
+</html>

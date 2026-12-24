@@ -55,18 +55,29 @@ public class ReadingApiController {
     @GetMapping("/stories/{id}/comments")
     public List<ReadingApiService.ReaderComment> comments(@PathVariable Long id,
                                                           @RequestParam(defaultValue = "0") int page,
-                                                          @RequestParam(defaultValue = "5") int size) {
-        return reading.recentComments(id, page, size);
+                                                          @RequestParam(defaultValue = "5") int size,
+                                                          org.springframework.security.core.Authentication authentication) {
+        String viewer = authentication == null
+                || authentication instanceof org.springframework.security.authentication.AnonymousAuthenticationToken
+                ? null : authentication.getName();
+        return reading.recentComments(id, page, size, viewer);
     }
 
     @GetMapping("/stories/{id}/chapters")
-    public List<ChapterItem> chapters(@PathVariable Long id) {
-        return reading.chapters(id);
+    public List<ChapterItem> chapters(@PathVariable Long id, org.springframework.security.core.Authentication authentication) {
+        return reading.chapters(id, viewer(authentication));
     }
 
     @GetMapping("/chapters/{id}")
-    public ChapterContent chapter(@PathVariable Long id) {
-        return reading.read(id);
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public ChapterContent chapter(@PathVariable Long id, org.springframework.security.core.Authentication authentication) {
+        return reading.read(id, viewer(authentication));
+    }
+
+    static String viewer(org.springframework.security.core.Authentication authentication) {
+        return authentication == null
+                || authentication instanceof org.springframework.security.authentication.AnonymousAuthenticationToken
+                ? null : authentication.getName();
     }
 
     @PostMapping("/chapters/{id}/view")

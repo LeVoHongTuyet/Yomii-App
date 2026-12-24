@@ -9,6 +9,23 @@ public class ChapterCreationRequest {
     private String title;
     private Long chapterNumber;
     private Boolean isPublished;
+
+    // Hẹn giờ đăng (GA5): ô datetime-local gửi dạng 2026-12-24T20:00
+    @org.springframework.format.annotation.DateTimeFormat(pattern = "yyyy-MM-dd'T'HH:mm")
+    private java.time.LocalDateTime scheduledAt;
+
+    // Đọc sớm (TT5)
+    private Boolean earlyAccess;
+    @org.springframework.format.annotation.DateTimeFormat(pattern = "yyyy-MM-dd'T'HH:mm")
+    private java.time.LocalDateTime freeAt;
+
+    public Boolean getEarlyAccess() { return earlyAccess; }
+    public void setEarlyAccess(Boolean earlyAccess) { this.earlyAccess = earlyAccess; }
+    public java.time.LocalDateTime getFreeAt() { return freeAt; }
+    public void setFreeAt(java.time.LocalDateTime freeAt) { this.freeAt = freeAt; }
+
+    public java.time.LocalDateTime getScheduledAt() { return scheduledAt; }
+    public void setScheduledAt(java.time.LocalDateTime scheduledAt) { this.scheduledAt = scheduledAt; }
     // Người quản trị đã xác nhận thêm chương vào truyện đã hoàn thành
     private Boolean confirmCompleted;
     // Thêm chương vào truyện đã hoàn thành thì chuyển truyện về Đang cập nhật

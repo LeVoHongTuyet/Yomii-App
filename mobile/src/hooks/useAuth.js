@@ -11,6 +11,7 @@ export const PUSH_TOKEN_KEY = 'yomii.pushToken';
 const PROFILE_KEY = 'yomii_profile';
 const RETRY_MS = 15000;
 const AuthContext = createContext(null);
+const needLogin = () => Promise.reject(Object.assign(new Error('Vui lòng đăng nhập.'), { status: 401 }));
 
 // Giữ trạng thái đăng nhập cho cả app, token lưu trong SecureStore
 export function AuthProvider({ children }) {
@@ -23,7 +24,17 @@ export function AuthProvider({ children }) {
   const version = useRef(0); // tăng mỗi khi phiên hoặc hồ sơ đổi, để bỏ kết quả kiểm tra cũ
   const checking = useRef(false);
   const restored = useRef(null); // hồ sơ đang hiện lấy từ máy; null thì phải cập nhật lại màn hình
+  // Gán ngay khi render để các màn đọc chương gọi API kèm token (TT3)
+  api.setReaderToken(token);
   const getActivity = useCallback(() => (token ? api.getActivity(token) : Promise.resolve(null)), [token]);
+  // Ví xu (TT1–TT4); chưa đăng nhập thì báo lỗi để màn hình mời đăng nhập
+  const getWallet = useCallback(() => (token ? api.getWallet(token) : needLogin()), [token]);
+  const startTopup = useCallback((packId, appReturn) => (token ? api.startTopup(token, packId, appReturn) : needLogin()), [token]);
+  const getTopup = useCallback((txnRef) => (token ? api.getTopup(token, txnRef) : needLogin()), [token]);
+  const getTransactions = useCallback((type) => (token ? api.getTransactions(token, type) : needLogin()), [token]);
+  const unlockChapter = useCallback((id) => (token ? api.unlockChapter(token, id) : needLogin()), [token]);
+  const getCheckIn = useCallback(() => (token ? api.getCheckIn(token) : needLogin()), [token]);
+  const checkIn = useCallback(() => (token ? api.checkIn(token) : needLogin()), [token]);
   const getNewChapters = useCallback((since) => (
     token ? api.getNewChapters(token, since) : Promise.resolve([])
   ), [token]);
@@ -31,6 +42,11 @@ export function AuthProvider({ children }) {
     if (!token) return Promise.resolve();
     return enabled ? api.registerPushDevice(token, pushToken) : api.unregisterPushDevice(token, pushToken);
   }, [token]);
+  // Các API dưới đây dùng token khi có; chưa đăng nhập vẫn gọi được phần công khai
+  const getRating = useCallback((id) => api.getRating(token, id), [token]);
+  const getComments = useCallback((id, page, size) => api.getComments(id, page, size, token), [token]);
+  const getUnreadNotices = useCallback(() => (token ? api.getUnreadNotices(token) : Promise.resolve(0)), [token]);
+  const getNotices = useCallback(() => (token ? api.getNotices(token) : Promise.resolve({ unread: 0, items: [] })), [token]);
   const recordChapterView = useCallback((id) => (
     token ? api.recordChapterView(token, id) : Promise.resolve()
   ), [token]);
@@ -152,6 +168,24 @@ export function AuthProvider({ children }) {
     return withToken((t) => api.setFavorite(t, id, enabled));
   }
 
+  function rateStory(id, score) {
+    return withToken((t) => (score ? api.rateStory(t, id, score) : api.unrateStory(t, id)));
+  }
+
+  function reportContent(report) {
+    return withToken((t) => api.reportContent(t, report));
+  }
+
+  function readNotices() {
+    return withToken((t) => api.readNotices(t));
+  }
+
+  // GM1: xóa tài khoản xong thì đăng xuất trên máy
+  async function deleteAccount(password) {
+    await withToken((t) => api.deleteAccount(t, password));
+    await logout();
+  }
+
   function postComment(id, content) {
     return withToken((t) => api.postComment(t, id, content));
   }
@@ -200,7 +234,8 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider
       value={{ user, ready, sessionError, retrySession, login, register, logout, updateProfile, setProfileImage, changePassword, resetPassword, getActivity,
-        setFavorite, recordChapterView, postComment, deleteComment, exchangeLibrary, clearServerVisits, getNewChapters, setPushDevice }}
+        setFavorite, recordChapterView, postComment, deleteComment, exchangeLibrary, clearServerVisits, getNewChapters, setPushDevice,
+        getRating, getComments, rateStory, getWallet, startTopup, getTopup, getTransactions, unlockChapter, getCheckIn, checkIn, reportContent, getNotices, getUnreadNotices, readNotices, deleteAccount }}
     >
       {children}
     </AuthContext.Provider>

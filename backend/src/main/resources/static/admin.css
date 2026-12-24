@@ -121,3 +121,13 @@ form[data-chapter-content] textarea[name="content"]{min-height:12rem;line-height
 .image-preview-new{margin-bottom:.75rem}
 .image-preview-new img{margin-bottom:0;border-color:#c5a0df;box-shadow:0 0 0 3px #9400ff1a}
 .trash-empty{width:56px;height:56px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#f2f4f7;color:#98a2b3;font-size:1.5rem}
+/* Biểu đồ cột ở trang Thống kê (GA1) */
+.bar-chart{display:flex;align-items:flex-end;gap:4px;height:150px;padding-top:1.2rem}
+.bar-chart .bar{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
+.bar-chart .bar-fill{width:100%;max-width:34px;border-radius:5px 5px 0 0;background:linear-gradient(180deg,#b04dff,var(--y-accent))}
+.bar-chart .bar-fill.zero{background:#e7eaf0;height:2px!important}
+.bar-chart .bar-value{font-size:.68rem;color:#667085;line-height:1;margin-bottom:3px}
+.bar-labels{display:flex;gap:4px;margin-top:.35rem}
+.bar-labels span{flex:1;min-width:0;text-align:center;font-size:.66rem;color:#98a2b3;overflow:hidden;white-space:nowrap}
+.tone-purple{background:#f4ebff;color:#6941c6}
+.tone-blue{background:#eff8ff;color:#175cd3}

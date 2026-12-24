@@ -210,11 +210,49 @@ public class ReadingApiService {
     }
 
     public List<ChapterItem> chapters(Long storyId) {
+        return chapters(storyId, null);
+    }
+
+    // viewerId: người đang xem; chương đọc sớm họ đã mở thì không còn khóa (TT3)
+    public List<ChapterItem> chapters(Long storyId, String viewerId) {
         visibleStory(storyId);
-        return chapters.findPublishedChapterItems(storyId);
+        var rows = chapters.findPublishedChapterItems(storyId);
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        java.util.Set<Long> opened = viewerId == null ? java.util.Set.of() : unlockedChapterIds(viewerId, storyId);
+        return rows.stream().map(r -> {
+            boolean paid = com.yomii_app.backend.entity.Chapter.paidNow(r.number(), r.earlyAccess(), r.freeAt(), now);
+            return new ChapterItem(r.id(), r.number(), r.title(), r.createdAt(),
+                    paid ? com.yomii_app.backend.entity.Chapter.UNLOCK_PRICE : null, paid ? r.freeAt() : null, paid && !opened.contains(r.id()));
+        }).toList();
+    }
+
+    private java.util.Set<Long> unlockedChapterIds(String viewerId, Long storyId) {
+        return new java.util.HashSet<>(entities.createQuery("""
+                select u.chapter.id from ChapterUnlock u where u.user.id = :user and u.chapter.story.id = :story
+                """, Long.class).setParameter("user", viewerId).setParameter("story", storyId).getResultList());
+    }
+
+    public boolean unlocked(String viewerId, Long chapterId) {
+        return viewerId != null && !entities.createQuery(
+                        "select u.id from ChapterUnlock u where u.user.id = :user and u.chapter.id = :chapter", Long.class)
+                .setParameter("user", viewerId).setParameter("chapter", chapterId).setMaxResults(1).getResultList().isEmpty();
+    }
+
+    // Chương người đọc thấy được (đã đăng, truyện còn hiện)
+    public Chapter visibleChapter(Long chapterId) {
+        Chapter chapter = chapters.findById(chapterId)
+                .filter(this::visible)
+                .orElseThrow(() -> notFound("Không tìm thấy chương."));
+        visibleStory(chapter.getStory().getId());
+        return chapter;
     }
 
     public ChapterContent read(Long chapterId) {
+        return read(chapterId, null);
+    }
+
+    // Chương đọc sớm chưa mở: không gửi nội dung, chỉ gửi giá và ngày mở miễn phí (TT3)
+    public ChapterContent read(Long chapterId, String viewerId) {
         Chapter chapter = chapters.findById(chapterId)
                 .filter(this::visible)
                 .orElseThrow(() -> notFound("Không tìm thấy chương."));
@@ -222,14 +260,17 @@ public class ReadingApiService {
         List<Long> order = chapters.findPublishedChapterIds(story.getId());
         int index = order.indexOf(chapter.getId());
         boolean novel = "NOVEL".equals(story.getType());
-        List<PageImage> images = novel ? List.of()
+        boolean paid = chapter.isPaidNow();
+        boolean locked = paid && !unlocked(viewerId, chapterId);
+        List<PageImage> images = novel || locked ? List.of()
                 : pages.findByChapter_IdAndDeletedAtIsNullOrderByPageNumberAsc(chapterId).stream()
                 .map(this::pageImage)
                 .toList();
         return new ChapterContent(chapter.getId(), story.getId(), story.getType(),
-                chapter.getChapterNumber(), chapter.getTitle(), novel ? chapter.getContent() : null, images,
+                chapter.getChapterNumber(), chapter.getTitle(), novel && !locked ? chapter.getContent() : null, images,
                 index > 0 ? order.get(index - 1) : null,
-                index >= 0 && index < order.size() - 1 ? order.get(index + 1) : null);
+                index >= 0 && index < order.size() - 1 ? order.get(index + 1) : null,
+                locked, paid ? com.yomii_app.backend.entity.Chapter.UNLOCK_PRICE : null, paid ? chapter.getFreeAt() : null);
     }
 
     private PageImage pageImage(ChapterPage page) {
@@ -252,43 +293,51 @@ public class ReadingApiService {
             }
         });
         stories.increaseViewCount(storyId);
+        stories.addDailyView(storyId, java.time.LocalDate.now());
     }
 
     @jakarta.persistence.PersistenceContext
     private jakarta.persistence.EntityManager entities;
 
     // name: họ tên người viết (trống thì dùng username). avatar: địa chỉ đầy đủ hoặc null.
+    // hidden = bình luận đã bị admin ẩn; chỉ người viết thấy (GA4)
     public record ReaderComment(Long id, String username, String name, String avatar, String content,
-                                java.time.LocalDateTime createdAt) {}
+                                java.time.LocalDateTime createdAt, boolean hidden) {}
 
     public ReaderComment readerComment(com.yomii_app.backend.entity.Comment comment) {
         var user = comment.getUser();
         return readerComment(comment.getId(), user.getUsername(), user.getLastName(), user.getFirstName(),
-                user.getAvatarImage(), comment.getContent(), comment.getCreateAt());
+                user.getAvatarImage(), comment.getContent(), comment.getCreateAt(), !Boolean.TRUE.equals(comment.getStatus()));
     }
 
     private ReaderComment readerComment(Long id, String username, String lastName, String firstName, String avatar,
-                                        String content, java.time.LocalDateTime createdAt) {
+                                        String content, java.time.LocalDateTime createdAt, boolean hidden) {
         String name = java.util.stream.Stream.of(lastName, firstName)
                 .filter(part -> part != null && !part.isBlank()).map(String::strip)
                 .collect(java.util.stream.Collectors.joining(" "));
-        return new ReaderComment(id, username, name.isEmpty() ? username : name, absolute(avatar), content, createdAt);
+        return new ReaderComment(id, username, name.isEmpty() ? username : name, absolute(avatar), content, createdAt, hidden);
     }
 
     // Mới nhất trước, chia trang để app tải thêm. size giới hạn 1–50.
     public List<ReaderComment> recentComments(Long id, int page, int size) {
+        return recentComments(id, page, size, null);
+    }
+
+    // viewerId: người đang xem; bình luận bị ẩn của chính họ vẫn hiện kèm hidden = true (GA4)
+    public List<ReaderComment> recentComments(Long id, int page, int size, String viewerId) {
         visibleStory(id);
         int limit = Math.clamp(size, 1, 50);
         int first = (int) Math.min((long) Math.max(page, 0) * limit, Integer.MAX_VALUE);
         return entities.createQuery("""
-                select c.id, u.username, u.lastName, u.firstName, u.avatarImage, c.content, c.createAt
+                select c.id, u.username, u.lastName, u.firstName, u.avatarImage, c.content, c.createAt, c.status
                 from Comment c join c.user u
-                where c.story.id = :id and c.deletedAt is null and c.status = true and u.deletedAt is null
+                where c.story.id = :id and c.deletedAt is null and u.deletedAt is null
+                  and (c.status = true or u.id = :viewer)
                 order by c.createAt desc, c.id desc
-                """, Object[].class).setParameter("id", id)
+                """, Object[].class).setParameter("id", id).setParameter("viewer", viewerId == null ? "" : viewerId)
                 .setFirstResult(first).setMaxResults(limit).getResultList().stream()
                 .map(r -> readerComment((Long) r[0], (String) r[1], (String) r[2], (String) r[3], (String) r[4],
-                        (String) r[5], (java.time.LocalDateTime) r[6]))
+                        (String) r[5], (java.time.LocalDateTime) r[6], !Boolean.TRUE.equals(r[7])))
                 .toList();
     }
 
@@ -307,6 +356,10 @@ public class ReadingApiService {
         return new CategoryItem(category.getId(), category.getName(), category.getSlug(), category.getDescription());
     }
 
+    public StoryItem storyItem(Story story) {
+        return item(story);
+    }
+
     private StoryItem item(Story story) {
         var active = story.getCategories().stream()
                 .filter(c -> c.getDeletedAt() == null && Boolean.TRUE.equals(c.getStatus()))
@@ -317,6 +370,10 @@ public class ReadingApiService {
     }
 
     // Trả địa chỉ đầy đủ để app tải ảnh trực tiếp
+    public String absoluteUrl(String url) {
+        return absolute(url);
+    }
+
     private String absolute(String url) {
         if (url == null || url.isBlank()) return null;
         if (!url.startsWith("/")) return url;

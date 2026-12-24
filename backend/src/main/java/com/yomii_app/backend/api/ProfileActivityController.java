@@ -142,7 +142,8 @@ public class ProfileActivityController {
     }
 
     public record FavoriteItem(Long storyId, String title, String author) {}
-    public record CommentItem(Long storyId, String title, String content) {}
+    // hidden: bình luận bị admin ẩn, người khác không thấy (GA4)
+    public record CommentItem(Long commentId, Long storyId, String title, String content, boolean hidden) {}
     public record Activity(List<FavoriteItem> favorites, List<CommentItem> comments) {}
 
     @GetMapping("/api/v1/profile/activity")
@@ -156,8 +157,9 @@ public class ProfileActivityController {
                 order by f.createAt desc
                 """, FavoriteItem.class).setParameter("id", id).getResultList();
         var comments = entities.createQuery("""
-                select s.id, s.title, c.content from Comment c join c.story s
-                where c.user.id = :id and c.deletedAt is null and c.status = true
+                select c.id, s.id, s.title, c.content, case when c.status = true then false else true end
+                from Comment c join c.story s
+                where c.user.id = :id and c.deletedAt is null
                   and s.deletedAt is null and s.isPublished = true
                 order by c.createAt desc
                 """, CommentItem.class).setParameter("id", id).getResultList();

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Nhật ký thao tác')}"></head>
+<body>
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+  <aside th:replace="~{fragments/sidebar :: sidebar('audit')}"></aside>
+  <div class="workspace">
+    <header th:replace="~{fragments/header :: header('Nhật ký thao tác', null, null)}"></header>
+    <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+      <div class="mb-4">
+        <h1 class="h4 page-heading fw-bold mb-1">Nhật ký thao tác</h1>
+        <p class="text-secondary small mb-0">Ai thêm, sửa, xóa, khôi phục gì trong trang quản trị và lúc nào. Hiện 500 thao tác gần nhất.</p>
+      </div>
+      <section class="card" data-list-filter="Tìm theo người làm, thao tác hoặc đối tượng..." data-page-size="20" aria-label="Nhật ký thao tác">
+        <div class="card-body border-bottom d-flex flex-wrap align-items-center gap-2 list-toolbar" data-list-toolbar></div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0 story-table">
+            <caption class="visually-hidden">Nhật ký thao tác</caption>
+            <thead><tr><th scope="col">Thời gian</th><th scope="col">Người làm</th><th scope="col">Thao tác</th><th scope="col">Đối tượng</th></tr></thead>
+            <tbody>
+            <tr th:each="log : ${logs}">
+              <td class="text-nowrap small" th:text="${#temporals.format(log.createAt, 'HH:mm:ss dd/MM/yyyy')}"></td>
+              <td class="fw-semibold" th:text="${log.actor}"></td>
+              <td><span class="badge rounded-pill"
+                        th:classappend="${log.action == 'Xóa hẳn' ? 'badge-soft-danger' : (log.action == 'Thêm' or log.action == 'Gửi' ? 'badge-soft-success' : 'badge-soft-primary')}"
+                        th:text="${log.action}"></span></td>
+              <td>
+                <span class="text-secondary small" th:text="${log.targetType}"></span>
+                <div th:text="${log.targetLabel != null ? log.targetLabel : (log.targetId != null ? '#' + log.targetId : '—')}"></div>
+              </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(logs)}">
+              <td colspan="4" class="text-center text-secondary py-5"><i class="bi bi-inbox fs-3 d-block mb-2" aria-hidden="true"></i>Chưa có thao tác nào được ghi.</td>
+            </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="px-3 py-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-2" data-list-footer>
+          <span class="small text-secondary" th:text="|${#lists.size(logs)} thao tác|"></span>
+        </div>
+      </section>
+      <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+<script th:src="@{/js/list-filter.js}" defer></script>
+</body>
+</html>

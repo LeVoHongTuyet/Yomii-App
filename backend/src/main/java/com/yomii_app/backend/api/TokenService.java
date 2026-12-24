@@ -69,6 +69,8 @@ public class TokenService implements Converter<Jwt, AbstractAuthenticationToken>
                 .filter(u -> u.getDeletedAt() == null)
                 .filter(u -> fingerprint(u).equals(jwt.getClaimAsString("pv")))
                 .orElseThrow(() -> new InvalidBearerTokenException("Token không còn hiệu lực."));
+        // Tài khoản bị khóa (GA3) thì mọi yêu cầu cần đăng nhập đều bị từ chối, kể cả bình luận
+        if (user.isLocked()) throw new InvalidBearerTokenException(user.lockMessage());
         return new JwtAuthenticationToken(jwt, List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole())));
     }
 

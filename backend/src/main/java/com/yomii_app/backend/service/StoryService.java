@@ -39,6 +39,9 @@ import java.util.LinkedHashSet;
 
 @Service
 public class StoryService {
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
+
     @Autowired
     private StoryRepository storyRepository;
 
@@ -333,6 +336,15 @@ public class StoryService {
         List<ChapterPage> pages = chapterPageRepository.findByChapter_Story_Id(storyId);
         readingHistoryRepository.deleteAll(readingHistoryRepository.findByStory_Id(storyId));
         favoriteRepository.deleteAll(favoriteRepository.findByStory_Id(storyId));
+        // Báo cáo, đánh giá, lượt xem theo ngày chỉ thuộc truyện này (GM2–GM4)
+        entityManager.createQuery("delete from Report r where r.story.id = :id").setParameter("id", storyId).executeUpdate();
+        entityManager.createQuery("delete from Rating r where r.story.id = :id").setParameter("id", storyId).executeUpdate();
+        entityManager.createQuery("delete from Banner b where b.story.id = :id").setParameter("id", storyId).executeUpdate();
+        // Thanh toán: lượt mở khóa đi theo chương; giao dịch giữ lại để đối soát
+        entityManager.createQuery("delete from ChapterUnlock u where u.chapter.story.id = :id").setParameter("id", storyId).executeUpdate();
+        entityManager.createQuery("update CoinTransaction t set t.chapter = null where t.chapter.id in (select c.id from Chapter c where c.story.id = :id)").setParameter("id", storyId).executeUpdate();
+        entityManager.createQuery("update Announcement a set a.story = null where a.story.id = :id").setParameter("id", storyId).executeUpdate();
+        storyRepository.deleteDailyViews(storyId);
         commentRepository.deleteAll(commentRepository.findByStory_Id(storyId));
         chapterPageRepository.deleteAll(pages);
         chapterRepository.deleteAll(chapterRepository.findByStory_Id(storyId));

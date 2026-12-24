@@ -40,3 +40,11 @@ app:
     brevo-url: ${YOMII_BREVO_URL:https://api.brevo.com/v3/smtp/email}
     sender-email: ${YOMII_MAIL_SENDER_EMAIL:}
     sender-name: ${YOMII_MAIL_SENDER_NAME:Yomii}
+  vnpay:
+    # Nạp xu qua VNPay sandbox (https://sandbox.vnpayment.vn/apis/). Key để trong backend/.env, không commit.
+    # Thiếu key thì nút nạp xu báo chưa cấu hình cổng thanh toán.
+    tmn-code: ${YOMII_VNPAY_TMN_CODE:}
+    hash-secret: ${YOMII_VNPAY_HASH_SECRET:}
+    pay-url: ${YOMII_VNPAY_PAY_URL:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+    # Link thanh toán còn hiệu lực bao nhiêu phút
+    timeout-minutes: ${YOMII_VNPAY_TIMEOUT_MINUTES:15}

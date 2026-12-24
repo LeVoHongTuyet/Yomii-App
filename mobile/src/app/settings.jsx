@@ -245,6 +245,11 @@ function Main() {
           />
         </View>
 
+        <Text style={st.section}>Vùng nguy hiểm</Text>
+        <View style={st.group}>
+          <Row last icon="trash-outline" title="Xóa tài khoản" onPress={() => router.push('/delete-account')} />
+        </View>
+
         <Pressable accessibilityRole="button" onPress={confirmLogout} style={st.logout}>
           <Ionicons name="log-out-outline" size={26} color={tc('#d3264f')} />
           <Text style={{ color: tc('#d3264f'), fontSize: 19, fontWeight: '800' }}>Đăng xuất</Text>

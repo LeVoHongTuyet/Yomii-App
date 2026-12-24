@@ -8,7 +8,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Status from '../../components/Status';
 import { Details, Showcase, ink, paper, purple } from '../../components/StoryShowcase';
-import { getChapters, getStory } from '../../data/api';
+import { getChapters, getStory, storyShareUrl } from '../../data/api';
+import ReportSheet from '../../components/ReportSheet';
+import { downloadChapters, useDownloadIndex } from '../../hooks/useDownloads';
+import { isDownloaded } from '../../services/downloads';
+import { freeAtText } from '../../services/wallet';
 import { useAuth } from '../../hooks/useAuth';
 import { useHistory, useHistoryKey, rememberVisit, syncLibrary } from '../../hooks/useHistory';
 import { loadMarked } from '../../hooks/useNarration';
@@ -20,12 +24,13 @@ import { c as tc, themed } from '../../hooks/useTheme';
 const row = { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 };
 const hit = { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' };
 
-function Toolbar({ story, compact }) {
+function Toolbar({ story, compact, download }) {
   const { top } = useSafeAreaInsets();
+  const [reporting, setReporting] = useState(null);
   const color = compact ? tc(ink) : tc('#fff');
   const back = () => router.canGoBack() ? router.back() : router.replace('/');
   const share = () => Share.share({
-    message: [story.title, story.authorName, 'yomii://story/' + story.id].filter(Boolean).join('\n'),
+    message: [story.title, story.authorName, storyShareUrl(story.id)].filter(Boolean).join('\n'),
   }).catch(e => Alert.alert('Không thể chia sẻ', e.message));
   return (
     <View style={[row, { paddingTop: top, paddingHorizontal: 6, backgroundColor: compact ? tc(paper) : 'transparent' }]}>
@@ -35,9 +40,18 @@ function Toolbar({ story, compact }) {
       <Text numberOfLines={1} style={{ flex: 1, fontSize: compact ? 17 : 24, fontWeight: '900', color, textAlign: compact ? 'left' : 'center' }}>
         {compact ? story?.title || 'Chi tiết truyện' : 'Yomii'}
       </Text>
+      {story && download && <Pressable accessibilityRole="button" accessibilityLabel={download.label} style={hit}
+        disabled={download.busy} onPress={download.onPress}>
+        <Ionicons name={download.icon} size={24} color={color} style={{ opacity: download.busy ? 0.5 : 1 }} />
+      </Pressable>}
+      {story && <Pressable accessibilityRole="button" accessibilityLabel="Báo cáo truyện" style={hit}
+        onPress={() => setReporting({ type: 'STORY', id: story.id, label: story.title })}>
+        <Ionicons name="flag-outline" size={22} color={color} />
+      </Pressable>}
       {story && <Pressable accessibilityRole="button" accessibilityLabel="Chia sẻ truyện" style={hit} onPress={share}>
         <Ionicons name="arrow-redo" size={24} color={color} />
       </Pressable>}
+      {story && <ReportSheet target={reporting} onClose={() => setReporting(null)} />}
     </View>
   );
 }
@@ -122,6 +136,43 @@ function StoryPage({ detail, chapters }) {
     return () => { live = false; };
   }, [readerId, story.id]));
   const read = useReadChapters(historyKey, story.id);
+  // GM6: tải các chương về máy để đọc offline
+  const [downloads, reloadDownloads] = useDownloadIndex();
+  const [progress, setProgress] = useState(null);
+  // Chương đọc sớm còn khóa không tải được (server không trả nội dung)
+  const loadable = chapters.filter(c => !c.locked);
+  const missingIds = loadable.filter(c => !isDownloaded(downloads, story.id, c.id)).map(c => c.id);
+  const allSaved = loadable.length > 0 && missingIds.length === 0;
+  const busyDownload = !!progress && !progress.done;
+  function startDownload() {
+    const lockedCount = chapters.length - loadable.length;
+    Alert.alert('Tải truyện để đọc offline?', `Tải ${missingIds.length} chương còn thiếu của "${story.title}" vào máy.`
+      + (lockedCount ? ` ${lockedCount} chương đọc sớm chưa mở khóa sẽ được bỏ qua.` : '')
+      + (story.type === 'COMIC' ? ' Truyện tranh có nhiều ảnh, nên dùng Wi-Fi.' : ''), [
+      { text: 'Hủy', style: 'cancel' },
+      { text: 'Tải về', onPress: async () => {
+        try {
+          await downloadChapters(story, loadable.map(c => c.id), (done, total) =>
+            setProgress({ text: `Đang tải ${done}/${total} chương…`, icon: 'cloud-download-outline' }));
+          setProgress({ text: 'Đã tải xong, đọc được khi không có mạng', icon: 'cloud-done-outline', done: true });
+        } catch (e) {
+          setProgress(null);
+          Alert.alert('Tải chưa xong', 'Các chương đã tải vẫn được giữ. Thử lại khi mạng ổn định.');
+          console.warn('Tải offline lỗi', e);
+        } finally {
+          reloadDownloads();
+        }
+      } },
+    ]);
+  }
+  useEffect(() => {
+    if (!progress?.done) return undefined;
+    const timer = setTimeout(() => setProgress(null), 2500);
+    return () => clearTimeout(timer);
+  }, [progress]);
+  const download = !loadable.length ? null : allSaved
+    ? { icon: 'cloud-done-outline', label: 'Đã tải hết chương, xem trong Truyện đã tải', onPress: () => router.push('/downloads') }
+    : { icon: 'cloud-download-outline', label: 'Tải truyện để đọc offline', onPress: startDownload, busy: busyDownload };
   const [query, setQuery] = useState('');
   const [compact, setCompact] = useState(false);
   const [showChapters, setShowChapters] = useState(false);
@@ -202,12 +253,16 @@ function StoryPage({ detail, chapters }) {
     const done = read.has(String(item.id));
     return (
       <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={() => open(item)}
-        accessibilityLabel={`Chương ${item.number}${item.title ? ': ' + item.title : ''}${selected ? ', đang đọc' : done ? ', đã đọc' : ''}${flagged ? ', đã đánh dấu' : ''}`} style={[row, { padding: 17, gap: 10, backgroundColor: selected ? tc('#f6eaff') : tc(paper), borderBottomWidth: 1, borderColor: tc('#f1e2eb') }]}>
+        accessibilityLabel={`Chương ${item.number}${item.title ? ': ' + item.title : ''}${item.locked ? `, đọc sớm ${item.price} xu, miễn phí lúc ${freeAtText(item.freeAt)}` : ''}${selected ? ', đang đọc' : done ? ', đã đọc' : ''}${flagged ? ', đã đánh dấu' : ''}`} style={[row, { padding: 17, gap: 10, backgroundColor: selected ? tc('#f6eaff') : tc(paper), borderBottomWidth: 1, borderColor: tc('#f1e2eb') }]}>
         <Ionicons name={selected ? 'book' : done ? 'checkmark-circle' : 'book-outline'} size={20} color={done && !selected ? tc('#2e9d6a') : tc(purple)} />
         <Text style={{ flex: 1, color: selected ? tc(purple) : done ? tc('#8a6d86') : tc(ink), lineHeight: 22, fontSize: 16, fontWeight: '600' }}>
           Chương {item.number}{item.title ? ': ' + item.title : ''}
         </Text>
         {flagged && <Ionicons name="bookmark" size={19} color={tc('#e0436e')} />}
+        {item.locked && <View style={[row, { gap: 4, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 12, backgroundColor: tc('#fff1d6') }]}>
+          <Ionicons name="lock-closed" size={13} color={tc('#9a5b00')} />
+          <Text style={{ color: tc('#9a5b00'), fontWeight: '800', fontSize: 13 }}>{item.price} xu</Text>
+        </View>}
         <Ionicons name="chevron-forward" size={19} color={tc('#996b96')} />
       </Pressable>
     );
@@ -223,7 +278,14 @@ function StoryPage({ detail, chapters }) {
         {!!story.coverImage && <Image source={{ uri: story.coverImage }} blurRadius={4} style={StyleSheet.absoluteFill} />}
         <LinearGradient colors={[tc('#210d43db'), tc('#45247840'), tc('#451450e6')]} style={StyleSheet.absoluteFill} />
       </Animated.View>
-      <Toolbar story={story} compact={compact} />
+      <Toolbar story={story} compact={compact} download={download} />
+      {!!progress && <View pointerEvents="none" accessibilityLiveRegion="polite"
+        style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(12, bottom) + 84, alignItems: 'center' }}>
+        <View style={[row, { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 22, backgroundColor: tc(ink), elevation: 4 }]}>
+          <Ionicons name={progress.icon} size={18} color={tc(paper)} />
+          <Text style={{ color: tc(paper), fontWeight: '700' }}>{progress.text}</Text>
+        </View>
+      </View>}
       <Animated.FlatList ref={list} data={rows} renderItem={render} stickyHeaderIndices={[1]}
         keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior="never"
@@ -251,13 +313,25 @@ export default function StoryDetail() {
   const { id } = useLocalSearchParams();
   const fetcher = useCallback(() => Promise.all([getStory(id), getChapters(id)]), [id]);
   const { data, error, loading, reload } = useLoad(fetcher);
+  // TT3: chương đọc sớm khóa hay mở tùy người đọc; tải lại danh sách (không chớp màn hình)
+  // khi đăng nhập/đăng xuất hoặc quay về từ màn đọc sau khi mở khóa
+  const { user } = useAuth();
+  const viewer = user?.username ?? null;
+  const [fresh, setFresh] = useState(null);
+  useFocusEffect(useCallback(() => {
+    if (!data) return undefined;
+    let live = true;
+    getChapters(id).then(list => { if (live) setFresh({ id, viewer, list }); }).catch(() => {});
+    return () => { live = false; };
+  }, [data, id, viewer]));
   if (loading || error) return (
     <View style={{ flex: 1, backgroundColor: tc(paper) }}>
       <Toolbar compact />
       <Status error={error} onRetry={reload} />
     </View>
   );
-  return <StoryPage key={id} detail={data[0]} chapters={data[1]} />;
+  const chapters = fresh?.id === id && fresh.viewer === viewer ? fresh.list : data[1];
+  return <StoryPage key={id} detail={data[0]} chapters={chapters} />;
 }
 
 const styles = themed(() => StyleSheet.create({

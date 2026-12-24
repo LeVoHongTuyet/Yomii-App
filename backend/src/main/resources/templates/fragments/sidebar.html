@@ -1,25 +1,45 @@
 <!DOCTYPE html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <body>
 <aside th:fragment="sidebar(activePage)" class="sidebar offcanvas-lg offcanvas-start" id="adminSidebar" tabindex="-1" aria-labelledby="brandName">
     <div class="d-flex align-items-center gap-3 p-4">
       <span class="avatar rounded-3 bg-white bg-opacity-10 fs-4"><i class="bi bi-book-half" aria-hidden="true"></i></span>
-      <div><a class="text-white text-decoration-none fs-3 fw-bold" th:href="@{/admin/dashboard}" id="brandName">yomii~</a><div class="small text-white-50">Admin</div></div>
+      <div><a class="text-white text-decoration-none fs-3 fw-bold" th:href="@{/admin/dashboard}" id="brandName">yomii~</a>
+        <div class="small text-white-50"
+             th:text="${#authorization == null or #authorization.expression('hasRole(''ADMIN'')') ? 'Quản trị viên' : (#authorization.expression('hasRole(''EDITOR'')') ? 'Biên tập viên' : 'Kiểm duyệt viên')}">Admin</div></div>
       <button class="btn-close btn-close-white d-lg-none ms-auto" type="button" data-bs-dismiss="offcanvas" data-bs-target="#adminSidebar" aria-label="Đóng điều hướng"></button>
     </div>
     <div class="offcanvas-body d-flex flex-column px-3 pb-3">
+      <!-- Mỗi vai trò chỉ thấy mục mình được dùng (GA7) -->
       <nav class="nav flex-column gap-1 w-100" aria-label="Quản trị">
-        <div class="sidebar-label px-3 mb-2">QUẢN LÝ</div>
+        <div class="sidebar-label px-3 mb-2">TỔNG QUAN</div>
         <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'dashboard' ? 'active' : ''}" th:attr="aria-current=${activePage == 'dashboard' ? 'page' : null}" th:href="@{/admin/dashboard}"><i class="bi bi-grid-1x2" aria-hidden="true"></i> Dashboard</a>
+        <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'stats' ? 'active' : ''}" th:attr="aria-current=${activePage == 'stats' ? 'page' : null}" th:href="@{/admin/stats}"><i class="bi bi-graph-up" aria-hidden="true"></i> Thống kê</a>
+        <th:block sec:authorize="hasAnyRole('ADMIN','EDITOR')">
+        <div class="sidebar-label px-3 mt-3 mb-2">NỘI DUNG</div>
         <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'stories' ? 'active' : ''}" th:attr="aria-current=${activePage == 'stories' ? 'page' : null}" th:href="@{/admin/stories}"><i class="bi bi-journal-richtext" aria-hidden="true"></i> Truyện</a>
         <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'chapters' ? 'active' : ''}" th:attr="aria-current=${activePage == 'chapters' ? 'page' : null}" th:href="@{/admin/chapters}"><i class="bi bi-collection" aria-hidden="true"></i> Chương truyện</a>
         <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'pages' ? 'active' : ''}" th:attr="aria-current=${activePage == 'pages' ? 'page' : null}" th:href="@{/admin/pages}"><i class="bi bi-file-earmark-image" aria-hidden="true"></i> Trang truyện</a>
         <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'categories' ? 'active' : ''}" th:attr="aria-current=${activePage == 'categories' ? 'page' : null}" th:href="@{/admin/categories}"><i class="bi bi-tags" aria-hidden="true"></i> Thể loại</a>
-        <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'users' ? 'active' : ''}" th:attr="aria-current=${activePage == 'users' ? 'page' : null}" th:href="@{/admin/users}"><i class="bi bi-people" aria-hidden="true"></i> Người dùng</a>
+        <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'banners' ? 'active' : ''}" th:attr="aria-current=${activePage == 'banners' ? 'page' : null}" th:href="@{/admin/banners}"><i class="bi bi-images" aria-hidden="true"></i> Banner trang chủ</a>
+        </th:block>
+        <th:block sec:authorize="hasAnyRole('ADMIN','MODERATOR')">
+        <div class="sidebar-label px-3 mt-3 mb-2">CỘNG ĐỒNG</div>
         <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'comments' ? 'active' : ''}" th:attr="aria-current=${activePage == 'comments' ? 'page' : null}" th:href="@{/admin/comments}"><i class="bi bi-chat-square-text" aria-hidden="true"></i> Bình luận</a>
-          <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'favorites' ? 'active' : ''}" th:attr="aria-current=${activePage == 'favorites' ? 'page' : null}" th:href="@{/admin/favorites}"><i class="bi bi-heart" aria-hidden="true"></i> Yêu thích</a>
-                <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'reading-histories' ? 'active' : ''}" th:attr="aria-current=${activePage == 'reading-histories' ? 'page' : null}" th:href="@{/admin/reading-histories}"><i class="bi bi-clock-history" aria-hidden="true"></i> Lịch sử đọc</a>
-            </nav>
+        <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'reports' ? 'active' : ''}" th:attr="aria-current=${activePage == 'reports' ? 'page' : null}" th:href="@{/admin/reports}"><i class="bi bi-flag" aria-hidden="true"></i> Báo cáo vi phạm</a>
+        </th:block>
+        <th:block sec:authorize="hasRole('ADMIN')">
+        <div class="sidebar-label px-3 mt-3 mb-2">NGƯỜI DÙNG</div>
+        <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'users' ? 'active' : ''}" th:attr="aria-current=${activePage == 'users' ? 'page' : null}" th:href="@{/admin/users}"><i class="bi bi-people" aria-hidden="true"></i> Người dùng</a>
+        <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'favorites' ? 'active' : ''}" th:attr="aria-current=${activePage == 'favorites' ? 'page' : null}" th:href="@{/admin/favorites}"><i class="bi bi-heart" aria-hidden="true"></i> Yêu thích</a>
+        <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'reading-histories' ? 'active' : ''}" th:attr="aria-current=${activePage == 'reading-histories' ? 'page' : null}" th:href="@{/admin/reading-histories}"><i class="bi bi-clock-history" aria-hidden="true"></i> Lịch sử đọc</a>
+        <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'announcements' ? 'active' : ''}" th:attr="aria-current=${activePage == 'announcements' ? 'page' : null}" th:href="@{/admin/announcements}"><i class="bi bi-megaphone" aria-hidden="true"></i> Gửi thông báo</a>
+        <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'audit' ? 'active' : ''}" th:attr="aria-current=${activePage == 'audit' ? 'page' : null}" th:href="@{/admin/audit}"><i class="bi bi-journal-text" aria-hidden="true"></i> Nhật ký thao tác</a>
+        <div class="sidebar-label px-3 mt-3 mb-2">THANH TOÁN</div>
+        <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'transactions' ? 'active' : ''}" th:attr="aria-current=${activePage == 'transactions' ? 'page' : null}" th:href="@{/admin/transactions}"><i class="bi bi-receipt" aria-hidden="true"></i> Giao dịch xu</a>
+        <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'coin-packs' ? 'active' : ''}" th:attr="aria-current=${activePage == 'coin-packs' ? 'page' : null}" th:href="@{/admin/coin-packs}"><i class="bi bi-coin" aria-hidden="true"></i> Gói xu</a>
+        </th:block>
+      </nav>
     </div>
   </aside>
 </body>

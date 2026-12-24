@@ -40,7 +40,8 @@
         }
       ],
       "expo-asset",
-      "expo-notifications"
+      "expo-notifications",
+      "expo-web-browser"
     ],
     "scheme": "yomii"
   }

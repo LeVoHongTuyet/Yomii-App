@@ -14,7 +14,10 @@
           <h1 class="h4 page-heading fw-bold mb-1">Dashboard</h1>
           <p class="text-secondary small mb-0">Tổng quan nội dung và hoạt động của người đọc.</p>
         </div>
-        <a class="btn btn-primary" th:href="@{/admin/stories}"><i class="bi bi-journal-richtext" aria-hidden="true"></i><span class="ms-1">Quản lý truyện</span></a>
+        <div class="d-flex gap-2">
+          <a class="btn btn-light bg-white border" th:href="@{/admin/stats}"><i class="bi bi-graph-up" aria-hidden="true"></i><span class="ms-1">Xem thống kê</span></a>
+          <a class="btn btn-primary" th:href="@{/admin/stories}"><i class="bi bi-journal-richtext" aria-hidden="true"></i><span class="ms-1">Quản lý truyện</span></a>
+        </div>
       </div>
 
       <section class="row g-3 mb-4" aria-label="Tổng quan">

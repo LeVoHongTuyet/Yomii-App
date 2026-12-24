@@ -1,0 +1,134 @@
+package com.yomii_app.backend.controller;
+
+import jakarta.persistence.EntityManager;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+
+// Thống kê (GA1): người dùng mới, lượt xem, truyện mới, chương mới theo ngày, tuần, tháng.
+// Doanh thu thêm sau khi có thanh toán.
+@Controller
+public class StatsController {
+    public record Bar(String label, long value, int percent) {}
+    public record Series(String key, String title, String icon, String tone, long total, List<Bar> bars) {}
+
+    private final EntityManager entities;
+
+    public StatsController(EntityManager entities) {
+        this.entities = entities;
+    }
+
+    @GetMapping({"/admin/stats", "/admin/stats.html"})
+    public String stats(@RequestParam(defaultValue = "day") String period, Model model) {
+        if (!List.of("day", "week", "month").contains(period)) period = "day";
+        List<LocalDate> starts = buckets(period, LocalDate.now());
+        LocalDate first = starts.getFirst();
+        Function<LocalDate, LocalDate> bucketOf = bucketFunction(period);
+
+        List<LocalDateTime> users = entities.createQuery(
+                "select u.createAt from User u where u.createAt >= :from and u.deletedAt is null", LocalDateTime.class)
+                .setParameter("from", first.atStartOfDay()).getResultList();
+        List<LocalDateTime> stories = entities.createQuery(
+                "select s.createAt from Story s where s.createAt >= :from and s.deletedAt is null", LocalDateTime.class)
+                .setParameter("from", first.atStartOfDay()).getResultList();
+        List<LocalDateTime> chapters = entities.createQuery("""
+                select c.publishedAt from Chapter c where c.publishedAt >= :from and c.deletedAt is null
+                  and c.isPublished = true
+                """, LocalDateTime.class).setParameter("from", first.atStartOfDay()).getResultList();
+        List<Object[]> views = entities.createQuery(
+                "select v.day, sum(v.views) from StoryViewDay v where v.day >= :from group by v.day", Object[].class)
+                .setParameter("from", first).getResultList();
+
+        // Doanh thu (TT2): tiền nạp xu thành công, tính theo lúc VNPay xác nhận
+        List<Object[]> paid = entities.createQuery("""
+                select t.completedAt, t.amount from CoinTransaction t
+                where t.type = 'TOPUP' and t.status = 'SUCCESS' and t.completedAt >= :from""", Object[].class)
+                .setParameter("from", first.atStartOfDay()).getResultList();
+        Map<LocalDate, Long> revenue = empty(starts);
+        for (Object[] row : paid) {
+            if (row[0] != null && row[1] != null) {
+                revenue.computeIfPresent(bucketOf.apply(((LocalDateTime) row[0]).toLocalDate()), (k, v) -> v + ((Number) row[1]).longValue());
+            }
+        }
+
+        Map<LocalDate, Long> viewTotals = empty(starts);
+        for (Object[] row : views) viewTotals.merge(bucketOf.apply((LocalDate) row[0]), ((Number) row[1]).longValue(), Long::sum);
+
+        model.addAttribute("period", period);
+        model.addAttribute("series", List.of(
+                series("views", "Lượt xem", "bi-eye", "tone-orange", viewTotals, period),
+                series("users", "Người dùng mới", "bi-person-plus", "tone-green", count(starts, users, bucketOf), period),
+                series("stories", "Truyện mới", "bi-journal-plus", "tone-purple", count(starts, stories, bucketOf), period),
+                series("chapters", "Chương mới đăng", "bi-collection", "tone-blue", count(starts, chapters, bucketOf), period),
+                series("revenue", "Doanh thu nạp xu (đ)", "bi-cash-coin", "tone-green", revenue, period)));
+        model.addAttribute("rangeText", switch (period) {
+            case "week" -> "12 tuần gần nhất";
+            case "month" -> "12 tháng gần nhất";
+            default -> "14 ngày gần nhất";
+        });
+        return "admin/stats";
+    }
+
+    // Ngày bắt đầu của từng cột, cũ trước mới sau
+    static List<LocalDate> buckets(String period, LocalDate today) {
+        List<LocalDate> list = new ArrayList<>();
+        switch (period) {
+            case "week" -> {
+                LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+                for (int i = 11; i >= 0; i--) list.add(monday.minusWeeks(i));
+            }
+            case "month" -> {
+                LocalDate firstDay = today.withDayOfMonth(1);
+                for (int i = 11; i >= 0; i--) list.add(firstDay.minusMonths(i));
+            }
+            default -> {
+                for (int i = 13; i >= 0; i--) list.add(today.minusDays(i));
+            }
+        }
+        return list;
+    }
+
+    static Function<LocalDate, LocalDate> bucketFunction(String period) {
+        return switch (period) {
+            case "week" -> d -> d.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+            case "month" -> d -> d.withDayOfMonth(1);
+            default -> d -> d;
+        };
+    }
+
+    private static Map<LocalDate, Long> empty(List<LocalDate> starts) {
+        Map<LocalDate, Long> map = new LinkedHashMap<>();
+        starts.forEach(s -> map.put(s, 0L));
+        return map;
+    }
+
+    private static Map<LocalDate, Long> count(List<LocalDate> starts, List<LocalDateTime> times,
+                                              Function<LocalDate, LocalDate> bucketOf) {
+        Map<LocalDate, Long> map = empty(starts);
+        for (LocalDateTime time : times) {
+            if (time != null) map.computeIfPresent(bucketOf.apply(time.toLocalDate()), (k, v) -> v + 1);
+        }
+        return map;
+    }
+
+    private static Series series(String key, String title, String icon, String tone, Map<LocalDate, Long> values, String period) {
+        long max = values.values().stream().mapToLong(Long::longValue).max().orElse(0);
+        DateTimeFormatter format = DateTimeFormatter.ofPattern("month".equals(period) ? "MM/yy" : "dd/MM");
+        List<Bar> bars = new ArrayList<>();
+        values.forEach((day, value) -> bars.add(new Bar(day.format(format), value,
+                max == 0 ? 0 : (int) Math.max(value > 0 ? 3 : 0, Math.round(value * 100.0 / max)))));
+        return new Series(key, title, icon, tone, values.values().stream().mapToLong(Long::longValue).sum(), bars);
+    }
+}

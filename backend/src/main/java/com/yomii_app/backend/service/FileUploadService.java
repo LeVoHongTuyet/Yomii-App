@@ -101,7 +101,7 @@ public class FileUploadService {
     }
 
     public String saveImage(MultipartFile file, String folder) {
-        if (!folder.matches("covers|pages|avatars|backgrounds")) {
+        if (!folder.matches("covers|pages|avatars|backgrounds|banners")) {
             throw new IllegalArgumentException("Thư mục ảnh không hợp lệ.");
         }
         String extension = validateImage(file);

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Giao dịch xu')}"></head>
+<body>
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+  <aside th:replace="~{fragments/sidebar :: sidebar('transactions')}"></aside>
+  <div class="workspace">
+    <header th:replace="~{fragments/header :: header('Giao dịch xu', null, null)}"></header>
+    <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div>
+          <h1 class="h4 page-heading fw-bold mb-1">Giao dịch xu</h1>
+          <p class="text-secondary small mb-0">Nạp xu qua VNPay, mở khóa chương đọc sớm và cộng/trừ xu thủ công. Lọc để đối soát với VNPay.</p>
+        </div>
+        <div class="d-flex gap-2">
+          <a class="btn btn-light bg-white border"
+             th:href="@{/admin/export/transactions.csv(user=${filter.user},type=${filter.type},status=${filter.status},from=${filter.from},to=${filter.to})}"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i><span class="ms-1">Xuất Excel</span></a>
+          <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#adjustCoins"><i class="bi bi-plus-slash-minus" aria-hidden="true"></i><span class="ms-1">Cộng/trừ xu</span></button>
+        </div>
+      </div>
+      <div class="alert alert-warning" role="status" th:if="${!gatewayReady}">Chưa cấu hình key VNPay (YOMII_VNPAY_TMN_CODE, YOMII_VNPAY_HASH_SECRET) nên người dùng chưa nạp xu được.</div>
+      <div class="alert alert-success" role="status" th:if="${successMessage != null}" th:text="${successMessage}"></div>
+      <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
+
+      <form class="card mb-3" method="get" th:action="@{/admin/transactions}" aria-label="Lọc giao dịch">
+        <div class="card-body row g-2 align-items-end">
+          <div class="col-md-3">
+            <label class="form-label small" for="filterUser">Người dùng</label>
+            <input class="form-control" id="filterUser" name="user" th:value="${filter.user}" placeholder="Tên đăng nhập">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label small" for="filterType">Loại</label>
+            <select class="form-select" id="filterType" name="type">
+              <option value="">Tất cả</option>
+              <option th:each="t : ${types}" th:value="${t.key}" th:text="${t.value}" th:selected="${filter.type == t.key}"></option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label small" for="filterStatus">Trạng thái</label>
+            <select class="form-select" id="filterStatus" name="status">
+              <option value="">Tất cả</option>
+              <option th:each="s : ${statuses}" th:value="${s.key}" th:text="${s.value}" th:selected="${filter.status == s.key}"></option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label small" for="filterFrom">Từ ngày</label>
+            <input class="form-control" id="filterFrom" name="from" type="date" th:value="${filter.from}">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label small" for="filterTo">Đến ngày</label>
+            <input class="form-control" id="filterTo" name="to" type="date" th:value="${filter.to}">
+          </div>
+          <div class="col-md-1 d-flex gap-1">
+            <button type="submit" class="btn btn-primary w-100">Lọc</button>
+          </div>
+        </div>
+      </form>
+
+      <section class="card" aria-label="Danh sách giao dịch">
+        <div class="card-body border-bottom d-flex flex-wrap gap-3 small">
+          <span th:text="|${#lists.size(transactions)} giao dịch${#lists.size(transactions) >= limit ? ' (hiện ' + limit + ' giao dịch mới nhất)' : ''}|"></span>
+          <span>Doanh thu nạp thành công: <strong th:text="|${#numbers.formatInteger(revenue, 1, 'POINT')}đ|"></strong></span>
+          <a th:if="${filter.user != null or filter.type != null or filter.status != null or filter.from != null or filter.to != null}" th:href="@{/admin/transactions}">Bỏ lọc</a>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0 story-table">
+            <caption class="visually-hidden">Danh sách giao dịch xu</caption>
+            <thead><tr><th scope="col">Thời gian</th><th scope="col">Người dùng</th><th scope="col">Loại</th><th scope="col">Nội dung</th><th scope="col" class="text-end">Xu</th><th scope="col" class="text-end">Số tiền</th><th scope="col">Trạng thái</th></tr></thead>
+            <tbody>
+            <tr th:each="t : ${transactions}">
+              <td class="small text-nowrap" th:text="${#temporals.format(t.createAt, 'HH:mm dd/MM/yyyy')}"></td>
+              <td class="fw-semibold" th:text="${t.username != null ? t.username : '—'}"></td>
+              <td th:text="${t.typeName()}"></td>
+              <td class="small">
+                <div th:if="${t.type == 'TOPUP'}" th:text="|${t.packName} · Mã ${t.txnRef}|"></div>
+                <div th:if="${t.type == 'TOPUP' and t.gatewayRef != null}" class="text-secondary" th:text="|VNPay ${t.gatewayRef}${t.bankCode != null ? ' · ' + t.bankCode : ''}|"></div>
+                <div th:if="${t.type == 'TOPUP' and t.responseCode != null and t.responseCode != '00'}" class="text-danger" th:text="|Mã lỗi VNPay ${t.responseCode}|"></div>
+                <div th:if="${t.type == 'UNLOCK'}" th:text="${t.chapterLabel}"></div>
+                <div th:if="${t.type == 'ADJUST'}" th:text="|${t.note} · bởi ${t.actor}|"></div>
+                <div th:if="${t.type == 'CHECKIN'}" th:text="${t.note}"></div>
+              </td>
+              <td class="text-end fw-semibold text-nowrap" th:classappend="${t.coins < 0 ? 'text-danger' : 'text-success'}"
+                  th:text="${(t.coins > 0 ? '+' : '') + t.coins}"></td>
+              <td class="text-end text-nowrap" th:text="${t.amount != null ? #numbers.formatInteger(t.amount, 1, 'POINT') + 'đ' : ''}"></td>
+              <td><span class="badge rounded-pill"
+                        th:classappend="${t.status == 'SUCCESS' ? 'badge-soft-success' : (t.status == 'PENDING' ? 'badge-soft-warning' : 'badge-soft-danger')}"
+                        th:text="${t.statusName()}"></span></td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(transactions)}">
+              <td colspan="7" class="text-center text-secondary py-5"><i class="bi bi-receipt fs-3 d-block mb-2" aria-hidden="true"></i>Chưa có giao dịch nào.</td>
+            </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </main>
+  </div>
+</div>
+
+<div class="modal fade" id="adjustCoins" tabindex="-1" aria-labelledby="adjustCoinsTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post" th:action="@{/admin/transactions/adjust}">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="adjustCoinsTitle">Cộng/trừ xu thủ công</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label" for="adjustUser">Tên đăng nhập</label>
+          <input class="form-control" id="adjustUser" name="username" required maxlength="30" th:value="${draftUser}">
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="adjustCoinsValue">Số xu</label>
+          <input class="form-control" id="adjustCoinsValue" name="coins" type="number" required min="-1000000" max="1000000" th:value="${draftCoins}">
+          <div class="form-text">Số dương để cộng (vd. hoàn tiền), số âm để trừ.</div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="adjustReason">Lý do</label>
+          <input class="form-control" id="adjustReason" name="reason" required maxlength="255" th:value="${draftReason}">
+          <div class="form-text">Người dùng thấy lý do này trong hộp thư và lịch sử giao dịch.</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+        <button type="submit" class="btn btn-primary">Xác nhận</button>
+      </div>
+    </form>
+  </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

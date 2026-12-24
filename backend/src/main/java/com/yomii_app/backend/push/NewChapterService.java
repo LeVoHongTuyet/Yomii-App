@@ -30,11 +30,14 @@ public class NewChapterService {
     private final EntityManager entities;
     private final PushDeviceRepository devices;
     private final PushSender sender;
+    private final com.yomii_app.backend.community.NoticeService notices;
 
-    public NewChapterService(EntityManager entities, PushDeviceRepository devices, PushSender sender) {
+    public NewChapterService(EntityManager entities, PushDeviceRepository devices, PushSender sender,
+                             com.yomii_app.backend.community.NoticeService notices) {
         this.entities = entities;
         this.devices = devices;
         this.sender = sender;
+        this.notices = notices;
     }
 
     // Chương đăng sau mốc since (mili giây) của các truyện người dùng đang yêu thích, mới nhất trước
@@ -74,6 +77,11 @@ public class NewChapterService {
                     : chapters.size() + " chương mới, mới nhất: " + label(latest);
             Map<String, Object> data = Map.of("storyId", story.getId(), "chapterId", latest.getId(),
                     "type", story.getType() == null ? "" : story.getType());
+            // Hộp thư trong app (GM11): mọi người đang yêu thích truyện, kể cả máy chưa bật thông báo đẩy
+            notices.sendAll(entities.createQuery("select f.user from Favorite f where f.story.id = :id "
+                            + "and f.deletedAt is null and f.user.deletedAt is null", com.yomii_app.backend.entity.User.class)
+                    .setParameter("id", story.getId()).getResultList(),
+                    com.yomii_app.backend.entity.Notice.CHAPTER, story.getTitle(), body, story.getId());
             for (PushDevice device : devices.findFollowersOf(story.getId())) {
                 messages.add(new PushMessage(device.getToken(), story.getTitle(), body, data));
             }

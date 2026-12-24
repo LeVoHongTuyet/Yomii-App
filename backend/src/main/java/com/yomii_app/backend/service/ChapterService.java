@@ -41,6 +41,9 @@ public class ChapterService {
     @Autowired
     private FileUploadService fileUploadService;
 
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
+
     @Transactional
     public Chapter createChapter(ChapterCreationRequest request){
         validateChapter(request.getStoryId(), request.getTitle(), request.getChapterNumber(), request.getPublished());
@@ -54,7 +57,8 @@ public class ChapterService {
         if ("Hoàn thành".equals(target.getStatus()) && Boolean.TRUE.equals(request.getReopenStory())) {
             target.setStatus("Đang cập nhật");
         }
-        validateChapterContent(request.getStoryId(), request.getContent(), request.getPublished());
+        validateChapterContent(request.getStoryId(), request.getContent(),
+                request.getScheduledAt() != null || Boolean.TRUE.equals(request.getPublished()));
         validateUniqueChapterNumber(request.getStoryId(), request.getChapterNumber(), null);
         Chapter chapter = new Chapter();
 
@@ -63,6 +67,8 @@ public class ChapterService {
         chapter.setTitle(request.getTitle().strip());
         chapter.setChapterNumber(request.getChapterNumber());
         chapter.setPublished(request.getPublished());
+        applySchedule(chapter, request.getScheduledAt());
+        applyEarlyAccess(chapter, request.getEarlyAccess(), request.getFreeAt());
 
         return chapterRepository.save(chapter);
     }
@@ -142,9 +148,12 @@ public class ChapterService {
             // Số chương và trạng thái đăng đi theo truyện
             request.setChapterNumber(1L);
             request.setPublished(current.getStory().getPublished());
+            request.setScheduledAt(null);
+            request.setEarlyAccess(false);
         }
         validateChapter(request.getStoryId(), request.getTitle(), request.getChapterNumber(), request.getPublished());
-        validateChapterContent(request.getStoryId(), request.getContent(), request.getPublished());
+        validateChapterContent(request.getStoryId(), request.getContent(),
+                request.getScheduledAt() != null || Boolean.TRUE.equals(request.getPublished()));
         validateUniqueChapterNumber(request.getStoryId(), request.getChapterNumber(), chapterId);
         Chapter chapter = getChapter(chapterId);
         if (chapter.getStory() != null && !chapter.getStory().getType().equals(storyService.getStory(request.getStoryId()).getType())) {
@@ -159,6 +168,8 @@ public class ChapterService {
         chapter.setTitle(request.getTitle().strip());
         chapter.setChapterNumber(request.getChapterNumber());
         chapter.setPublished(request.getPublished());
+        applySchedule(chapter, request.getScheduledAt());
+        applyEarlyAccess(chapter, request.getEarlyAccess(), request.getFreeAt());
 
         if (storyChanged) {
             // Lịch sử đi theo chương, kể cả bản ghi đang trong thùng rác.
@@ -223,6 +234,9 @@ public class ChapterService {
 
         List<ChapterPage> pages = chapterPageRepository.findByChapter_Id(chapterId);
         readingHistoryRepository.deleteAll(readingHistoryRepository.findByChapter_Id(chapterId));
+        // Lượt mở khóa chỉ thuộc chương này; giao dịch giữ lại để đối soát (còn tên chương)
+        entityManager.createQuery("delete from ChapterUnlock u where u.chapter.id = :id").setParameter("id", chapterId).executeUpdate();
+        entityManager.createQuery("update CoinTransaction t set t.chapter = null where t.chapter.id = :id").setParameter("id", chapterId).executeUpdate();
         chapterPageRepository.deleteAll(pages);
         chapterRepository.delete(chapter);
         chapterRepository.flush();
@@ -282,6 +296,49 @@ public class ChapterService {
             throw new IllegalArgumentException("Truyện này đã có chương " + number
                     + " (kể cả trong thùng rác). Vui lòng chọn số chương khác.");
         }
+    }
+
+    // Hẹn giờ đăng (GA5): chương để nháp, tới giờ ChapterScheduleService tự đăng.
+    // Bỏ trống giờ hẹn thì hủy hẹn và giữ trạng thái đã chọn.
+    void applySchedule(Chapter chapter, java.time.LocalDateTime scheduledAt) {
+        if (scheduledAt == null) {
+            chapter.setScheduledAt(null);
+            return;
+        }
+        if (!scheduledAt.isAfter(java.time.LocalDateTime.now())) {
+            throw new IllegalArgumentException("Giờ hẹn đăng phải sau thời điểm hiện tại.");
+        }
+        if (Boolean.TRUE.equals(chapter.getPublished()) && chapter.getId() != null && chapter.getPublishedAt() != null) {
+            throw new IllegalArgumentException("Chương đã đăng rồi, không hẹn giờ được. Chọn Bản nháp nếu muốn hẹn lại.");
+        }
+        chapter.setPublished(false);
+        chapter.setScheduledAt(scheduledAt.withSecond(0).withNano(0));
+    }
+
+    // Đọc sớm (TT5): ngày tự mở miễn phí; giá mở khóa cố định Chapter.UNLOCK_PRICE xu. Tắt đọc sớm thì xóa giá và ngày.
+    // Người đã trả xu vẫn đọc được dù sau này đổi giá hay tắt đọc sớm.
+    void applyEarlyAccess(Chapter chapter, Boolean early, java.time.LocalDateTime freeAt) {
+        if (!Boolean.TRUE.equals(early)) {
+            chapter.setEarlyAccess(false);
+            chapter.setCoinPrice(null);
+            chapter.setFreeAt(null);
+            return;
+        }
+        if (chapter.getChapterNumber() != null && chapter.getChapterNumber() <= Chapter.FREE_CHAPTERS) {
+            throw new IllegalArgumentException(Chapter.FREE_CHAPTERS + " chương đầu của truyện luôn miễn phí, không bật đọc sớm được.");
+        }
+        if (freeAt == null) {
+            throw new IllegalArgumentException("Vui lòng chọn ngày chương mở miễn phí.");
+        }
+        java.time.LocalDateTime trimmed = freeAt.withSecond(0).withNano(0);
+        boolean changed = chapter.getFreeAt() == null || !chapter.getFreeAt().equals(trimmed)
+                || !Boolean.TRUE.equals(chapter.getEarlyAccess());
+        if (changed && !trimmed.isAfter(java.time.LocalDateTime.now())) {
+            throw new IllegalArgumentException("Ngày mở miễn phí phải sau thời điểm hiện tại.");
+        }
+        chapter.setEarlyAccess(true);
+        chapter.setCoinPrice(Chapter.UNLOCK_PRICE);
+        chapter.setFreeAt(trimmed);
     }
 
     public void validateChapterContent(Long storyId, String content, Boolean published) {

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Banner trang chủ')}"></head>
+<body>
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+  <aside th:replace="~{fragments/sidebar :: sidebar('banners')}"></aside>
+  <div class="workspace">
+    <header th:replace="~{fragments/header :: header('Banner trang chủ', null, null)}"></header>
+    <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div>
+          <h1 class="h4 page-heading fw-bold mb-1">Banner trang chủ</h1>
+          <p class="text-secondary small mb-0">Truyện hiện ở khung "Truyện nổi bật" đầu Trang chủ của app, theo thứ tự nhỏ trước. Chưa có banner nào bật thì app tự chọn truyện xem nhiều.</p>
+        </div>
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createBanner"><i class="bi bi-plus-lg" aria-hidden="true"></i><span class="ms-1">Thêm banner</span></button>
+      </div>
+      <div class="alert alert-success" role="status" th:if="${successMessage != null}" th:text="${successMessage}"></div>
+      <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
+      <section class="card" aria-label="Danh sách banner">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0 story-table">
+            <caption class="visually-hidden">Danh sách banner</caption>
+            <thead><tr><th scope="col">Thứ tự</th><th scope="col">Ảnh</th><th scope="col">Truyện</th><th scope="col">Trạng thái</th><th scope="col" class="text-end">Thao tác</th></tr></thead>
+            <tbody>
+            <tr th:each="banner : ${banners}">
+              <td class="fw-semibold" th:text="${banner.sortOrder}"></td>
+              <td>
+                <img th:if="${banner.imageUrl != null}" th:src="@{${banner.imageUrl}}" alt="" class="rounded-3 border" style="width:120px;height:62px;object-fit:cover">
+                <span th:if="${banner.imageUrl == null}" class="small text-secondary">Dùng ảnh bìa</span>
+              </td>
+              <td><div th:replace="~{fragments/cells :: story(${banner.story}, ${banner.story.published == true ? 'Đã đăng' : 'Bản nháp, app chưa hiện'})}"></div></td>
+              <td><span class="badge rounded-pill" th:classappend="${banner.active and banner.story.published == true and banner.story.deletedAt == null ? 'badge-soft-success' : 'badge-soft-muted'}"
+                        th:text="${banner.active ? (banner.story.published == true and banner.story.deletedAt == null ? 'Đang hiện' : 'Bật, truyện chưa hiện') : 'Đang tắt'}"></span></td>
+              <td class="actions text-end"><div class="d-inline-flex gap-1">
+                <button type="button" class="btn btn-sm btn-icon btn-outline-primary" data-bs-toggle="modal" th:attr="data-bs-target=|#editBanner${banner.id}|" title="Sửa" aria-label="Sửa"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                <form method="post" th:action="@{/admin/banners/{id}/delete(id=${banner.id})}" class="mb-0"
+                      onsubmit="return confirm('Xóa banner này? Truyện vẫn giữ nguyên.')">
+                  <button type="submit" class="btn btn-sm btn-icon btn-outline-danger" title="Xóa banner" aria-label="Xóa banner"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+                </form>
+              </div></td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(banners)}">
+              <td colspan="5" class="text-center text-secondary py-5"><i class="bi bi-images fs-3 d-block mb-2" aria-hidden="true"></i>Chưa có banner. App đang tự chọn truyện nổi bật.</td>
+            </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </main>
+  </div>
+</div>
+
+<div class="modal fade" id="createBanner" tabindex="-1" aria-labelledby="createBannerTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post" th:action="@{/admin/banners}" enctype="multipart/form-data">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="createBannerTitle">Thêm banner</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label" for="bannerStory">Truyện</label>
+          <select class="form-select" id="bannerStory" name="storyId" required>
+            <option value="" selected disabled>Chọn truyện</option>
+            <option th:each="story : ${stories}" th:value="${story.id}" th:text="${story.title + (story.published == true ? '' : ' (bản nháp)')}"></option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="bannerImage">Ảnh banner <span class="text-secondary fw-normal">(không bắt buộc)</span></label>
+          <input class="form-control" id="bannerImage" name="imageFile" type="file" accept="image/jpeg,image/png,image/webp">
+          <div class="form-text">Ảnh ngang, nên khoảng 1200×620. Để trống thì dùng ảnh bìa truyện.</div>
+        </div>
+        <div class="row g-3">
+          <div class="col-6">
+            <label class="form-label" for="bannerOrder">Thứ tự</label>
+            <input class="form-control" id="bannerOrder" name="sortOrder" type="number" min="0" max="999" required th:value="${nextOrder}">
+          </div>
+          <div class="col-6 d-flex align-items-end">
+            <div class="form-check form-switch mb-2">
+              <input class="form-check-input" type="checkbox" role="switch" id="bannerActive" name="active" value="true" checked>
+              <label class="form-check-label" for="bannerActive">Hiện trên app</label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i><span class="ms-1">Thêm</span></button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal fade" th:each="banner : ${banners}" th:id="|editBanner${banner.id}|" tabindex="-1" th:attr="aria-labelledby=|editBannerTitle${banner.id}|" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post" th:action="@{/admin/banners/{id}/update(id=${banner.id})}" enctype="multipart/form-data">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" th:id="|editBannerTitle${banner.id}|">Sửa banner · <span th:text="${banner.story.title}"></span></h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label" th:for="|bannerImage${banner.id}|">Đổi ảnh</label>
+          <input class="form-control" th:id="|bannerImage${banner.id}|" name="imageFile" type="file" accept="image/jpeg,image/png,image/webp">
+          <div class="form-check mt-2" th:if="${banner.imageUrl != null}">
+            <input class="form-check-input" type="checkbox" th:id="|bannerRemove${banner.id}|" name="removeImage" value="true">
+            <label class="form-check-label" th:for="|bannerRemove${banner.id}|">Bỏ ảnh riêng, dùng ảnh bìa</label>
+          </div>
+        </div>
+        <div class="row g-3">
+          <div class="col-6">
+            <label class="form-label" th:for="|bannerOrder${banner.id}|">Thứ tự</label>
+            <input class="form-control" th:id="|bannerOrder${banner.id}|" name="sortOrder" type="number" min="0" max="999" required th:value="${banner.sortOrder}">
+          </div>
+          <div class="col-6 d-flex align-items-end">
+            <div class="form-check form-switch mb-2">
+              <input class="form-check-input" type="checkbox" role="switch" th:id="|bannerActive${banner.id}|" name="active" value="true" th:checked="${banner.active}">
+              <label class="form-check-label" th:for="|bannerActive${banner.id}|">Hiện trên app</label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i><span class="ms-1">Lưu</span></button>
+      </div>
+    </form>
+  </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

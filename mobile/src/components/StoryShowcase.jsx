@@ -4,7 +4,9 @@ import { router } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Alert, Image, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Text from './ThemedText';
-import { getComments, getStories } from '../data/api';
+import { getStories } from '../data/api';
+import ReportSheet from './ReportSheet';
+import { ratingText, starIcons } from '../services/community';
 import { useLoad } from '../hooks/useLoad';
 import { useAuth } from '../hooks/useAuth';
 import { storyTypeName } from '../services/storyType';
@@ -93,11 +95,12 @@ function Comments({ id, onCollapse }) {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
-  const { user, ready, postComment, deleteComment } = useAuth();
+  const { user, ready, postComment, deleteComment, getComments } = useAuth();
+  const [reporting, setReporting] = useState(null);
   // Bình luận vừa xóa: ẩn ngay, không cần tải lại (giữ các trang đã tải thêm).
   const [removed, setRemoved] = useState(() => new Set());
   const [deleting, setDeleting] = useState(null);
-  const load = useCallback(() => getComments(id, 0, COMMENT_PAGE), [id]);
+  const load = useCallback(() => getComments(id, 0, COMMENT_PAGE), [id, getComments]);
   const { data, error, loading, reload } = useLoad(load);
   // Các trang tải thêm gắn với lần tải đầu; tải lại (vd. sau khi gửi) thì bỏ hết.
   const [extra, setExtra] = useState({ base: null, items: [], page: 0, done: false });
@@ -161,6 +164,7 @@ function Comments({ id, onCollapse }) {
 
   return (
     <View style={{ borderTopWidth: 1, borderColor: tc('#ebdbe5'), paddingTop: 15, gap: 10 }}>
+      <ReportSheet target={reporting} onClose={() => setReporting(null)} />
       <View style={[row, { justifyContent: 'space-between' }]}>
         <Text style={heading}>Bình luận mới</Text>
         {comments.length > 1 && <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
@@ -203,8 +207,21 @@ function Comments({ id, onCollapse }) {
                 <Text style={{ color: tc('#791075'), fontWeight: '800', flexShrink: 1 }}>{c.name || c.username}</Text>
                 {timeAgo(c.createdAt) ? <Text style={{ color: tc('#85627c'), fontSize: 12 }}>{timeAgo(c.createdAt)}</Text> : null}
               </View>
-              <Text style={{ color: tc(ink), lineHeight: 21 }}>{c.content}</Text>
+              <Text style={{ color: tc(c.hidden ? '#85627c' : ink), lineHeight: 21 }}>{c.content}</Text>
+              {c.hidden && (
+                <View style={[row, { gap: 4, marginTop: 4 }]}>
+                  <Ionicons name="eye-off-outline" size={14} color={tc('#9f2340')} />
+                  <Text style={{ color: tc('#9f2340'), fontSize: 12, fontWeight: '700' }}>Đã bị ẩn · chỉ bạn thấy</Text>
+                </View>
+              )}
             </View>
+            {(!user || c.username !== user.username) && (
+              <Pressable accessibilityRole="button" accessibilityLabel={'Báo cáo bình luận của ' + (c.name || c.username)}
+                onPress={() => setReporting({ type: 'COMMENT', id: c.id, label: '“' + c.content + '”' })} hitSlop={6}
+                style={{ width: 40, height: 40, margin: -6, ...center }}>
+                <Ionicons name="flag-outline" size={18} color={tc('#a0869b')} />
+              </Pressable>
+            )}
             {user && c.username === user.username && (
               <Pressable accessibilityRole="button" accessibilityLabel="Xóa bình luận của bạn"
                 accessibilityState={{ busy: deleting === c.id }} disabled={deleting === c.id}
@@ -301,6 +318,57 @@ function Recommendations({ story, width }) {
   );
 }
 
+// GM2: điểm trung bình và chấm sao. Bấm lại đúng số sao đang chọn để bỏ đánh giá.
+function RatingBlock({ id }) {
+  const { user, getRating, rateStory } = useAuth();
+  const load = useCallback(() => getRating(id), [getRating, id]);
+  const { data, error, reload } = useLoad(load);
+  const [summary, setSummary] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const current = summary?.base === data ? summary.value : data;
+
+  async function choose(score) {
+    if (!user) return router.push('/login');
+    setBusy(true);
+    try {
+      const value = await rateStory(id, current?.mine === score ? 0 : score);
+      setSummary({ base: data, value });
+    } catch (e) {
+      Alert.alert('Chưa lưu được đánh giá', e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <View style={{ borderTopWidth: 1, borderColor: tc('#ebdbe5'), paddingTop: 15, gap: 8 }}>
+      <View style={[row, { justifyContent: 'space-between' }]}>
+        <Text style={heading}>Đánh giá</Text>
+        {error ? <Text accessibilityRole="button" onPress={reload} style={{ color: tc(purple), padding: 10 }}>Tải lại</Text>
+          : <View style={row} accessible accessibilityLabel={'Điểm trung bình: ' + ratingText(current)}>
+            {starIcons(current?.average).map((icon, i) => <Ionicons key={i} name={icon} size={16} color={tc('#e3a21a')} />)}
+            <Text style={{ color: tc('#85627c') }}>{current ? ratingText(current) : '…'}</Text>
+          </View>}
+      </View>
+      <View style={[row, { justifyContent: 'center', gap: 4 }]}>
+        {[1, 2, 3, 4, 5].map(score => {
+          const filled = (current?.mine || 0) >= score;
+          return (
+            <Pressable key={score} accessibilityRole="button" disabled={busy || !current}
+              accessibilityLabel={score + ' sao'} accessibilityState={{ selected: current?.mine === score, disabled: busy || !current }}
+              onPress={() => choose(score)} style={{ width: 50, height: 50, ...center, opacity: busy ? 0.5 : 1 }}>
+              <Ionicons name={filled ? 'star' : 'star-outline'} size={34} color={tc(filled ? '#f0a500' : '#d3b9cf')} />
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={{ textAlign: 'center', color: tc('#85627c'), fontSize: 13 }}>
+        {!user ? 'Đăng nhập để chấm điểm truyện này' : current?.mine ? `Bạn chấm ${current.mine} sao · bấm lại để bỏ` : 'Chạm vào sao để chấm điểm'}
+      </Text>
+    </View>
+  );
+}
+
 export function Details({ story, description, width, onCollapse }) {
   const commentsY = useRef(0);
   const [expanded, setExpanded] = useState(false);
@@ -325,6 +393,7 @@ export function Details({ story, description, width, onCollapse }) {
           {expanded ? 'Thu gọn ⌃' : 'Xem thêm ﹀'}
         </Text>}
       </View>}
+      <RatingBlock id={story.id} />
       <View onLayout={e => { commentsY.current = e.nativeEvent.layout.y; }}>
         <Comments id={story.id} onCollapse={() => onCollapse?.(commentsY.current)} />
       </View>

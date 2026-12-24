@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Không có quyền')}"></head>
+<body>
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+  <aside th:replace="~{fragments/sidebar :: sidebar('')}"></aside>
+  <div class="workspace">
+    <header th:replace="~{fragments/header :: header('Không có quyền', null, null)}"></header>
+    <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+      <div class="card"><div class="card-body text-center py-5">
+        <i class="bi bi-shield-lock fs-1 text-secondary d-block mb-3" aria-hidden="true"></i>
+        <h1 class="h4 fw-bold">Bạn không có quyền mở trang này</h1>
+        <p class="text-secondary mb-4">Vai trò của bạn chỉ dùng được các mục ở thanh bên trái. Cần thêm quyền thì nhờ quản trị viên.</p>
+        <a class="btn btn-primary" th:href="@{/admin/dashboard}">Về Dashboard</a>
+      </div></div>
+      <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

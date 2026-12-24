@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Gói xu')}"></head>
+<body>
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+  <aside th:replace="~{fragments/sidebar :: sidebar('coin-packs')}"></aside>
+  <div class="workspace">
+    <header th:replace="~{fragments/header :: header('Gói xu', null, null)}"></header>
+    <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div>
+          <h1 class="h4 page-heading fw-bold mb-1">Gói xu</h1>
+          <p class="text-secondary small mb-0">Các gói người dùng chọn khi nạp xu. 1đ = 1 xu; mở khóa một chương đọc sớm tốn 50 xu. Đổi giá không ảnh hưởng giao dịch đã có.</p>
+        </div>
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createPack"><i class="bi bi-plus-lg" aria-hidden="true"></i><span class="ms-1">Thêm gói</span></button>
+      </div>
+      <div class="alert alert-success" role="status" th:if="${successMessage != null}" th:text="${successMessage}"></div>
+      <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
+      <section class="card" aria-label="Danh sách gói xu">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0 story-table">
+            <caption class="visually-hidden">Danh sách gói xu</caption>
+            <thead><tr><th scope="col">Thứ tự</th><th scope="col">Tên gói</th><th scope="col" class="text-end">Giá</th><th scope="col" class="text-end">Xu</th><th scope="col">Trạng thái</th><th scope="col" class="text-end">Thao tác</th></tr></thead>
+            <tbody>
+            <tr th:each="p : ${packs}">
+              <td th:text="${p.sortOrder}"></td>
+              <td class="fw-semibold" th:text="${p.name}"></td>
+              <td class="text-end" th:text="|${#numbers.formatInteger(p.price, 1, 'POINT')}đ|"></td>
+              <td class="text-end" th:text="${#numbers.formatInteger(p.coins, 1, 'POINT')}"></td>
+              <td><span class="badge rounded-pill" th:classappend="${p.active ? 'badge-soft-success' : 'badge-soft-muted'}" th:text="${p.active ? 'Đang bán' : 'Đã ẩn'}"></span></td>
+              <td class="actions text-end"><div class="d-inline-flex gap-1">
+                <button type="button" class="btn btn-sm btn-icon btn-outline-primary" data-bs-toggle="modal" th:attr="data-bs-target=|#editPack${p.id}|" title="Sửa" aria-label="Sửa"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                <form method="post" th:action="@{/admin/coin-packs/{id}/delete(id=${p.id})}" class="mb-0" onsubmit="return confirm('Xóa gói xu này? Giao dịch đã có vẫn giữ nguyên.')">
+                  <button type="submit" class="btn btn-sm btn-icon btn-outline-danger" title="Xóa gói" aria-label="Xóa gói"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+                </form>
+              </div></td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(packs)}"><td colspan="6" class="text-center text-secondary py-5">Chưa có gói xu nào. Người dùng chưa nạp được.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </main>
+  </div>
+</div>
+
+<th:block th:each="p : ${packs != null ? packs : {}}">
+<div class="modal fade" th:id="|editPack${p.id}|" tabindex="-1" th:attr="aria-labelledby=|editPackTitle${p.id}|" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post" th:action="@{/admin/coin-packs/{id}/update(id=${p.id})}">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" th:id="|editPackTitle${p.id}|">Sửa gói xu</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body" th:insert="~{admin/coin-packs :: fields(${p}, ${'edit' + p.id})}"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+        <button type="submit" class="btn btn-primary">Lưu</button>
+      </div>
+    </form>
+  </div>
+</div>
+</th:block>
+
+<div class="modal fade" id="createPack" tabindex="-1" aria-labelledby="createPackTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post" th:action="@{/admin/coin-packs}">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="createPackTitle">Thêm gói xu</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body" th:insert="~{admin/coin-packs :: fields(null, 'create')}"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+        <button type="submit" class="btn btn-primary">Thêm</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<th:block th:if="${false}">
+<div th:fragment="fields(p, key)">
+  <div class="mb-3">
+    <label class="form-label" th:for="|${key}Name|">Tên gói</label>
+    <input class="form-control" th:id="|${key}Name|" name="name" required maxlength="60" th:value="${p != null ? p.name : ''}">
+  </div>
+  <div class="row g-3">
+    <div class="col-12">
+      <label class="form-label" th:for="|${key}Price|">Giá (đồng)</label>
+      <input class="form-control" th:id="|${key}Price|" name="price" type="number" required min="10000" max="50000000" step="1000" th:value="${p != null ? p.price : ''}" th:attr="aria-describedby=|${key}PriceHelp|">
+      <div class="form-text" th:id="|${key}PriceHelp|">Người dùng nhận số xu bằng số tiền (1đ = 1 xu).</div>
+    </div>
+    <div class="col-6">
+      <label class="form-label" th:for="|${key}Order|">Thứ tự</label>
+      <input class="form-control" th:id="|${key}Order|" name="sortOrder" type="number" required min="0" max="999" th:value="${p != null ? p.sortOrder : 0}">
+    </div>
+    <div class="col-6 d-flex align-items-end">
+      <div class="form-check form-switch mb-2">
+        <input class="form-check-input" type="checkbox" role="switch" th:id="|${key}Active|" name="active" value="true" th:checked="${p == null or p.active}">
+        <label class="form-check-label" th:for="|${key}Active|">Đang bán</label>
+      </div>
+    </div>
+  </div>
+</div>
+</th:block>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

@@ -1,4 +1,5 @@
 import { File } from 'expo-file-system';
+import * as SecureStore from 'expo-secure-store';
 import { PermissionsAndroid, Platform } from 'react-native';
 
 import { parseResponse } from '../services/apiResponse';
@@ -76,13 +77,44 @@ export function getStory(id) {
   return request(`/stories/${id}`);
 }
 
+// Token của người đang đăng nhập, để server biết chương đọc sớm nào họ đã mở (TT3).
+// AuthProvider cập nhật; chưa có (file vừa được nạp lại) thì đọc token đã lưu trên máy.
+// Token hết hạn thì gọi lại như khách thay vì báo lỗi.
+let readerToken;
+export function setReaderToken(token) {
+  readerToken = token || null;
+}
+
+async function asReader(path) {
+  const token = readerToken !== undefined ? readerToken
+    : await SecureStore.getItemAsync('yomii_token').catch(() => null);
+  try {
+    return await request(path, { token });
+  } catch (e) {
+    if (token && e.status === 401) return request(path);
+    throw e;
+  }
+}
+
 export function getChapters(storyId) {
-  return request(`/stories/${storyId}/chapters`);
+  return asReader(`/stories/${storyId}/chapters`);
 }
 
 export function getChapter(id) {
-  return request(`/chapters/${id}`);
+  return asReader(`/chapters/${id}`);
 }
+
+// Ví xu (TT1–TT4)
+export const getWallet = (token) => request('/wallet', { token });
+export const startTopup = (token, packId, appReturn) =>
+  request('/wallet/topups', { method: 'POST', token, body: { packId, appReturn } });
+export const getTopup = (token, txnRef) => request(`/wallet/topups/${encodeURIComponent(txnRef)}`, { token });
+export const getTransactions = (token, type) =>
+  request('/wallet/transactions' + (type ? `?type=${type}` : ''), { token });
+export const unlockChapter = (token, id) => request(`/chapters/${id}/unlock`, { method: 'POST', token });
+// Điểm danh nhận xu (GM10)
+export const getCheckIn = (token) => request('/wallet/checkin', { token });
+export const checkIn = (token) => request('/wallet/checkin', { method: 'POST', token });
 
 export function recordChapterView(token, id) {
   return request(`/chapters/${id}/view`, { method: 'POST', token });
@@ -100,9 +132,11 @@ export const resetPassword = (email, code, newPassword) =>
   request('/auth/password/reset', { method: 'POST', body: { email, code, newPassword } });
 
 export const getProfile = (token) => request('/profile', { token });
-// Mới nhất trước; page bắt đầu từ 0.
-export const getComments = (id, page = 0, size = 10) =>
-  request(`/stories/${id}/comments?page=${page}&size=${size}`);
+// Mới nhất trước; page bắt đầu từ 0. Có token thì bình luận bị ẩn của chính mình vẫn trả về (hidden: true).
+export const getComments = (id, page = 0, size = 10, token) =>
+  request(`/stories/${id}/comments?page=${page}&size=${size}`, { token });
+// Banner đầu Trang chủ do admin chọn; mảng trống thì tự chọn truyện nổi bật
+export const getBanners = () => request('/banners');
 export const postComment = (token, id, content) =>
   request(`/stories/${id}/comments`, { method: 'POST', token, body: { content } });
 export const deleteComment = (token, commentId) =>
@@ -142,3 +176,29 @@ export function uploadProfileImage(token, kind, image) {
 }
 
 export const removeProfileImage = (token, kind) => request(`/profile/${kind}`, { method: 'DELETE', token });
+
+// GM1: tự xóa tài khoản (cần mật khẩu)
+export const deleteAccount = (token, password) =>
+  request('/profile', { method: 'DELETE', token, body: { password } });
+
+// GM2: đánh giá 1–5 sao. Không đăng nhập vẫn xem được điểm trung bình.
+export const getRating = (token, id) => request(`/stories/${id}/rating`, { token });
+export const rateStory = (token, id, score) =>
+  request(`/stories/${id}/rating`, { method: 'PUT', token, body: { score } });
+export const unrateStory = (token, id) => request(`/stories/${id}/rating`, { method: 'DELETE', token });
+
+// GM3: metric views | favorites | rating; period day | week | month | all
+export const getRankings = (metric, period) =>
+  request(`/rankings?metric=${encodeURIComponent(metric)}&period=${encodeURIComponent(period)}`);
+
+// GM4: type STORY | COMMENT
+export const reportContent = (token, report) => request('/reports', { method: 'POST', token, body: report });
+
+// GM11: hộp thư thông báo
+export const getNotices = (token) => request('/profile/notices', { token });
+export const getUnreadNotices = (token) => request('/profile/notices/unread', { token });
+export const readNotices = (token) => request('/profile/notices/read', { method: 'PUT', token });
+
+// GM8: đường dẫn https để chia sẻ truyện (trang công khai của backend, mở app nếu đã cài)
+const SHARE_BASE = process.env.EXPO_PUBLIC_SHARE_URL || BASE_URL.replace(/\/api\/v1\/?$/, '');
+export const storyShareUrl = (id) => `${SHARE_BASE}/s/${id}`;

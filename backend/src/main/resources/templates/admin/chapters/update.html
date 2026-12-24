@@ -42,6 +42,27 @@
                             <option value="false" th:selected="${form.published == false}">Bản nháp</option>
                         </select>
                     </div>
+                    <div class="mb-3" th:classappend="${chapter.story != null and not chapter.story.hasChapters} ? 'd-none'">
+                        <label class="form-label" th:for="|editChapterScheduledAt${chapter.id}|">Hẹn giờ đăng <span class="text-secondary fw-normal">(không bắt buộc)</span></label>
+                        <input class="form-control" th:id="|editChapterScheduledAt${chapter.id}|" name="scheduledAt" type="datetime-local"
+                               th:value="${form.scheduledAt == null ? '' : #temporals.format(form.scheduledAt, 'yyyy-MM-dd''T''HH:mm')}">
+                        <div class="form-text">Để trống để hủy hẹn. Chương đã đăng muốn hẹn lại thì chọn Bản nháp trước.</div>
+                    </div>
+                    <fieldset class="mb-3 border rounded-3 p-3" th:classappend="${chapter.story != null and not chapter.story.hasChapters} ? 'd-none'">
+                        <legend class="visually-hidden">Đọc sớm</legend>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" role="switch" th:id="|editChapterEarly${chapter.id}|" name="earlyAccess" value="true" th:checked="${form.earlyAccess == true}">
+                            <label class="form-check-label fw-semibold" th:for="|editChapterEarly${chapter.id}|">Đọc sớm có trả xu</label>
+                        </div>
+                        <div class="form-text mb-2">Mở khóa sớm giá 50 xu (giá chung mọi chương). Người đã trả xu vẫn đọc được dù sau này tắt đọc sớm. 5 chương đầu của truyện luôn miễn phí.</div>
+                        <div class="row g-2">
+                            <div class="col-7">
+                                <label class="form-label small" th:for="|editChapterFreeAt${chapter.id}|">Mở miễn phí lúc</label>
+                                <input class="form-control" th:id="|editChapterFreeAt${chapter.id}|" name="freeAt" type="datetime-local"
+                                       th:value="${form.freeAt == null ? '' : #temporals.format(form.freeAt, 'yyyy-MM-dd''T''HH:mm')}">
+                            </div>
+                        </div>
+                    </fieldset>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>

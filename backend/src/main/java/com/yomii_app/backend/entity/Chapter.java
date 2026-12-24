@@ -51,6 +51,39 @@ public class Chapter {
     // Lúc đã báo chương mới cho người yêu thích truyện (F11); null = chưa báo
     private LocalDateTime notifiedAt;
 
+    // Hẹn giờ đăng (GA5): chương để nháp tới giờ này thì tự đăng
+    private LocalDateTime scheduledAt;
+
+    // Đọc sớm (TT3, TT5): trước freeAt phải trả coinPrice xu mới đọc được; tới freeAt thì mở miễn phí
+    private Boolean earlyAccess;
+    private Integer coinPrice;
+    private LocalDateTime freeAt;
+
+    public Boolean getEarlyAccess() { return earlyAccess; }
+    public void setEarlyAccess(Boolean earlyAccess) { this.earlyAccess = earlyAccess; }
+    public Integer getCoinPrice() { return coinPrice; }
+    public void setCoinPrice(Integer coinPrice) { this.coinPrice = coinPrice; }
+    public LocalDateTime getFreeAt() { return freeAt; }
+    public void setFreeAt(LocalDateTime freeAt) { this.freeAt = freeAt; }
+
+    // Đang khóa với người chưa mở (chưa tính người đã trả xu)
+    // 5 chương đầu của mọi truyện luôn miễn phí, không bật đọc sớm được
+    public static final int FREE_CHAPTERS = 5;
+    // Mọi chương đọc sớm đều mở khóa với cùng một giá
+    public static final int UNLOCK_PRICE = 50;
+
+    public boolean isPaidNow() {
+        return paidNow(chapterNumber, earlyAccess, freeAt, LocalDateTime.now());
+    }
+
+    public static boolean paidNow(Long number, Boolean early, LocalDateTime freeAt, LocalDateTime now) {
+        return (number == null || number > FREE_CHAPTERS) && Boolean.TRUE.equals(early)
+                && freeAt != null && now.isBefore(freeAt);
+    }
+
+    public LocalDateTime getScheduledAt() { return scheduledAt; }
+    public void setScheduledAt(LocalDateTime scheduledAt) { this.scheduledAt = scheduledAt; }
+
     @jakarta.persistence.PrePersist
     @jakarta.persistence.PreUpdate
     void stampPublished() {

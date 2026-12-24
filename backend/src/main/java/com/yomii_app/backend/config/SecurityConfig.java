@@ -16,9 +16,27 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/admin/login", "/admin.css", "/js/**", "/favicon.ico", "/error").permitAll()
+                        .requestMatchers("/admin/denied").authenticated()
                         // App di động tải ảnh bìa và ảnh trang truyện
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/uploads/**").permitAll()
+                        // Trang chia sẻ truyện công khai (GM8)
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/s/*").permitAll()
+                        // VNPay đưa trình duyệt người nạp xu quay về (TT2)
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/payment/vnpay-return").permitAll()
+                        // Phân quyền (GA7): biên tập viên lo truyện, chương, banner; kiểm duyệt viên lo bình luận, báo cáo.
+                        // Mọi nhân sự xem được Dashboard và Thống kê; phần còn lại chỉ quản trị viên.
+                        .requestMatchers("/admin", "/admin/", "/admin/dashboard*", "/admin/stats*")
+                        .hasAnyRole("ADMIN", "EDITOR", "MODERATOR")
+                        .requestMatchers("/admin/stories*", "/admin/stories/**", "/admin/chapters*", "/admin/chapters/**",
+                                "/admin/pages*", "/admin/pages/**", "/admin/categories*", "/admin/categories/**",
+                                "/admin/banners*", "/admin/banners/**", "/admin/export/stories*",
+                                "/story/*", "/chapter/*", "/chapterPage/*", "/category/*")
+                        .hasAnyRole("ADMIN", "EDITOR")
+                        .requestMatchers("/admin/comments*", "/admin/comments/**", "/admin/reports*", "/admin/reports/**",
+                                "/comment/*")
+                        .hasAnyRole("ADMIN", "MODERATOR")
                         .anyRequest().hasRole("ADMIN"))
+                .exceptionHandling(ex -> ex.accessDeniedPage("/admin/denied"))
                 .formLogin(form -> form.loginPage("/admin/login")
                         .loginProcessingUrl("/admin/login")
                         .defaultSuccessUrl("/admin/dashboard", true)

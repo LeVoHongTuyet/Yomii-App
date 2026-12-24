@@ -6,7 +6,8 @@ import { Categories, Healing, Rank } from '../../components/HomeExtras';
 import HomeShelves, { pickPageSize, suggestions, useMinute } from '../../components/HomeShelves';
 import { browseRoute } from '../../services/browse';
 import StoryTypes from '../../components/StoryTypes';
-import { getCategories } from '../../data/api';
+import { getBanners, getCategories } from '../../data/api';
+import CheckInCard from '../../components/CheckInCard';
 import { useLoad } from '../../hooks/useLoad';
 import {
   ActivityIndicator,
@@ -24,6 +25,8 @@ import ReadingRow, { Cover } from '../../components/ReadingRow';
 import { useStories } from '../../hooks/useStories';
 import { useHistory } from '../../hooks/useHistory';
 import { c as tc } from '../../hooks/useTheme';
+import { useUnreadNotices } from '../../hooks/useUnreadNotices';
+import { badgeText } from '../../services/community';
 
 const purple = '#9000ca';
 function openCategory({ id, name }, type = '') {
@@ -83,7 +86,12 @@ function Featured({ stories, width }) {
               backgroundColor: '#38165b',
             }}
           >
-            <Cover story={story} style={{ position: 'absolute', right: 0, width: '73%', height: '100%' }} />
+            {story.bannerImage ? (
+              <Image source={{ uri: story.bannerImage }} accessibilityIgnoresInvertColors resizeMode="cover"
+                style={{ position: 'absolute', width: '100%', height: '100%' }} />
+            ) : (
+              <Cover story={story} style={{ position: 'absolute', right: 0, width: '73%', height: '100%' }} />
+            )}
             <LinearGradient
               colors={['#230b3f', '#361350f5', '#34144444', 'transparent']}
               locations={[0, 0.28, 0.72, 1]}
@@ -127,12 +135,15 @@ function Featured({ stories, width }) {
 
 export default function Home() {
   const { data: categories, error: categoriesError, reload } = useLoad(getCategories);
+  // Banner admin chọn (GA8); lỗi hoặc trống thì dùng truyện xem nhiều như trước
+  const { data: banners, reload: reloadBanners } = useLoad(getBanners);
   const soul = categories?.find((c) => c.slug === 'tam-hon');
   const [type, setType] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const now = useMinute();
   const navigation = useNavigation();
   const resetHome = useCallback(() => setType(''), []);
+  const unread = useUnreadNotices();
 
   useEffect(() => navigation.addListener('tabPress', () => {
     // Chỉ đặt lại khi người dùng bấm lại tab Trang chủ đang mở.
@@ -145,12 +156,16 @@ export default function Home() {
   const { history, hideUnavailable } = useHistory();
   const picks = suggestions(popular.stories, history, updates.stories);
   const recent = history.find((row) => !type || row.type === type);
-  const featured = stories.slice(3, 6);
+  const chosen = (banners || [])
+    .filter((b) => b.story && (!type || b.story.type === type))
+    .map((b) => ({ ...b.story, bannerImage: b.image }));
+  const featured = chosen.length ? chosen : stories.slice(3, 6).length ? stories.slice(3, 6) : stories.slice(0, 3);
   // "Xem tất cả" mở trang riêng nên nút Back quay về đúng Trang chủ.
   const show = (name) => router.push(browseRoute(name, type));
   const refreshAll = async () => {
     setRefreshing(true);
     reload();
+    reloadBanners();
     await Promise.all([popular.refresh(), updates.refresh()]);
     setRefreshing(false);
   };
@@ -193,19 +208,42 @@ export default function Home() {
                 >
                   <Ionicons name="sparkles-outline" color={tc('#000000')} size={26} />
                 </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Bảng xếp hạng"
+                  style={s.icon}
+                  onPress={() => router.push('/rankings')}
+                >
+                  <Ionicons name="trophy-outline" color={tc('#000000')} size={25} />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={unread ? `Thông báo, ${unread} tin chưa đọc` : 'Thông báo'}
+                  style={s.icon}
+                  onPress={() => router.push('/notices')}
+                >
+                  <Ionicons name="notifications-outline" color={tc('#000000')} size={26} />
+                  {!!unread && (
+                    <View style={{ position: 'absolute', top: 6, right: 4, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4,
+                      alignItems: 'center', justifyContent: 'center', backgroundColor: '#e0245e', borderWidth: 1.5, borderColor: tc('#fffcf8') }}>
+                      <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{badgeText(unread)}</Text>
+                    </View>
+                  )}
+                </Pressable>
               </View>
             </View>
             <StoryTypes type={type} setType={setType} />
+            <CheckInCard compact />
             {error ? (
               <Pressable accessibilityRole="button" onPress={refresh} style={{ minHeight: 48, justifyContent: 'center' }}>
                 <Text style={{ color: tc('#ad2031'), padding: 14 }}>{error} Chạm để thử lại.</Text>
               </Pressable>
             ) : null}
-            {stories.length > 0 ? (
+            {featured.length > 0 ? (
               <Featured
-                key={width + ':' + stories[0].id}
+                key={width + ':' + featured.map((story) => story.id).join(',')}
                 width={width}
-                stories={featured.length ? featured : stories.slice(0, 3)}
+                stories={featured}
               />
             ) : null}
             <Categories categories={categories} error={categoriesError}

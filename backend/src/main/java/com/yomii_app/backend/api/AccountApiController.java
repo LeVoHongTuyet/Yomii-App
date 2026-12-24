@@ -25,13 +25,18 @@ public class AccountApiController {
     private final PasswordEncoder passwords;
     private final TokenService tokens;
     private final FileUploadService files;
+    private final com.yomii_app.backend.service.UserService userService;
+    private final com.yomii_app.backend.repository.PushDeviceRepository pushDevices;
 
     public AccountApiController(UserRepository users, PasswordEncoder passwords, TokenService tokens,
-                                FileUploadService files) {
+                                FileUploadService files, com.yomii_app.backend.service.UserService userService,
+                                com.yomii_app.backend.repository.PushDeviceRepository pushDevices) {
         this.users = users;
         this.passwords = passwords;
         this.tokens = tokens;
         this.files = files;
+        this.userService = userService;
+        this.pushDevices = pushDevices;
     }
 
     @PostMapping("/auth/register")
@@ -63,6 +68,7 @@ public class AccountApiController {
                 .filter(u -> u.getPassword() != null && matches(request.password(), u.getPassword()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
                         "Sai tên đăng nhập hoặc mật khẩu."));
+        if (user.isLocked()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, user.lockMessage());
         return tokens.issue(user);
     }
 
@@ -90,6 +96,23 @@ public class AccountApiController {
         }
         user.setPassword(encode(request.newPassword()));
         return tokens.issue(users.save(user));
+    }
+
+    // GM1: người dùng tự xóa tài khoản. Tài khoản vào thùng rác cùng bình luận, yêu thích, lịch sử đọc;
+    // không đăng nhập lại được và admin xóa vĩnh viễn sau.
+    public record DeleteAccountRequest(@jakarta.validation.constraints.NotBlank(message = "Vui lòng nhập mật khẩu.") String password) {}
+
+    @DeleteMapping("/profile")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    public void deleteAccount(@Valid @RequestBody DeleteAccountRequest request, Authentication authentication) {
+        User user = current(authentication);
+        if (user.getDeletedAt() != null) return;
+        if (user.getPassword() == null || !matches(request.password(), user.getPassword())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mật khẩu không đúng.");
+        }
+        pushDevices.deleteAll(pushDevices.findByUser_Id(user.getId()));
+        userService.deleteUser(user.getId());
     }
 
     // Ảnh đại diện và ảnh bìa: gửi multipart với trường "image", DELETE để gỡ ảnh

@@ -68,7 +68,7 @@ export const HELP_FAQ = [
   },
   {
     q: 'Muốn đổi email hoặc xóa tài khoản?',
-    a: 'Tên, ảnh đại diện, ảnh bìa và mật khẩu đổi được trong Cài đặt. Để đổi email hoặc xóa tài khoản, vui lòng liên hệ quản trị viên Yomii.',
+    a: 'Tên, ảnh đại diện, ảnh bìa và mật khẩu đổi được trong Cài đặt. Xóa tài khoản: vào Cài đặt > Xóa tài khoản và nhập mật khẩu. Để đổi email, vui lòng liên hệ quản trị viên Yomii.',
   },
 ];
 
@@ -117,7 +117,8 @@ export const PRIVACY_SECTIONS = [
       'Sửa thông tin cá nhân, ảnh và mật khẩu trong Cài đặt; xóa bình luận, bỏ yêu thích, xóa truyện đã xem bất cứ lúc nào.',
       'Tắt thông báo trong Cài đặt thì mã thiết bị được xóa khỏi máy chủ.',
       'Đăng xuất sẽ xóa phiên đăng nhập trên máy.',
-      'Muốn xem, đổi email hoặc xóa toàn bộ dữ liệu tài khoản, vui lòng liên hệ quản trị viên Yomii.',
+      'Bạn tự xóa tài khoản được trong Cài đặt > Xóa tài khoản. Dữ liệu vào thùng rác của quản trị viên rồi bị xóa hẳn.',
+      'Muốn xem hoặc đổi email, vui lòng liên hệ quản trị viên Yomii.',
     ],
   },
 ];

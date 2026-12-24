@@ -32,7 +32,7 @@
                         <tbody>
                         <tr th:each="user : ${users}">
                             <td><div th:replace="~{fragments/cells :: user(${user})}"></div></td>
-                            <td><span class="badge" th:classappend="${user.role == 'ADMIN'} ? 'badge-soft-primary' : 'badge-soft-muted'" th:text="${user.role == 'ADMIN'} ? 'Quản trị' : 'Người đọc'"></span></td>
+                            <td><span class="badge" th:classappend="${user.role == 'USER'} ? 'badge-soft-muted' : 'badge-soft-primary'" th:text="${user.role == 'ADMIN' ? 'Quản trị viên' : (user.role == 'EDITOR' ? 'Biên tập viên' : (user.role == 'MODERATOR' ? 'Kiểm duyệt viên' : 'Người đọc'))}"></span></td>
                             <td class="text-nowrap"><div class="text-dark" th:text="${#temporals.format(user.deletedAt, 'dd/MM/yyyy')}"></div><div class="small text-secondary" th:text="${#temporals.format(user.deletedAt, 'HH:mm')}"></div></td>
                             <td class="actions text-end"><div class="d-inline-flex gap-1">
                                 <button type="button" class="btn btn-sm btn-icon btn-outline-primary" data-bs-toggle="modal" th:attr="data-bs-target=|#restoreUser${user.id}|" title="Khôi phục" aria-label="Khôi phục"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button>

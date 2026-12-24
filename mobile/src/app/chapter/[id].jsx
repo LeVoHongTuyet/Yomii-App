@@ -9,6 +9,8 @@ import { markChapterRead } from '../../hooks/useReadChapters';
 
 import Chip from '../../components/Chip';
 import ComicReader from '../../components/ComicReader';
+import LockedChapter from '../../components/LockedChapter';
+import { loadOfflineChapter } from '../../hooks/useDownloads';
 import NovelReader from '../../components/NovelReader';
 import Status from '../../components/Status';
 import { getChapter } from '../../data/api';
@@ -17,8 +19,14 @@ import { useReadingTimer } from '../../hooks/useReadingStats';
 import { c as tc, tw } from '../../hooks/useTheme';
 
 export default function Chapter() {
-  const { id } = useLocalSearchParams();
-  const fetcher = useCallback(() => getChapter(id), [id]);
+  const { id, mark } = useLocalSearchParams();
+  // Mất mạng mà chương đã tải về thì đọc bản trên máy (GM6)
+  const fetcher = useCallback(() => getChapter(id).catch(async e => {
+    if (e.status) throw e;
+    const saved = await loadOfflineChapter(id);
+    if (!saved) throw e;
+    return saved;
+  }), [id]);
   const { data: chapter, error, loading, reload } = useLoad(fetcher);
   const key = useHistoryKey();
   const { user, ready, recordChapterView, exchangeLibrary } = useAuth();
@@ -27,13 +35,13 @@ export default function Chapter() {
   const flip = prefs?.comic === 'page';
   const chapterId = chapter?.id;
   useEffect(() => {
-    if (chapterId == null || String(chapterId) !== id) return;
+    if (chapterId == null || String(chapterId) !== id || chapter?.locked) return;
     // Ghi lượt xem độc lập với yêu cầu tải nội dung.
     recordChapterView(chapterId).catch(() => {});
-  }, [chapterId, id, recordChapterView]);
-  useReadingTimer(!loading && !error && !!chapter);
+  }, [chapterId, id, recordChapterView, chapter?.locked]);
+  useReadingTimer(!loading && !error && !!chapter && !chapter.locked);
   const tracker = useMemo(() => {
-    if (!key || !chapter || String(chapter.id) !== id) return null;
+    if (!key || !chapter || chapter.locked || String(chapter.id) !== id) return null;
     let reached = 0;
     let saved = -1;
     let height = 0;
@@ -114,12 +122,14 @@ export default function Chapter() {
     pathname: '/chapter/[id]', params: { id: chapterId, type: chapter.type },
   });
 
+  if (chapter.locked) return <LockedChapter chapter={chapter} onUnlocked={reload} go={go} />;
+
   if (chapter.type === 'NOVEL') {
     return (
       <View style={{ flex: 1 }}>
         <Stack.Screen options={{ headerShown: false }} />
         {ready ? <NovelReader key={JSON.stringify([userId, chapter.id])} userId={userId}
-          chapter={chapter} scrollProps={tracker?.scrollProps} go={go} /> : <Status />}
+          chapter={chapter} scrollProps={tracker?.scrollProps} go={go} jumpToMark={mark === '1'} /> : <Status />}
       </View>
     );
   }

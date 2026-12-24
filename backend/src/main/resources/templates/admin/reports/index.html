@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Báo cáo vi phạm')}"></head>
+<body>
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+  <aside th:replace="~{fragments/sidebar :: sidebar('reports')}"></aside>
+  <div class="workspace">
+    <header th:replace="~{fragments/header :: header('Báo cáo vi phạm', null, null)}"></header>
+    <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+                <h1 class="h4 page-heading fw-bold mb-0">Báo cáo vi phạm</h1>
+                <span class="badge rounded-pill badge-soft-warning fs-6" th:text="|${pending} đang chờ xử lý|"></span>
+            </div>
+            <div class="alert alert-success" role="status" th:if="${successMessage != null}" th:text="${successMessage}"></div>
+            <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
+            <section class="card" data-list-filter="Tìm theo người báo cáo, truyện, nội dung..." data-page-size="10" aria-label="Danh sách báo cáo">
+                <div class="card-body border-bottom d-flex flex-wrap align-items-center gap-2 list-toolbar" data-list-toolbar></div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 story-table">
+                        <caption class="visually-hidden">Danh sách báo cáo vi phạm</caption>
+                        <thead><tr>
+                            <th scope="col">Người báo cáo</th>
+                            <th scope="col">Nội dung bị báo cáo</th>
+                            <th scope="col">Lý do</th>
+                            <th scope="col">Trạng thái</th>
+                            <th scope="col" class="text-end">Thao tác</th>
+                        </tr></thead>
+                        <tbody>
+                        <tr th:each="report : ${reports}">
+                            <td>
+                                <div th:replace="~{fragments/cells :: user(${report.reporter})}"></div>
+                                <div class="small text-secondary mt-1" th:if="${report.createAt != null}"
+                                     th:text="${#temporals.format(report.createAt, 'dd/MM/yyyy HH:mm')}"></div>
+                            </td>
+                            <td>
+                                <span class="badge rounded-pill badge-soft-primary mb-1" th:text="${report.comment != null ? 'Bình luận' : 'Truyện'}"></span>
+                                <div th:replace="~{fragments/cells :: story(${report.story}, null)}"></div>
+                                <th:block th:if="${report.comment != null}">
+                                    <div class="text-clamp-2 mt-1 fst-italic" th:text="|“${report.comment.content}”|"></div>
+                                    <div class="small text-secondary">
+                                        <span th:text="|của ${report.comment.user != null ? report.comment.user.username : 'người dùng đã xóa'}|"></span>
+                                        <span th:if="${report.comment.deletedAt != null}"> · đã vào thùng rác</span>
+                                        <span th:if="${report.comment.deletedAt == null and report.comment.status != true}"> · đang ẩn</span>
+                                    </div>
+                                </th:block>
+                            </td>
+                            <td>
+                                <div class="fw-semibold" th:text="${reasons[report.reason] ?: report.reason}"></div>
+                                <div class="small text-secondary text-clamp-2" th:if="${report.note != null}" th:text="${report.note}"></div>
+                            </td>
+                            <td>
+                                <span class="badge rounded-pill"
+                                      th:classappend="${report.status == 'PENDING' ? 'badge-soft-warning' : (report.status == 'RESOLVED' ? 'badge-soft-success' : 'badge-soft-muted')}"
+                                      th:text="${report.status == 'PENDING' ? 'Chờ xử lý' : (report.status == 'RESOLVED' ? 'Đã xử lý' : 'Đã bỏ qua')}"></span>
+                                <div class="small text-secondary mt-1" th:if="${report.handledAt != null}"
+                                     th:text="${#temporals.format(report.handledAt, 'dd/MM/yyyy HH:mm') + (report.handledBy != null ? ' · ' + report.handledBy : '')}"></div>
+                                <div class="small mt-1" th:if="${report.resolution != null}" th:text="${report.resolution}"></div>
+                            </td>
+                            <td class="actions text-end">
+                                <!-- Một form, mỗi nút gửi tới việc riêng; ghi chú kết quả đi kèm (GA2) -->
+                                <form method="post" th:if="${report.status == 'PENDING'}" th:action="@{/admin/reports/{id}/resolve(id=${report.id})}"
+                                      class="d-inline-flex flex-column align-items-end gap-1" style="min-width:15rem">
+                                    <label class="visually-hidden" th:for="|resolution${report.id}|">Ghi chú xử lý</label>
+                                    <input class="form-control form-control-sm" th:id="|resolution${report.id}|" name="resolution" maxlength="255" placeholder="Ghi chú xử lý (không bắt buộc)">
+                                    <div class="d-inline-flex flex-wrap justify-content-end gap-1">
+                                        <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-check2" aria-hidden="true"></i><span class="ms-1">Đã xử lý</span></button>
+                                        <button type="submit" name="hideComment" value="true" class="btn btn-sm btn-outline-danger"
+                                                th:if="${report.comment != null and report.comment.deletedAt == null and report.comment.status == true}"><i class="bi bi-eye-slash" aria-hidden="true"></i><span class="ms-1">Ẩn bình luận</span></button>
+                                        <button type="submit" class="btn btn-sm btn-light border" th:formaction="@{/admin/reports/{id}/dismiss(id=${report.id})}"><i class="bi bi-x-lg" aria-hidden="true"></i><span class="ms-1">Bỏ qua</span></button>
+                                    </div>
+                                </form>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(reports)}">
+                            <td colspan="5" class="text-center text-secondary py-5">
+                                <i class="bi bi-inbox fs-3 d-block mb-2" aria-hidden="true"></i>Chưa có báo cáo nào.
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="px-3 py-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-2" data-list-footer>
+                    <span class="small text-secondary" th:text="|${#lists.size(reports)} báo cáo|"></span>
+                </div>
+            </section>
+            <footer th:replace="~{fragments/footer :: footer}"></footer>
+        </main>
+    </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+<script th:src="@{/js/list-filter.js}" defer></script>
+</body>
+</html>

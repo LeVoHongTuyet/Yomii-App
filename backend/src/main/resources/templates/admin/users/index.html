@@ -12,9 +12,11 @@
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
                 <h1 class="h4 page-heading fw-bold mb-0">Danh sách người dùng</h1>
                 <div class="d-flex gap-2">
+                    <a class="btn btn-light bg-white border" th:href="@{/admin/export/users.csv}"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i><span class="ms-1">Xuất Excel</span></a>
                     <a class="btn btn-light bg-white border" th:href="@{/admin/users-trash}"><i class="bi bi-trash3" aria-hidden="true"></i><span class="ms-1">Thùng rác</span></a>
                 </div>
             </div>
+            <div class="alert alert-success" role="status" th:if="${successMessage != null}" th:text="${successMessage}"></div>
             <div class="alert alert-danger" role="alert" th:if="${formError != null and openModal == null}" th:text="${formError}"></div>
             <section class="card" data-list-filter="Tìm theo tên hoặc tên đăng nhập..." data-page-size="10" aria-label="Danh sách người dùng">
                 <div class="card-body border-bottom d-flex flex-wrap align-items-center gap-2 list-toolbar" data-list-toolbar></div>
@@ -34,13 +36,22 @@
                                 <span th:if="${user.dob != null}" th:text="${#temporals.format(user.dob, 'dd/MM/yyyy')}"></span>
                                 <span class="text-secondary small" th:if="${user.dob == null}">Chưa cập nhật</span>
                             </td>
-                            <td><span class="badge rounded-pill" th:classappend="${user.role == 'ADMIN' ? 'badge-soft-primary' : 'badge-soft-muted'}"
-                                      th:text="${user.role == 'ADMIN' ? 'Quản trị' : 'Người đọc'}"></span></td>
+                            <td>
+                                <span class="badge rounded-pill" th:classappend="${user.role == 'USER' ? 'badge-soft-muted' : 'badge-soft-primary'}"
+                                      th:text="${roleNames[user.role] ?: user.role}"></span>
+                                <div class="small text-secondary mt-1" th:if="${user.coins > 0}" th:text="|${#numbers.formatInteger(user.coins, 1, 'POINT')} xu|"></div>
+                                <div th:if="${user.locked}" class="mt-1">
+                                    <span class="badge rounded-pill badge-soft-danger"><i class="bi bi-lock" aria-hidden="true"></i>
+                                        <span th:text="${user.lockedForever ? 'Khóa vĩnh viễn' : 'Khóa đến ' + #temporals.format(user.lockedUntil, 'dd/MM HH:mm')}"></span></span>
+                                </div>
+                            </td>
                             <td class="actions text-end"><div class="d-inline-flex gap-1">
                                 <button type="button" class="btn btn-sm btn-icon btn-light border" data-bs-toggle="modal"
                                         th:attr="data-bs-target=|#viewUser${user.id}|" title="Xem chi tiết" aria-label="Xem chi tiết"><i class="bi bi-eye" aria-hidden="true"></i></button>
                                 <button type="button" class="btn btn-sm btn-icon btn-outline-primary" data-bs-toggle="modal"
                                         th:attr="data-bs-target=|#editUser${user.id}|" title="Sửa" aria-label="Sửa"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                                <button type="button" class="btn btn-sm btn-icon btn-outline-secondary" data-bs-toggle="modal"
+                                        th:attr="data-bs-target=|#manageUser${user.id}|" title="Quyền và khóa" aria-label="Quyền và khóa"><i class="bi bi-shield-lock" aria-hidden="true"></i></button>
                                 <button type="button" class="btn btn-sm btn-icon btn-outline-danger" data-bs-toggle="modal"
                                         th:attr="data-bs-target=|#deleteUser${user.id}|" title="Chuyển vào thùng rác" aria-label="Chuyển vào thùng rác"><i class="bi bi-trash3" aria-hidden="true"></i></button>
                             </div></td>
@@ -83,6 +94,54 @@
                 <button type="submit" class="btn btn-danger"><i class="bi bi-trash3" aria-hidden="true"></i><span class="ms-1">Xóa</span></button>
             </div>
         </form>
+    </div>
+</div>
+<!-- Vai trò (GA7) và khóa tài khoản (GA3) -->
+<div class="modal fade" th:each="user : ${users}" th:id="|manageUser${user.id}|"
+     tabindex="-1" th:attr="aria-labelledby=|manageUserTitle${user.id}|" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" th:id="|manageUserTitle${user.id}|">Quyền và khóa · <span th:text="${user.username}"></span></h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <form method="post" th:action="@{/admin/users/{id}/role(id=${user.id})}" class="mb-4">
+                    <label class="form-label fw-semibold" th:for="|role${user.id}|">Vai trò</label>
+                    <div class="d-flex gap-2">
+                        <select class="form-select" th:id="|role${user.id}|" name="role">
+                            <option th:each="entry : ${roleNames}" th:value="${entry.key}" th:text="${entry.value}" th:selected="${entry.key == user.role}"></option>
+                        </select>
+                        <button type="submit" class="btn btn-outline-primary text-nowrap">Lưu vai trò</button>
+                    </div>
+                    <div class="form-text">Biên tập viên quản lý truyện, chương, thể loại, banner. Kiểm duyệt viên xử lý bình luận và báo cáo. Quản trị viên được dùng tất cả.</div>
+                </form>
+                <div th:if="${user.locked}" class="border rounded-3 p-3">
+                    <p class="mb-1 fw-semibold text-danger"><i class="bi bi-lock" aria-hidden="true"></i>
+                        <span th:text="${user.lockedForever ? 'Đang khóa vĩnh viễn' : 'Đang khóa đến ' + #temporals.format(user.lockedUntil, 'HH:mm dd/MM/yyyy')}"></span></p>
+                    <p class="small text-secondary" th:text="|Lý do: ${user.lockReason}|"></p>
+                    <form method="post" th:action="@{/admin/users/{id}/unlock(id=${user.id})}" class="mb-0">
+                        <button type="submit" class="btn btn-success"><i class="bi bi-unlock" aria-hidden="true"></i><span class="ms-1">Mở khóa</span></button>
+                    </form>
+                </div>
+                <form th:unless="${user.locked}" method="post" th:action="@{/admin/users/{id}/lock(id=${user.id})}" class="border rounded-3 p-3">
+                    <p class="fw-semibold mb-2">Khóa tài khoản</p>
+                    <p class="small text-secondary">Người bị khóa không đăng nhập được, phiên đang mở trên app cũng hết hiệu lực nên không bình luận được.</p>
+                    <label class="form-label" th:for="|lockDuration${user.id}|">Thời hạn</label>
+                    <select class="form-select mb-3" th:id="|lockDuration${user.id}|" name="duration">
+                        <option value="1">1 ngày</option>
+                        <option value="3">3 ngày</option>
+                        <option value="7" selected>7 ngày</option>
+                        <option value="30">30 ngày</option>
+                        <option value="forever">Vĩnh viễn</option>
+                    </select>
+                    <label class="form-label" th:for="|lockReason${user.id}|">Lý do</label>
+                    <input class="form-control mb-3" th:id="|lockReason${user.id}|" name="reason" required maxlength="255" pattern=".*\S.*"
+                           placeholder="Ví dụ: bình luận xúc phạm nhiều lần">
+                    <button type="submit" class="btn btn-danger"><i class="bi bi-lock" aria-hidden="true"></i><span class="ms-1">Khóa tài khoản</span></button>
+                </form>
+            </div>
+        </div>
     </div>
 </div>
 <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>

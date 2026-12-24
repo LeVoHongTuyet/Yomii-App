@@ -1,10 +1,14 @@
+import { downloadLabel } from '../services/downloads';
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Modal, Pressable, Text, TextInput, View, useColorScheme, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getChapters, getStory } from '../data/api';
 import { useLoad } from '../hooks/useLoad';
+import { useHistoryKey } from '../hooks/useHistory';
+import { useReadChapters } from '../hooks/useReadChapters';
+import { findChapters } from '../services/readChapters';
 import { useNarration, loadMarked, loadReader } from '../hooks/useNarration';
 import { sentences } from '../services/narration';
 import Status from './Status';
@@ -20,12 +24,12 @@ const sepia = { paper: '#f3e5c8', text: '#3b2814', ink: '#4a2a10', accent: '#8a2
 const dark = { paper: '#201925', text: '#f9eafa', ink: '#fceaff', accent: '#d39aff',
   tint: '#563665', sheet: '#302337', track: '#76568a', line: '#543c5f' };
 const row = { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' };
-const titles = { chapters: 'Mục lục', voice: 'Giọng đọc', rate: 'Tốc độ đọc', timer: 'Hẹn giờ tắt', font: 'Cài đặt đọc' };
+const titles = { chapters: 'Mục lục', voice: 'Giọng đọc', rate: 'Tốc độ đọc', timer: 'Hẹn giờ tắt', font: 'Cài đặt đọc', mark: 'Dấu trang' };
 
-function Options({ menu, dismiss, theme, choices, bottom, children }) {
+function Options({ menu, dismiss, theme, choices, bottom, header, children }) {
   return (
     <Modal visible={!!menu} transparent animationType="slide" onRequestClose={dismiss}>
-      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#16042055' }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#16042055' }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Đóng" style={{ flex: 1 }} onPress={dismiss} />
         <View style={{ backgroundColor: theme.paper, borderTopLeftRadius: 28, borderTopRightRadius: 28,
           paddingHorizontal: 22, paddingBottom: bottom + 12, maxHeight: '75%' }}>
@@ -33,18 +37,22 @@ function Options({ menu, dismiss, theme, choices, bottom, children }) {
             <Text style={{ color: theme.ink, fontWeight: '800', fontSize: 20 }}>{titles[menu]}</Text>
             <Action name="close" label="Đóng" color={theme.ink} onPress={dismiss} />
           </View>
+          {header}
           {children || <FlatList data={choices} keyExtractor={(_, i) => String(i)}
-            renderItem={({ item: [label, active, choose, flagged] }) => (
+            keyboardShouldPersistTaps="handled"
+            ListEmptyComponent={header ? <Text style={{ color: theme.ink, opacity: 0.7, paddingVertical: 16 }}>Không tìm thấy chương.</Text> : null}
+            renderItem={({ item: [label, active, choose, flagged, done] }) => (
               <Pressable accessibilityRole="button" accessibilityState={{ selected: !!active }} onPress={() => { dismiss(); choose(); }}
-                accessibilityLabel={flagged ? label + ', đã đánh dấu' : label}
+                accessibilityLabel={label + (done && !active ? ', đã đọc' : '') + (flagged ? ', đã đánh dấu' : '')}
                 style={[row, { minHeight: 49, borderTopWidth: 1, borderColor: theme.line }]}>
-                <Text style={{ flex: 1, color: active ? theme.accent : theme.ink, fontSize: 16 }}>{label}</Text>
+                <Text style={{ flex: 1, color: active ? theme.accent : theme.ink, opacity: done && !active ? 0.55 : 1, fontSize: 16 }}>{label}</Text>
+                {done && !active && <Ionicons name="checkmark-done" size={20} color={theme.ink} style={{ opacity: 0.55, marginRight: 6 }} />}
                 {flagged && <Ionicons name="bookmark" size={20} color={theme.accent} style={{ marginRight: 6 }} />}
                 {active && <Ionicons name="checkmark" size={22} color={theme.accent} />}
               </Pressable>
             )} />}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -59,6 +67,7 @@ function Reader({ initial, chapter, scrollProps, go }) {
   const { height } = useWindowDimensions();
   const [compact, collapse] = useState(height < 600);
   const [marked, setMarked] = useState(session.marked);
+  const [note, setNote] = useState(session.note || '');
   const [toast, setToast] = useState(null);
   useEffect(() => {
     if (!toast) return;
@@ -76,6 +85,9 @@ function Reader({ initial, chapter, scrollProps, go }) {
   const title = useLoad(useCallback(() => getStory(chapter.storyId), [chapter.storyId]));
   const list = useLoad(useCallback(() => getChapters(chapter.storyId), [chapter.storyId]));
   const saved = useLoad(useCallback(() => loadMarked(initial.userId, chapter.storyId), [initial.userId, chapter.storyId]));
+  const readIds = useReadChapters(useHistoryKey(), chapter.storyId);
+  const [query, setQuery] = useState('');
+  const searchable = (list.data?.length || 0) >= 8;
 
   function close() {
     player.close();
@@ -110,9 +122,9 @@ function Reader({ initial, chapter, scrollProps, go }) {
           n === -1 ? 'Hết chương hiện tại' : n ? n + ' phút' : 'Hủy hẹn giờ', state.timer === n, () => player.timer(n)]);
       case 'chapters':
         if (!list.data) return [[list.loading ? 'Đang tải…' : 'Tải lại mục lục', false, list.reload]];
-        return list.data.map(c => ['Chương ' + c.number + (c.title ? ' · ' + c.title : ''),
+        return (searchable ? findChapters(list.data, query) : list.data).map(c => ['Chương ' + c.number + (c.title ? ' · ' + c.title : ''),
           c.id === chapter.id, () => change(c.id),
-          c.id === chapter.id ? marked : !!saved.data?.has(String(c.id))]);
+          c.id === chapter.id ? marked : !!saved.data?.has(String(c.id)), readIds.has(String(c.id))]);
       default: return [];
     }
   }
@@ -131,10 +143,7 @@ function Reader({ initial, chapter, scrollProps, go }) {
         </Text>
         {!open && scrolled && !!rows.length && <Action name="headset-outline" label="Nghe tiếp" color={theme.accent} onPress={toggle} />}
         <Action name={marked ? 'bookmark' : 'bookmark-outline'} label={marked ? 'Bỏ đánh dấu' : 'Đánh dấu chương'}
-          color={marked ? theme.accent : theme.ink} onPress={() => {
-            session.customize({ marked: !marked }); setMarked(!marked);
-            setToast({ text: marked ? 'Đã bỏ đánh dấu chương' : 'Đã đánh dấu chương', icon: marked ? 'bookmark-outline' : 'bookmark' });
-          }} />
+          color={marked ? theme.accent : theme.ink} onPress={() => { setNote(session.note || ''); setMenu('mark'); }} />
         <Pressable accessibilityRole="button" onPress={() => setMenu('font')} accessibilityLabel="Cài đặt đọc"
           style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: theme.ink, fontWeight: '700', fontSize: 20 }}>Aa</Text>
@@ -160,17 +169,53 @@ function Reader({ initial, chapter, scrollProps, go }) {
           <Text style={{ color: theme.paper, fontWeight: '700', fontSize: 15 }}>{toast.text}</Text>
         </View>
       </View>}
-      <Options {...{ menu, theme, bottom }} dismiss={() => setMenu(null)} choices={choices()}>
+      <Options {...{ menu, theme, bottom }} dismiss={() => { setMenu(null); setQuery(''); }} choices={choices()}
+        header={menu === 'chapters' && searchable ? (
+          <View style={[row, { gap: 8, marginBottom: 8, paddingHorizontal: 14, borderRadius: 14, backgroundColor: theme.sheet }]}>
+            <Ionicons name="search" size={18} color={theme.ink} style={{ opacity: 0.6 }} />
+            <TextInput value={query} onChangeText={setQuery} placeholder="Tìm chương theo số hoặc tên"
+              placeholderTextColor={theme.track} accessibilityLabel="Tìm chương" returnKeyType="search"
+              style={{ flex: 1, minHeight: 46, color: theme.ink, fontSize: 16 }} />
+            {!!query && <Action name="close-circle" label="Xóa ô tìm" color={theme.ink} onPress={() => setQuery('')} />}
+          </View>
+        ) : null}>
         {menu === 'font' ? <View style={{ paddingTop: 4, paddingBottom: 8 }}>
           <ReaderSettings prefs={prefs} onChange={customize} colors={theme} />
+        </View> : menu === 'mark' ? <View style={{ gap: 12, paddingBottom: 8 }}>
+          <Text style={{ color: theme.ink, opacity: 0.75 }}>
+            {marked ? 'Chương này đã có dấu trang. Sửa ghi chú hoặc bỏ dấu trang.' : 'Lưu vị trí đang đọc trong chương, kèm ghi chú nếu muốn.'}
+          </Text>
+          <TextInput value={note} onChangeText={setNote} maxLength={200} multiline
+            placeholder="Ghi chú (không bắt buộc)" placeholderTextColor={theme.track} accessibilityLabel="Ghi chú dấu trang"
+            style={{ minHeight: 70, borderRadius: 14, padding: 12, backgroundColor: theme.sheet, color: theme.ink, fontSize: 16, textAlignVertical: 'top' }} />
+          <View style={[row, { gap: 10 }]}>
+            {marked && <Pressable accessibilityRole="button" style={{ flex: 1, minHeight: 48, borderRadius: 24, borderWidth: 1.5,
+              borderColor: theme.accent, alignItems: 'center', justifyContent: 'center' }} onPress={() => {
+                session.customize({ marked: false, note: '', markY: null, markedAt: null });
+                setMarked(false); setMenu(null);
+                setToast({ text: 'Đã bỏ dấu trang', icon: 'bookmark-outline' });
+              }}>
+              <Text style={{ color: theme.accent, fontWeight: '800' }}>Bỏ dấu trang</Text>
+            </Pressable>}
+            <Pressable accessibilityRole="button" style={{ flex: 1, minHeight: 48, borderRadius: 24, backgroundColor: theme.accent,
+              alignItems: 'center', justifyContent: 'center' }} onPress={() => {
+                session.customize({ marked: true, note: note.trim(), markY: marked && session.markY != null ? session.markY : session.y,
+                  markedAt: Date.now(), label: { story: title.data?.story.title || null,
+                    chapter: downloadLabel(chapter) } });
+                setMarked(true); setMenu(null);
+                setToast({ text: marked ? 'Đã lưu ghi chú' : 'Đã thêm dấu trang', icon: 'bookmark' });
+              }}>
+              <Text style={{ color: theme.paper, fontWeight: '800' }}>{marked ? 'Lưu ghi chú' : 'Lưu dấu trang'}</Text>
+            </Pressable>
+          </View>
         </View> : null}
       </Options>
     </View>
   );
 }
 
-export default function NovelReader({ userId, chapter, ...props }) {
-  const load = useCallback(() => loadReader(userId, chapter), [userId, chapter]);
+export default function NovelReader({ userId, chapter, jumpToMark, ...props }) {
+  const load = useCallback(() => loadReader(userId, chapter, jumpToMark), [userId, chapter, jumpToMark]);
   const { data, error, reload } = useLoad(load);
   if (!data) return <Status error={error} onRetry={reload} />;
   return <Reader {...props} chapter={chapter} initial={data} />;

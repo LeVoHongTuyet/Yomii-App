@@ -35,13 +35,13 @@
                 long countByStory_IdAndDeletedAtIsNullAndIsPublishedTrue(Long storyId);
 
                 @Query("""
-                        select new com.yomii_app.backend.dto.api.ReadingDtos$ChapterItem(
-                            c.id, c.chapterNumber, c.title, c.createAt)
+                        select new com.yomii_app.backend.dto.api.ReadingDtos$ChapterRow(
+                            c.id, c.chapterNumber, c.title, c.createAt, c.earlyAccess, c.coinPrice, c.freeAt)
                         from Chapter c
                         where c.story.id = :storyId and c.deletedAt is null and c.isPublished = true
                         order by c.chapterNumber, c.id
                         """)
-                List<ChapterItem> findPublishedChapterItems(@Param("storyId") Long storyId);
+                List<com.yomii_app.backend.dto.api.ReadingDtos.ChapterRow> findPublishedChapterItems(@Param("storyId") Long storyId);
 
                 @Query("""
                         select c.id from Chapter c
