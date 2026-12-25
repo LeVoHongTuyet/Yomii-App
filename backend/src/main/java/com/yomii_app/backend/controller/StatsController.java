@@ -31,7 +31,11 @@ public class StatsController {
     }
 
     @GetMapping({"/admin/stats", "/admin/stats.html"})
-    public String stats(@RequestParam(defaultValue = "day") String period, Model model) {
+    public String stats(@RequestParam(defaultValue = "day") String period,
+                        @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate from,
+                        @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate to,
+                        Model model) {
+        unlockRevenue(from, to, model);
         if (!List.of("day", "week", "month").contains(period)) period = "day";
         List<LocalDate> starts = buckets(period, LocalDate.now());
         LocalDate first = starts.getFirst();
@@ -79,6 +83,49 @@ public class StatsController {
             default -> "14 ngày gần nhất";
         });
         return "admin/stats";
+    }
+
+    // GA15: truyện và chương được mở khóa nhiều nhất, xu thu được trong khoảng ngày (mặc định 30 ngày gần nhất)
+    public record Earning(Long id, String title, String detail, long unlocks, long coins) {}
+
+    void unlockRevenue(LocalDate from, LocalDate to, Model model) {
+        LocalDate end = to == null ? LocalDate.now() : to;
+        LocalDate start = from == null ? end.minusDays(29) : from;
+        if (start.isAfter(end)) {
+            LocalDate swap = start;
+            start = end;
+            end = swap;
+        }
+        if (start.isBefore(end.minusYears(2))) start = end.minusYears(2);
+        LocalDateTime a = start.atStartOfDay();
+        LocalDateTime b = end.plusDays(1).atStartOfDay();
+        List<Earning> topStories = entities.createQuery("""
+                        select s.id, s.title, s.authorName, count(u), sum(u.coins)
+                        from ChapterUnlock u join u.chapter c join c.story s
+                        where u.createAt >= :a and u.createAt < :b
+                        group by s.id, s.title, s.authorName order by sum(u.coins) desc, count(u) desc""", Object[].class)
+                .setParameter("a", a).setParameter("b", b).setMaxResults(10).getResultList().stream()
+                .map(r -> new Earning((Long) r[0], (String) r[1], (String) r[2], ((Number) r[3]).longValue(), num(r[4]))).toList();
+        List<Earning> topChapters = entities.createQuery("""
+                        select c.id, s.title, c.chapterNumber, count(u), sum(u.coins)
+                        from ChapterUnlock u join u.chapter c join c.story s
+                        where u.createAt >= :a and u.createAt < :b
+                        group by c.id, s.title, c.chapterNumber order by count(u) desc, sum(u.coins) desc""", Object[].class)
+                .setParameter("a", a).setParameter("b", b).setMaxResults(10).getResultList().stream()
+                .map(r -> new Earning((Long) r[0], (String) r[1], "Chương " + r[2], ((Number) r[3]).longValue(), num(r[4]))).toList();
+        Object[] totals = entities.createQuery("""
+                        select count(u), coalesce(sum(u.coins), 0) from ChapterUnlock u where u.createAt >= :a and u.createAt < :b""", Object[].class)
+                .setParameter("a", a).setParameter("b", b).getSingleResult();
+        model.addAttribute("earnFrom", start);
+        model.addAttribute("earnTo", end);
+        model.addAttribute("topStories", topStories);
+        model.addAttribute("topChapters", topChapters);
+        model.addAttribute("unlockCount", ((Number) totals[0]).longValue());
+        model.addAttribute("unlockCoins", ((Number) totals[1]).longValue());
+    }
+
+    private static long num(Object value) {
+        return value == null ? 0 : ((Number) value).longValue();
     }
 
     // Ngày bắt đầu của từng cột, cũ trước mới sau

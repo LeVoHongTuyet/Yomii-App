@@ -18,6 +18,9 @@ public class CommentService {
     @Autowired
     private com.yomii_app.backend.community.NoticeService noticeService;
 
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
+
     @Autowired
     private UserService userService;
 
@@ -40,6 +43,7 @@ public class CommentService {
         boolean hiding = Boolean.TRUE.equals(comment.getStatus()) && Boolean.FALSE.equals(request.getStatus());
         comment.setContent(request.getContent().strip());
         comment.setStatus(request.getStatus());
+        if (Boolean.TRUE.equals(request.getStatus())) comment.setFlagged(false);
         if (hiding) notifyHidden(comment);
 
         return commentRepository.save(comment);
@@ -54,6 +58,14 @@ public class CommentService {
                 comment.getStory() == null ? null : comment.getStory().getId());
     }
 
+    public void approveComment(Long commentId) {
+        Comment comment = getComment(commentId);
+        if (comment.getDeletedAt() != null) throw new IllegalArgumentException("Bình luận đang trong thùng rác.");
+        comment.setStatus(true);
+        comment.setFlagged(false);
+        commentRepository.save(comment);
+    }
+
     public void deleteComment(Long commentId){
         Comment comment = getComment(commentId);
         comment.setDeletedAt(LocalDateTime.now());
@@ -63,6 +75,7 @@ public class CommentService {
         return commentRepository.findByDeletedAtIsNotNull();
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public void deleteForceComment(Long commentId) {
         Comment comment = getComment(commentId);
 
@@ -73,8 +86,22 @@ public class CommentService {
         }
 
         // Báo cáo về bình luận này không còn ý nghĩa khi bình luận bị xóa hẳn (GM4)
+        // Trả lời (GM15) và lượt thích đi theo bình luận gốc
+        for (Comment reply : entityManager.createQuery("select c from Comment c where c.parent.id = :id", Comment.class)
+                .setParameter("id", commentId).getResultList()) {
+            reportRepository.deleteByCommentId(reply.getId());
+            removeLikes(reply.getId());
+            entityManager.remove(reply);
+        }
         reportRepository.deleteByCommentId(commentId);
+        removeLikes(commentId);
+        entityManager.flush();
         commentRepository.delete(comment);
+    }
+
+    private void removeLikes(Long commentId) {
+        entityManager.createQuery("select l from CommentLike l where l.comment.id = :id", com.yomii_app.backend.entity.CommentLike.class)
+                .setParameter("id", commentId).getResultList().forEach(entityManager::remove);
     }
 
     public void restoreComment(Long commentId) {

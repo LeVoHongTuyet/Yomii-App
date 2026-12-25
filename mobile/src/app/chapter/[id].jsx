@@ -1,17 +1,18 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHistoryKey, rememberChapter, syncLibrary } from '../../hooks/useHistory';
 import { useAuth } from '../../hooks/useAuth';
 import { AppState, Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useReaderPrefs } from '../../hooks/useReaderPrefs';
-import { markChapterRead } from '../../hooks/useReadChapters';
+import { markChapterRead, syncReadChapters } from '../../hooks/useReadChapters';
 
 import Chip from '../../components/Chip';
 import ComicReader from '../../components/ComicReader';
 import LockedChapter from '../../components/LockedChapter';
 import { loadOfflineChapter } from '../../hooks/useDownloads';
 import NovelReader from '../../components/NovelReader';
+import ChapterComments from '../../components/ChapterComments';
 import Status from '../../components/Status';
 import { getChapter } from '../../data/api';
 import { useLoad } from '../../hooks/useLoad';
@@ -29,9 +30,11 @@ export default function Chapter() {
   }), [id]);
   const { data: chapter, error, loading, reload } = useLoad(fetcher);
   const key = useHistoryKey();
-  const { user, ready, recordChapterView, exchangeLibrary } = useAuth();
+  const { user, ready, recordChapterView, exchangeLibrary, authed } = useAuth();
+  const signedIn = !!user;
   const userId = user?.id ?? user?.username ?? 'guest';
   const [prefs, setPrefs] = useReaderPrefs(userId);
+  const [talk, setTalk] = useState(false);
   const flip = prefs?.comic === 'page';
   const chapterId = chapter?.id;
   useEffect(() => {
@@ -58,7 +61,11 @@ export default function Chapter() {
       if (saved === 0 || saved === 100) sync();
     };
     const advance = (percent) => {
-      if (percent >= 100 && reached < 100) markChapterRead(key, chapter.storyId, chapter.id).catch(console.warn);
+      if (percent >= 100 && reached < 100) {
+        markChapterRead(key, chapter.storyId, chapter.id).catch(console.warn);
+        // GM17: lưu chương đã đọc lên server để máy khác thấy
+        if (signedIn) syncReadChapters(key, chapter.storyId, authed);
+      }
       reached = Math.max(reached, percent);
       // Ghi định kỳ khi cuộn, lưu phần còn lại khi rời màn hình.
       if (reached === 100 || reached >= saved + 5) save();
@@ -95,7 +102,7 @@ export default function Chapter() {
         },
       },
     };
-  }, [key, chapter, id, exchangeLibrary]);
+  }, [key, chapter, id, exchangeLibrary, signedIn, authed]);
   useFocusEffect(
     useCallback(() => {
       tracker?.save();
@@ -152,13 +159,15 @@ export default function Chapter() {
       {prefs ? <ComicReader key={chapter.id + prefs.comic} pages={chapter.pages} mode={prefs.comic}
         onProgress={tracker?.advance} onRefresh={reload} refreshing={loading} /> : <Status />}
 
-      {chapter.previousChapterId || chapter.nextChapterId ? (
+      {chapter.storyId ? <ChapterComments chapter={chapter} visible={talk} onClose={() => setTalk(false)} /> : null}
+      {chapter.previousChapterId || chapter.nextChapterId || chapter.storyId ? (
         <View {...tw('flex-row justify-between border-t border-gray-200 bg-white px-4 pb-8 pt-3')}>
           <View>
             {chapter.previousChapterId ? (
               <Chip label="‹ Chương trước" onPress={() => go(chapter.previousChapterId)} />
             ) : null}
           </View>
+          {chapter.storyId ? <Chip label="Bình luận" onPress={() => setTalk(true)} /> : null}
           <View>
             {chapter.nextChapterId ? (
               <Chip label="Chương sau ›" onPress={() => go(chapter.nextChapterId)} />

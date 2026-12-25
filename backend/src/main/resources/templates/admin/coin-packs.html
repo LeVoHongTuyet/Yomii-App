@@ -12,7 +12,7 @@
       <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
         <div>
           <h1 class="h4 page-heading fw-bold mb-1">Gói xu</h1>
-          <p class="text-secondary small mb-0">Các gói người dùng chọn khi nạp xu. 1đ = 1 xu; mở khóa một chương đọc sớm tốn 50 xu. Đổi giá không ảnh hưởng giao dịch đã có.</p>
+          <p class="text-secondary small mb-0">Các gói người dùng chọn khi nạp xu. 1đ = 1 xu; giá mở khóa chương chỉnh ở trang Cài đặt xu. Đổi giá không ảnh hưởng giao dịch đã có.</p>
         </div>
         <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createPack"><i class="bi bi-plus-lg" aria-hidden="true"></i><span class="ms-1">Thêm gói</span></button>
       </div>
@@ -22,13 +22,20 @@
         <div class="table-responsive">
           <table class="table table-hover align-middle mb-0 story-table">
             <caption class="visually-hidden">Danh sách gói xu</caption>
-            <thead><tr><th scope="col">Thứ tự</th><th scope="col">Tên gói</th><th scope="col" class="text-end">Giá</th><th scope="col" class="text-end">Xu</th><th scope="col">Trạng thái</th><th scope="col" class="text-end">Thao tác</th></tr></thead>
+            <thead><tr><th scope="col">Thứ tự</th><th scope="col">Tên gói</th><th scope="col" class="text-end">Giá</th><th scope="col" class="text-end">Xu</th><th scope="col">Khuyến mãi</th><th scope="col">Trạng thái</th><th scope="col" class="text-end">Thao tác</th></tr></thead>
             <tbody>
             <tr th:each="p : ${packs}">
               <td th:text="${p.sortOrder}"></td>
               <td class="fw-semibold" th:text="${p.name}"></td>
               <td class="text-end" th:text="|${#numbers.formatInteger(p.price, 1, 'POINT')}đ|"></td>
               <td class="text-end" th:text="${#numbers.formatInteger(p.coins, 1, 'POINT')}"></td>
+              <td class="small">
+                <span th:if="${p.bonusPercent == null}" class="text-secondary">—</span>
+                <th:block th:if="${p.bonusPercent != null}">
+                  <span class="badge rounded-pill" th:classappend="${p.bonusNow ? 'badge-soft-success' : 'badge-soft-muted'}" th:text="|+${p.bonusPercent}% xu|"></span>
+                  <div class="text-secondary" th:text="|${p.bonusFrom != null ? #temporals.format(p.bonusFrom, 'dd/MM HH:mm') : 'Ngay'} → ${#temporals.format(p.bonusUntil, 'dd/MM/yyyy HH:mm')}|"></div>
+                </th:block>
+              </td>
               <td><span class="badge rounded-pill" th:classappend="${p.active ? 'badge-soft-success' : 'badge-soft-muted'}" th:text="${p.active ? 'Đang bán' : 'Đã ẩn'}"></span></td>
               <td class="actions text-end"><div class="d-inline-flex gap-1">
                 <button type="button" class="btn btn-sm btn-icon btn-outline-primary" data-bs-toggle="modal" th:attr="data-bs-target=|#editPack${p.id}|" title="Sửa" aria-label="Sửa"><i class="bi bi-pencil" aria-hidden="true"></i></button>
@@ -37,7 +44,7 @@
                 </form>
               </div></td>
             </tr>
-            <tr th:if="${#lists.isEmpty(packs)}"><td colspan="6" class="text-center text-secondary py-5">Chưa có gói xu nào. Người dùng chưa nạp được.</td></tr>
+            <tr th:if="${#lists.isEmpty(packs)}"><td colspan="7" class="text-center text-secondary py-5">Chưa có gói xu nào. Người dùng chưa nạp được.</td></tr>
             </tbody>
           </table>
         </div>
@@ -104,6 +111,24 @@
       </div>
     </div>
   </div>
+  <fieldset class="border rounded p-3 mt-3">
+    <legend class="fs-6 fw-semibold float-none w-auto px-1 mb-0">Khuyến mãi nạp xu</legend>
+    <div class="row g-3">
+      <div class="col-12">
+        <label class="form-label" th:for="|${key}Bonus|">Tặng thêm (%)</label>
+        <input class="form-control" th:id="|${key}Bonus|" name="bonusPercent" type="number" min="0" max="200" th:value="${p != null ? p.bonusPercent : ''}" placeholder="0 = không khuyến mãi" th:attr="aria-describedby=|${key}BonusHelp|">
+        <div class="form-text" th:id="|${key}BonusHelp|">Ví dụ 20: gói 50.000đ nhận 60.000 xu trong thời gian khuyến mãi; app hiện nhãn khuyến mãi.</div>
+      </div>
+      <div class="col-6">
+        <label class="form-label" th:for="|${key}BonusFrom|">Bắt đầu</label>
+        <input class="form-control" th:id="|${key}BonusFrom|" name="bonusFrom" type="datetime-local" th:value="${p != null and p.bonusFrom != null ? #temporals.format(p.bonusFrom, 'yyyy-MM-dd''T''HH:mm') : ''}">
+      </div>
+      <div class="col-6">
+        <label class="form-label" th:for="|${key}BonusUntil|">Kết thúc</label>
+        <input class="form-control" th:id="|${key}BonusUntil|" name="bonusUntil" type="datetime-local" th:value="${p != null and p.bonusUntil != null ? #temporals.format(p.bonusUntil, 'yyyy-MM-dd''T''HH:mm') : ''}">
+      </div>
+    </div>
+  </fieldset>
 </div>
 </th:block>
 <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>

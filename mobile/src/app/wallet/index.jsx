@@ -5,6 +5,8 @@ import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import CheckInCard from '../../components/CheckInCard';
+import GiftCodeCard from '../../components/GiftCodeCard';
+import MissionsCard from '../../components/MissionsCard';
 import Status from '../../components/Status';
 import Text from '../../components/ThemedText';
 import { useAuth } from '../../hooks/useAuth';
@@ -13,6 +15,12 @@ import { c as tc } from '../../hooks/useTheme';
 import { formatCoins, formatVnd, parseReturn } from '../../services/wallet';
 
 const purple = '#8200d9';
+
+function promoEnd(value) {
+  const d = new Date(value);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+}
 const deep = '#3f0b52';
 
 // TT1 Ví xu + TT2 Nạp xu: số dư, chọn gói, trả qua VNPay, xem lịch sử giao dịch
@@ -79,6 +87,8 @@ export default function Wallet() {
         </View>
 
         <CheckInCard onClaimed={reload} />
+        <MissionsCard onClaimed={reload} />
+        <GiftCodeCard onRedeemed={reload} />
 
         <Text accessibilityRole="header" style={{ fontSize: 20, fontWeight: '900', color: tc(deep) }}>Chọn gói nạp</Text>
         {loading && !data.packs.length ? <Status /> : null}
@@ -87,7 +97,7 @@ export default function Wallet() {
             const on = p.id === picked;
             return (
               <Pressable key={p.id} accessibilityRole="radio" accessibilityState={{ checked: on }}
-                accessibilityLabel={`${formatCoins(p.coins)} xu, giá ${formatVnd(p.price)}`}
+                accessibilityLabel={`${formatCoins(p.coins)} xu, giá ${formatVnd(p.price)}${p.bonusPercent ? `, khuyến mãi thêm ${p.bonusPercent}%` : ''}`}
                 onPress={() => setPicked(p.id)}
                 style={{ width: '48%', flexGrow: 1, padding: 14, borderRadius: 16, gap: 4, borderWidth: 2,
                   borderColor: on ? tc(purple) : tc('#eadcf2'), backgroundColor: on ? tc('#f4e8ff') : tc('#ffffff') }}>
@@ -98,6 +108,17 @@ export default function Wallet() {
                 </View>
                 <Text style={{ color: tc(purple), fontWeight: '800' }}>{formatVnd(p.price)}</Text>
                 <Text style={{ color: tc('#85627c'), fontSize: 12 }}>{p.name}</Text>
+                {p.bonusPercent ? (
+                  <View style={{ position: 'absolute', top: -8, right: 8, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10,
+                    backgroundColor: tc('#e11d48') }}>
+                    <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>+{p.bonusPercent}% xu</Text>
+                  </View>
+                ) : null}
+                {p.bonusPercent ? (
+                  <Text style={{ color: tc('#be123c'), fontSize: 11 }}>
+                    Gốc {formatCoins(p.baseCoins)} xu{p.bonusUntil ? ` · đến ${promoEnd(p.bonusUntil)}` : ''}
+                  </Text>
+                ) : null}
               </Pressable>
             );
           })}

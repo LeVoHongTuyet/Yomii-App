@@ -49,6 +49,54 @@
           </div></div>
         </section>
       </div>
+      <section class="card mt-4" aria-labelledby="earnTitle">
+        <div class="card-body">
+          <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-3">
+            <div>
+              <h2 class="h6 fw-bold mb-1" id="earnTitle">Doanh thu theo truyện (mở khóa chương)</h2>
+              <p class="small text-secondary mb-0" th:text="|Từ ${#temporals.format(earnFrom, 'dd/MM/yyyy')} đến ${#temporals.format(earnTo, 'dd/MM/yyyy')}: ${#numbers.formatInteger(unlockCount, 1, 'POINT')} lượt mở khóa, ${#numbers.formatInteger(unlockCoins, 1, 'POINT')} xu.|"></p>
+            </div>
+            <form class="d-flex flex-wrap align-items-end gap-2" method="get" th:action="@{/admin/stats}">
+              <input type="hidden" name="period" th:value="${period}">
+              <div><label class="form-label small mb-1" for="earnFrom">Từ ngày</label>
+                <input class="form-control form-control-sm" type="date" id="earnFrom" name="from" th:value="${earnFrom}"></div>
+              <div><label class="form-label small mb-1" for="earnTo">Đến ngày</label>
+                <input class="form-control form-control-sm" type="date" id="earnTo" name="to" th:value="${earnTo}"></div>
+              <button type="submit" class="btn btn-sm btn-primary">Xem</button>
+            </form>
+          </div>
+          <div class="row g-4">
+            <div class="col-lg-6">
+              <h3 class="h6 fw-semibold">Truyện thu nhiều xu nhất</h3>
+              <table class="table table-sm align-middle mb-0">
+                <thead><tr><th scope="col">Truyện</th><th scope="col" class="text-end">Lượt mở</th><th scope="col" class="text-end">Xu</th></tr></thead>
+                <tbody>
+                <tr th:each="e : ${topStories}">
+                  <td><div class="fw-semibold" th:text="${e.title}"></div><div class="small text-secondary" th:if="${e.detail != null}" th:text="${e.detail}"></div></td>
+                  <td class="text-end" th:text="${#numbers.formatInteger(e.unlocks, 1, 'POINT')}"></td>
+                  <td class="text-end fw-semibold" th:text="${#numbers.formatInteger(e.coins, 1, 'POINT')}"></td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(topStories)}"><td colspan="3" class="text-center text-secondary py-4">Chưa có lượt mở khóa trong khoảng này.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="col-lg-6">
+              <h3 class="h6 fw-semibold">Chương được mở khóa nhiều nhất</h3>
+              <table class="table table-sm align-middle mb-0">
+                <thead><tr><th scope="col">Chương</th><th scope="col" class="text-end">Lượt mở</th><th scope="col" class="text-end">Xu</th></tr></thead>
+                <tbody>
+                <tr th:each="e : ${topChapters}">
+                  <td><div class="fw-semibold" th:text="${e.detail}"></div><div class="small text-secondary" th:text="${e.title}"></div></td>
+                  <td class="text-end" th:text="${#numbers.formatInteger(e.unlocks, 1, 'POINT')}"></td>
+                  <td class="text-end fw-semibold" th:text="${#numbers.formatInteger(e.coins, 1, 'POINT')}"></td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(topChapters)}"><td colspan="3" class="text-center text-secondary py-4">Chưa có lượt mở khóa trong khoảng này.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
       <p class="small text-secondary mt-3 mb-0">Lượt xem theo ngày được đếm từ 22/12/2026; người dùng tạo trước khi có ngày tạo tài khoản không nằm trong số người dùng mới.</p>
       <footer th:replace="~{fragments/footer :: footer}"></footer>
     </main>

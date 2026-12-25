@@ -8,6 +8,7 @@ import { browseRoute } from '../../services/browse';
 import StoryTypes from '../../components/StoryTypes';
 import { getBanners, getCategories } from '../../data/api';
 import CheckInCard from '../../components/CheckInCard';
+import MissionsCard from '../../components/MissionsCard';
 import { useLoad } from '../../hooks/useLoad';
 import {
   ActivityIndicator,
@@ -234,6 +235,7 @@ export default function Home() {
             </View>
             <StoryTypes type={type} setType={setType} />
             <CheckInCard compact />
+            <MissionsCard compact />
             {error ? (
               <Pressable accessibilityRole="button" onPress={refresh} style={{ minHeight: 48, justifyContent: 'center' }}>
                 <Text style={{ color: tc('#ad2031'), padding: 14 }}>{error} Chạm để thử lại.</Text>

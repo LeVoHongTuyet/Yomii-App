@@ -1,0 +1,16 @@
+# C3: cấu hình khi triển khai thật, bật bằng SPRING_PROFILES_ACTIVE=prod.
+# Bảng phải được tạo sẵn (chạy local một lần hoặc script SQL); Hibernate chỉ kiểm tra, không tự sửa.
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    open-in-view: false
+server:
+  servlet:
+    session:
+      cookie:
+        secure: true
+logging:
+  level:
+    org.hibernate.SQL: warn

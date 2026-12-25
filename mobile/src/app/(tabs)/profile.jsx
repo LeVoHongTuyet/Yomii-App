@@ -24,6 +24,7 @@ import { getLibraryBooks } from '../../data/api';
 import { buildShelves } from '../../services/library';
 import { formatCoins } from '../../services/wallet';
 import Status from '../../components/Status';
+import AchievementsCard from '../../components/AchievementsCard';
 import { useThemePicker } from '../../hooks/useThemePicker';
 import { c as tc, themed } from '../../hooks/useTheme';
 
@@ -278,6 +279,7 @@ export default function Profile() {
         </View>
 
         <WeekCard {...reading} />
+        <AchievementsCard enabled={focused} />
 
         {/* TT1: số dư ví xu, bấm để nạp và xem lịch sử giao dịch */}
         <Pressable

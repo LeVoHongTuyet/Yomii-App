@@ -65,7 +65,14 @@ public class ProfileActivityController {
 
     public record NewComment(
             @NotBlank(message = "Vui lòng nhập nội dung bình luận.")
-            @Size(max = 255, message = "Bình luận tối đa 255 ký tự.") String content) {}
+            @Size(max = 255, message = "Bình luận tối đa 255 ký tự.") String content,
+            Long parentId, Long chapterId) {}
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.yomii_app.backend.community.CommentFilter filter;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.yomii_app.backend.community.NoticeService notices;
 
     @PostMapping("/api/v1/stories/{storyId}/comments")
     @ResponseStatus(HttpStatus.CREATED)
@@ -78,8 +85,36 @@ public class ProfileActivityController {
         comment.setUser(user);
         comment.setStory(story);
         comment.setContent(request.content().strip());
-        comment.setStatus(true);
+        Comment parent = null;
+        if (request.parentId() != null) {
+            // GM15: trả lời một cấp; trả lời một câu trả lời thì gắn vào bình luận gốc
+            parent = entities.find(Comment.class, request.parentId());
+            if (parent == null || parent.getDeletedAt() != null || parent.getStory() == null
+                    || !parent.getStory().getId().equals(storyId) || !Boolean.TRUE.equals(parent.getStatus())) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Bình luận bạn trả lời không còn.");
+            }
+            if (parent.getParent() != null) parent = parent.getParent();
+            comment.setParent(parent);
+            comment.setChapter(parent.getChapter());
+        } else if (request.chapterId() != null) {
+            // GM20: bình luận cuối chương
+            var chapter = reading.visibleChapter(request.chapterId());
+            if (!chapter.getStory().getId().equals(storyId)) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy chương.");
+            }
+            comment.setChapter(chapter);
+        }
+        // GA14: có từ cấm thì ẩn ngay, chờ kiểm duyệt viên xem lại
+        boolean blocked = filter.blocked(comment.getContent());
+        comment.setStatus(!blocked);
+        comment.setFlagged(blocked);
         entities.persist(comment);
+        if (parent != null && !blocked && !parent.getUser().getId().equals(user.getId())) {
+            String who = user.getUsername();
+            String text = comment.getContent();
+            notices.send(parent.getUser(), com.yomii_app.backend.entity.Notice.REPLY, who + " đã trả lời bình luận của bạn",
+                    text.length() > 120 ? text.substring(0, 120) + "…" : text, storyId);
+        }
         entities.flush(); // để có createAt từ @CreationTimestamp
         return reading.readerComment(comment);
     }

@@ -76,7 +76,7 @@
                                 <span th:if="${chapter.scheduledAt == null}" th:text="${chapter.published == true ? 'Đã đăng' : 'Bản nháp'}"></span>
                                 <span th:if="${chapter.paidNow}" class="badge rounded-pill badge-soft-primary d-block mt-1"
                                       th:title="|Mở miễn phí lúc ${#temporals.format(chapter.freeAt, 'HH:mm dd/MM/yyyy')}|"
-                                      th:text="|Đọc sớm · ${chapter.coinPrice} xu|"></span>
+                                      th:text="|Đọc sớm|"></span>
                             </td>
                             <td class="actions text-end"><div class="d-inline-flex gap-1">
                                 <a class="btn btn-sm btn-light border" th:if="${chapter.story != null and chapter.story.type == 'COMIC'}" th:href="@{/admin/pages(chapterId=${chapter.id})}"><i class="bi bi-images" aria-hidden="true"></i><span class="ms-1">Trang ảnh</span></a>

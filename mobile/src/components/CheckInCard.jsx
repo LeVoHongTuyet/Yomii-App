@@ -53,7 +53,7 @@ export default function CheckInCard({ compact = false, onClaimed }) {
         <View style={{ flex: 1 }}>
           <Text accessibilityRole="header" style={{ fontWeight: '900', fontSize: 16, color: tc('#3f0b52') }}>Điểm danh nhận xu</Text>
           <Text style={{ color: tc('#6b5a3a'), fontSize: 13 }}>
-            {status.streak ? `Chuỗi ${status.streak} ngày liên tiếp` : 'Điểm danh mỗi ngày, ngày thứ 7 được 50 xu'}
+            {status.streak ? `Chuỗi ${status.streak} ngày liên tiếp` : `Điểm danh mỗi ngày, ngày thứ 7 được ${status.week[6]?.coins ?? 0} xu`}
           </Text>
         </View>
       </View>

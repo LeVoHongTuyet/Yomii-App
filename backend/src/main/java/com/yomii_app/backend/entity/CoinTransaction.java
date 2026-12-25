@@ -16,6 +16,8 @@ public class CoinTransaction {
     public static final String UNLOCK = "UNLOCK";
     public static final String ADJUST = "ADJUST";
     public static final String CHECKIN = "CHECKIN";
+    public static final String MISSION = "MISSION";
+    public static final String GIFT = "GIFT";
 
     public static final String PENDING = "PENDING";
     public static final String SUCCESS = "SUCCESS";
@@ -138,6 +140,8 @@ public class CoinTransaction {
             case TOPUP -> "Nạp xu";
             case UNLOCK -> "Mở khóa chương";
             case CHECKIN -> "Điểm danh";
+            case MISSION -> "Nhiệm vụ";
+            case GIFT -> "Mã quà tặng";
             default -> "Điều chỉnh";
         };
     }

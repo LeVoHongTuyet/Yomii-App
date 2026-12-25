@@ -11,7 +11,7 @@ import org.springframework.security.web.SecurityFilterChain;
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 public class SecurityConfig {
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, com.yomii_app.backend.service.LoginThrottle throttle) throws Exception {
         return http
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
@@ -33,14 +33,26 @@ public class SecurityConfig {
                                 "/story/*", "/chapter/*", "/chapterPage/*", "/category/*")
                         .hasAnyRole("ADMIN", "EDITOR")
                         .requestMatchers("/admin/comments*", "/admin/comments/**", "/admin/reports*", "/admin/reports/**",
+                                "/admin/banned-words*", "/admin/banned-words/**",
                                 "/comment/*")
                         .hasAnyRole("ADMIN", "MODERATOR")
                         .anyRequest().hasRole("ADMIN"))
                 .exceptionHandling(ex -> ex.accessDeniedPage("/admin/denied"))
                 .formLogin(form -> form.loginPage("/admin/login")
                         .loginProcessingUrl("/admin/login")
-                        .defaultSuccessUrl("/admin/dashboard", true)
-                        .failureUrl("/admin/login?error").permitAll())
+                        .successHandler((request, response, authentication) -> {
+                            throttle.succeeded(authentication.getName());
+                            response.sendRedirect(request.getContextPath() + "/admin/dashboard");
+                        })
+                        // C2: đếm lần sai; bị chặn thì báo riêng
+                        .failureHandler((request, response, exception) -> {
+                            String username = request.getParameter("username");
+                            if (exception instanceof org.springframework.security.authentication.BadCredentialsException) {
+                                throttle.failed(username);
+                            }
+                            boolean blocked = throttle.blockedMinutes(username) > 0;
+                            response.sendRedirect(request.getContextPath() + "/admin/login?" + (blocked ? "blocked" : "error"));
+                        }).permitAll())
                 .logout(logout -> logout.logoutUrl("/admin/logout")
                         .logoutSuccessUrl("/admin/login?logout")
                         .invalidateHttpSession(true).clearAuthentication(true)

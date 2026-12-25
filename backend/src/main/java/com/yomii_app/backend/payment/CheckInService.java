@@ -20,6 +20,7 @@ import java.util.List;
 @Service
 public class CheckInService {
     public static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    // Mặc định; admin đổi ở trang Cài đặt xu (GA13)
     public static final int[] REWARDS = {10, 10, 10, 20, 20, 20, 50};
 
     public record Day(int day, int coins, boolean done, boolean today) {}
@@ -28,22 +29,24 @@ public class CheckInService {
     public record Result(boolean claimed, int coins, long balance, Status status) {}
 
     private final EntityManager entities;
+    private final CoinSettings settings;
 
-    public CheckInService(EntityManager entities) {
+    public CheckInService(EntityManager entities, CoinSettings settings) {
         this.entities = entities;
+        this.settings = settings;
     }
 
     public static LocalDate today() {
         return LocalDate.now(ZONE);
     }
 
-    static int reward(int streak) {
-        return REWARDS[(streak - 1) % REWARDS.length];
+    static int reward(int[] rewards, int streak) {
+        return rewards[(streak - 1) % rewards.length];
     }
 
     @Transactional(readOnly = true)
     public Status status(String userId, LocalDate today) {
-        return status(last(userId), today);
+        return status(last(userId), today, settings.checkinRewards());
     }
 
     @Transactional
@@ -55,10 +58,11 @@ public class CheckInService {
         }
         CheckIn last = last(userId);
         if (last != null && last.getDay().equals(today)) {
-            return new Result(false, 0, user.getCoins(), status(last, today));
+            return new Result(false, 0, user.getCoins(), status(last, today, settings.checkinRewards()));
         }
         int streak = last != null && last.getDay().equals(today.minusDays(1)) ? last.getStreak() + 1 : 1;
-        int coins = reward(streak);
+        int[] rewards = settings.checkinRewards();
+        int coins = reward(rewards, streak);
 
         CheckIn checkIn = new CheckIn();
         checkIn.setUser(user);
@@ -77,7 +81,7 @@ public class CheckInService {
         txn.setNote("Chuỗi " + streak + " ngày liên tiếp");
         txn.setCompletedAt(LocalDateTime.now());
         entities.persist(txn);
-        return new Result(true, coins, user.getCoins(), status(checkIn, today));
+        return new Result(true, coins, user.getCoins(), status(checkIn, today, rewards));
     }
 
     private CheckIn last(String userId) {
@@ -85,7 +89,7 @@ public class CheckInService {
                 .setParameter("user", userId).setMaxResults(1).getResultStream().findFirst().orElse(null);
     }
 
-    static Status status(CheckIn last, LocalDate today) {
+    static Status status(CheckIn last, LocalDate today, int[] REWARDS) {
         boolean checked = last != null && last.getDay().equals(today);
         boolean alive = last != null && (checked || last.getDay().equals(today.minusDays(1)));
         int streak = alive ? last.getStreak() : 0;

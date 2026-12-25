@@ -34,6 +34,10 @@
             <i class="bi bi-exclamation-circle mt-1" aria-hidden="true"></i>
             <span>Tên đăng nhập hoặc mật khẩu không đúng, tài khoản không có quyền quản trị, hoặc đang bị khóa.</span>
           </div>
+          <div th:if="${param.blocked != null}" class="alert alert-danger d-flex gap-2 align-items-start small" role="alert">
+            <i class="bi bi-shield-lock mt-1" aria-hidden="true"></i>
+            <span>Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.</span>
+          </div>
           <div th:if="${param.logout != null}" class="alert alert-success d-flex gap-2 align-items-center small" role="status">
             <i class="bi bi-check-circle" aria-hidden="true"></i><span>Bạn đã đăng xuất.</span>
           </div>

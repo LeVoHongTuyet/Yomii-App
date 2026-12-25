@@ -24,6 +24,9 @@ public class ReadingApiController {
     @GetMapping("/stories")
     public StoryPage stories(@RequestParam(defaultValue = "") String keyword,
                              @RequestParam(required = false) Long category,
+                             @RequestParam(required = false) List<Long> categories,
+                             @RequestParam(required = false) Integer minChapters,
+                             @RequestParam(required = false) Integer maxChapters,
                              @RequestParam(defaultValue = "") String type,
                              @RequestParam(required = false) Boolean hasChapters,
                              @RequestParam(defaultValue = "") String status,
@@ -31,7 +34,10 @@ public class ReadingApiController {
                              @RequestParam(defaultValue = "0") int page,
                              @RequestParam(defaultValue = "20") int size,
                              @RequestParam(required = false) String snapshot) {
-        return reading.stories(keyword, category, type, hasChapters, status, sort, page, size, snapshot);
+        var ids = new java.util.ArrayList<Long>();
+        if (category != null) ids.add(category);
+        if (categories != null) ids.addAll(categories);
+        return reading.stories(keyword, ids, minChapters, maxChapters, type, hasChapters, status, sort, page, size, snapshot);
     }
 
     @GetMapping("/stories/updates")

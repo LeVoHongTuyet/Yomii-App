@@ -35,6 +35,10 @@ export function AuthProvider({ children }) {
   const unlockChapter = useCallback((id) => (token ? api.unlockChapter(token, id) : needLogin()), [token]);
   const getCheckIn = useCallback(() => (token ? api.getCheckIn(token) : needLogin()), [token]);
   const checkIn = useCallback(() => (token ? api.checkIn(token) : needLogin()), [token]);
+  // Gọi một hàm api cần đăng nhập: authed(api.getMissions), authed(api.claimMission, 'READ')
+  const authed = useCallback((fn, ...args) => (token ? fn(token, ...args) : needLogin()), [token]);
+  // Hàm api không bắt buộc đăng nhập nhưng có token thì gửi kèm
+  const optional = useCallback((fn, ...args) => fn(token, ...args), [token]);
   const getNewChapters = useCallback((since) => (
     token ? api.getNewChapters(token, since) : Promise.resolve([])
   ), [token]);
@@ -186,8 +190,8 @@ export function AuthProvider({ children }) {
     await logout();
   }
 
-  function postComment(id, content) {
-    return withToken((t) => api.postComment(t, id, content));
+  function postComment(id, content, extra) {
+    return withToken((t) => api.postComment(t, id, content, extra));
   }
 
   function deleteComment(commentId) {
@@ -235,7 +239,7 @@ export function AuthProvider({ children }) {
     <AuthContext.Provider
       value={{ user, ready, sessionError, retrySession, login, register, logout, updateProfile, setProfileImage, changePassword, resetPassword, getActivity,
         setFavorite, recordChapterView, postComment, deleteComment, exchangeLibrary, clearServerVisits, getNewChapters, setPushDevice,
-        getRating, getComments, rateStory, getWallet, startTopup, getTopup, getTransactions, unlockChapter, getCheckIn, checkIn, reportContent, getNotices, getUnreadNotices, readNotices, deleteAccount }}
+        getRating, getComments, rateStory, getWallet, startTopup, getTopup, getTransactions, unlockChapter, getCheckIn, checkIn, authed, optional, reportContent, getNotices, getUnreadNotices, readNotices, deleteAccount }}
     >
       {children}
     </AuthContext.Provider>

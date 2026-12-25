@@ -237,6 +237,12 @@ public class ChapterService {
         // Lượt mở khóa chỉ thuộc chương này; giao dịch giữ lại để đối soát (còn tên chương)
         entityManager.createQuery("delete from ChapterUnlock u where u.chapter.id = :id").setParameter("id", chapterId).executeUpdate();
         entityManager.createQuery("update CoinTransaction t set t.chapter = null where t.chapter.id = :id").setParameter("id", chapterId).executeUpdate();
+        // Bình luận cuối chương (GM20) đi theo chương, kèm trả lời, lượt thích và báo cáo về chúng
+        String chapterComments = "select c.id from Comment c where c.chapter.id = :id";
+        entityManager.createQuery("delete from CommentLike l where l.comment.id in (" + chapterComments + ")").setParameter("id", chapterId).executeUpdate();
+        entityManager.createQuery("delete from Report r where r.comment.id in (" + chapterComments + ")").setParameter("id", chapterId).executeUpdate();
+        entityManager.createQuery("update Comment c set c.parent = null where c.chapter.id = :id").setParameter("id", chapterId).executeUpdate();
+        entityManager.createQuery("delete from Comment c where c.chapter.id = :id").setParameter("id", chapterId).executeUpdate();
         chapterPageRepository.deleteAll(pages);
         chapterRepository.delete(chapter);
         chapterRepository.flush();

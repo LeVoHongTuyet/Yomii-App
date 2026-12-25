@@ -60,6 +60,8 @@ export const NOTICE_ICONS = {
   COMMENT_HIDDEN: 'eye-off-outline',
   REPORT: 'flag-outline',
   ANNOUNCE: 'megaphone-outline',
+  REPLY: 'chatbubble-ellipses-outline',
+  AUTHOR: 'person-add-outline',
 };
 
 export function noticeIcon(kind) {

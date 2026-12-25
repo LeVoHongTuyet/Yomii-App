@@ -28,6 +28,8 @@ public class TransactionController {
         TYPES.put(CoinTransaction.UNLOCK, "Mở khóa chương");
         TYPES.put(CoinTransaction.ADJUST, "Điều chỉnh");
         TYPES.put(CoinTransaction.CHECKIN, "Điểm danh");
+        TYPES.put(CoinTransaction.MISSION, "Nhiệm vụ");
+        TYPES.put(CoinTransaction.GIFT, "Mã quà tặng");
         STATUSES.put(CoinTransaction.SUCCESS, "Thành công");
         STATUSES.put(CoinTransaction.PENDING, "Đang chờ");
         STATUSES.put(CoinTransaction.FAILED, "Thất bại");

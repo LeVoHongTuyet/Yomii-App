@@ -26,7 +26,10 @@ public class CommentController {
     //mở trang danh sách
     @GetMapping({"/admin/comments", "/admin/comments.html"})
     public String getComments(Model model) {
-        model.addAttribute("comments", commentService.getComments());
+        var comments = commentService.getComments();
+        model.addAttribute("comments", comments);
+        model.addAttribute("flaggedCount", comments.stream()
+                .filter(c -> Boolean.TRUE.equals(c.getFlagged()) && !Boolean.TRUE.equals(c.getStatus())).count());
         model.addAttribute("users", userService.getUsers());
         model.addAttribute("stories", storyService.getStories());
         return "admin/comments/index";
@@ -59,6 +62,18 @@ public class CommentController {
         }
         model.addAttribute("openModal", "editComment" + commentId);
         return getComments(model);
+    }
+
+    // GA14: duyệt bình luận bị ẩn tự động vì có từ cấm
+    @PostMapping("/admin/comments/{commentId}/approve")
+    public String approveComment(@PathVariable("commentId") Long commentId, RedirectAttributes redirectAttributes) {
+        try {
+            commentService.approveComment(commentId);
+            redirectAttributes.addFlashAttribute("successMessage", "Đã duyệt, bình luận hiện lại.");
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("formError", e.getMessage());
+        }
+        return "redirect:/admin/comments";
     }
 
     //xóa mềm

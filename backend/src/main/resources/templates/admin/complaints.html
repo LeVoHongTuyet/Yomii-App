@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Khiếu nại nạp xu')}"></head>
+<body>
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+  <aside th:replace="~{fragments/sidebar :: sidebar('complaints')}"></aside>
+  <div class="workspace">
+    <header th:replace="~{fragments/header :: header('Khiếu nại nạp xu', null, null)}"></header>
+    <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div>
+          <h1 class="h4 page-heading fw-bold mb-1">Khiếu nại nạp xu</h1>
+          <p class="text-secondary small mb-0">Người dùng báo đã trả tiền mà chưa nhận xu. Tra mã giao dịch trên cổng quản lý VNPay: thấy tiền về thì duyệt để cộng xu, không thấy thì từ chối kèm lý do.</p>
+        </div>
+        <nav class="btn-group" aria-label="Lọc theo trạng thái">
+          <a class="btn" th:classappend="${status == 'OPEN' ? 'btn-primary' : 'btn-light border'}" th:href="@{/admin/complaints(status='OPEN')}" th:text="|Chờ xử lý (${openCount})|"></a>
+          <a class="btn" th:classappend="${status == 'APPROVED' ? 'btn-primary' : 'btn-light border'}" th:href="@{/admin/complaints(status='APPROVED')}">Đã cộng xu</a>
+          <a class="btn" th:classappend="${status == 'REJECTED' ? 'btn-primary' : 'btn-light border'}" th:href="@{/admin/complaints(status='REJECTED')}">Từ chối</a>
+          <a class="btn" th:classappend="${status == 'ALL' ? 'btn-primary' : 'btn-light border'}" th:href="@{/admin/complaints(status='ALL')}">Tất cả</a>
+        </nav>
+      </div>
+      <div class="alert alert-success" role="status" th:if="${successMessage != null}" th:text="${successMessage}"></div>
+      <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
+      <section class="card" aria-label="Danh sách khiếu nại">
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead><tr><th scope="col">Thời gian</th><th scope="col">Người dùng</th><th scope="col">Giao dịch</th><th scope="col">Nội dung</th><th scope="col">Trạng thái</th><th scope="col" class="text-end">Xử lý</th></tr></thead>
+            <tbody>
+            <tr th:each="c : ${complaints}">
+              <td class="small text-nowrap" th:text="${#temporals.format(c.createAt, 'HH:mm dd/MM/yyyy')}"></td>
+              <td class="fw-semibold" th:text="${c.username}"></td>
+              <td class="small">
+                <div class="font-monospace" th:text="${c.transaction.txnRef}"></div>
+                <div th:text="|${#numbers.formatInteger(c.transaction.amount, 1, 'POINT')}đ · ${c.transaction.coins} xu · ${c.transaction.packName}|"></div>
+                <div class="text-secondary" th:text="|Tạo lúc ${#temporals.format(c.transaction.createAt, 'HH:mm dd/MM/yyyy')} · ${c.transaction.statusName()}${c.transaction.responseCode != null ? ' · mã ' + c.transaction.responseCode : ''}|"></div>
+              </td>
+              <td class="small" style="max-width: 280px">
+                <div th:text="${c.message}"></div>
+                <div class="text-secondary mt-1" th:if="${c.reply != null}" th:text="|Trả lời (${c.handledBy}): ${c.reply}|"></div>
+              </td>
+              <td><span class="badge rounded-pill"
+                        th:classappend="${c.status == 'APPROVED' ? 'badge-soft-success' : (c.status == 'REJECTED' ? 'badge-soft-danger' : 'badge-soft-warning')}"
+                        th:text="${c.statusName()}"></span></td>
+              <td class="text-end" style="min-width: 260px">
+                <form th:if="${c.status == 'OPEN'}" method="post" class="d-flex flex-column gap-2 mb-0">
+                  <label class="visually-hidden" th:for="|reason${c.id}|">Lý do</label>
+                  <input class="form-control form-control-sm" th:id="|reason${c.id}|" name="reason" maxlength="255" required placeholder="Lý do (người dùng sẽ thấy)">
+                  <div class="d-flex gap-2 justify-content-end">
+                    <button type="submit" class="btn btn-sm btn-success" th:formaction="@{/admin/complaints/{id}/resolve(id=${c.id})}"
+                            onclick="return confirm('Cộng xu cho giao dịch này? Chỉ duyệt khi VNPay đã ghi nhận tiền.')">Cộng xu</button>
+                    <button type="submit" class="btn btn-sm btn-outline-danger" th:formaction="@{/admin/complaints/{id}/reject(id=${c.id})}">Từ chối</button>
+                  </div>
+                </form>
+                <span th:if="${c.status != 'OPEN'}" class="small text-secondary" th:text="${c.handledAt != null ? #temporals.format(c.handledAt, 'HH:mm dd/MM/yyyy') : ''}"></span>
+              </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(complaints)}"><td colspan="6" class="text-center text-secondary py-5">Không có khiếu nại nào.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

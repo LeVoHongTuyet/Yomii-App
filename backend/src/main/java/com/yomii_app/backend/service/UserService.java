@@ -164,6 +164,10 @@ public class UserService {
         // Thanh toán: lượt mở khóa xóa theo tài khoản; giao dịch giữ lại để đối soát (còn tên đăng nhập)
         entityManager.createQuery("delete from ChapterUnlock u where u.user.id = :id").setParameter("id", userId).executeUpdate();
         entityManager.createQuery("delete from CheckIn c where c.user.id = :id").setParameter("id", userId).executeUpdate();
+        // Lượt thích bình luận, nhiệm vụ, thống kê đọc, theo dõi tác giả, dấu trang chỉ thuộc user này
+        for (String entity : new String[]{"CommentLike", "MissionClaim", "DailyRead", "AuthorFollow", "BookmarkSync", "ReadMark"}) {
+            entityManager.createQuery("delete from " + entity + " e where e.userId = :id").setParameter("id", userId).executeUpdate();
+        }
         entityManager.createQuery("update CoinTransaction t set t.user = null where t.user.id = :id").setParameter("id", userId).executeUpdate();
         userRepository.delete(user);
         // Ảnh đại diện và ảnh bìa chỉ thuộc user này: xóa file sau khi xóa user thành công (Q11)

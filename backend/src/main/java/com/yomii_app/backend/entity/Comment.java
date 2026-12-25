@@ -30,6 +30,32 @@ public class Comment {
     private String content;
     private Boolean status;
 
+    // GM15: trả lời một cấp (null = bình luận gốc)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @ManyToOne(fetch = jakarta.persistence.FetchType.LAZY)
+    @JoinColumn(name = "parent_id")
+    private Comment parent;
+
+    // GM20: bình luận cuối chương (null = bình luận của truyện)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @ManyToOne(fetch = jakarta.persistence.FetchType.LAZY)
+    @JoinColumn(name = "chapter_id")
+    private Chapter chapter;
+
+    private Integer likeCount = 0;
+
+    // GA14: bị bộ lọc từ cấm ẩn tự động, chờ kiểm duyệt viên xem lại
+    private Boolean flagged = false;
+
+    public Comment getParent() { return parent; }
+    public void setParent(Comment parent) { this.parent = parent; }
+    public Chapter getChapter() { return chapter; }
+    public void setChapter(Chapter chapter) { this.chapter = chapter; }
+    public Integer getLikeCount() { return likeCount == null ? 0 : likeCount; }
+    public void setLikeCount(Integer likeCount) { this.likeCount = likeCount; }
+    public Boolean getFlagged() { return flagged; }
+    public void setFlagged(Boolean flagged) { this.flagged = flagged; }
+
     @CreationTimestamp
     private LocalDateTime createAt;
 

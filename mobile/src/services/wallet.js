@@ -25,6 +25,8 @@ export const TXN_TYPES = [
   { key: 'TOPUP', label: 'Nạp xu' },
   { key: 'UNLOCK', label: 'Mở khóa' },
   { key: 'CHECKIN', label: 'Điểm danh' },
+  { key: 'MISSION', label: 'Nhiệm vụ' },
+  { key: 'GIFT', label: 'Mã quà' },
   { key: 'ADJUST', label: 'Điều chỉnh' },
 ];
 
@@ -37,7 +39,19 @@ export const TXN_STATUS = {
 
 export function txnIcon(type) {
   return type === 'TOPUP' ? 'add-circle-outline' : type === 'UNLOCK' ? 'lock-open-outline'
-    : type === 'CHECKIN' ? 'calendar-outline' : 'swap-vertical-outline';
+    : type === 'CHECKIN' ? 'calendar-outline' : type === 'MISSION' ? 'trophy-outline'
+    : type === 'GIFT' ? 'gift-outline' : 'swap-vertical-outline';
+}
+
+// GA16: nạp xu chưa thành công thì được báo lỗi (khiếu nại)
+export function canComplain(txn) {
+  return !!txn && txn.type === 'TOPUP' && txn.status !== 'SUCCESS' && !!txn.txnRef;
+}
+
+// GM13: chữ trên nút mở trọn bộ, vd. "Mở trọn bộ 5 chương · 225 xu (-10%)"
+export function bundleLabel(quote) {
+  if (!quote || !quote.chapters) return '';
+  return `Mở trọn bộ ${quote.chapters} chương · ${formatCoins(quote.price)} xu` + (quote.discount ? ` (-${quote.discount}%)` : '');
 }
 
 // "+500" / "-30"

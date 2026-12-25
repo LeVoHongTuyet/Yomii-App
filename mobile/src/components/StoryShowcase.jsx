@@ -6,11 +6,11 @@ import { Alert, Image, Platform, Pressable, ScrollView, StyleSheet, TextInput, V
 import Text from './ThemedText';
 import { getStories } from '../data/api';
 import ReportSheet from './ReportSheet';
+import CommentItem from './CommentItem';
 import { ratingText, starIcons } from '../services/community';
 import { useLoad } from '../hooks/useLoad';
 import { useAuth } from '../hooks/useAuth';
 import { storyTypeName } from '../services/storyType';
-import { timeAgo } from '../services/timeAgo';
 import { c as tc, themed } from '../hooks/useTheme';
 
 export const ink = '#480c40', purple = '#7019bc', paper = '#fff9f5';
@@ -62,12 +62,17 @@ export function Showcase({ story, book }) {
       </View>
       <Text style={{ ...heading, fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif', fontSize: 25, textAlign: 'center', marginHorizontal: 16, marginTop: 15 }}>{story.title}</Text>
       <View style={[row, { paddingHorizontal: 20, marginTop: 7 }]}>
-        {!!story.authorName && <>
-          <View style={[center, { borderRadius: 18, width: 29, height: 29, backgroundColor: tc('#f1ddfa') }]}>
-            <Text style={{ color: tc(purple), fontWeight: '800' }}>{story.authorName[0]}</Text>
-          </View>
-          <Text numberOfLines={1} style={{ color: tc(ink), flexShrink: 1, fontWeight: '600' }}>{story.authorName}</Text>
-        </>}
+        {!!story.authorName && (
+          // GM18: bấm tên tác giả xem mọi truyện của tác giả
+          <Pressable accessibilityRole="link" accessibilityLabel={`Tác giả ${story.authorName}, xem các truyện khác`}
+            onPress={() => router.push({ pathname: '/author', params: { name: story.authorName } })}
+            style={[row, { flexShrink: 1, minHeight: 44 }]}>
+            <View style={[center, { borderRadius: 18, width: 29, height: 29, backgroundColor: tc('#f1ddfa') }]}>
+              <Text style={{ color: tc(purple), fontWeight: '800' }}>{story.authorName[0]}</Text>
+            </View>
+            <Text numberOfLines={1} style={{ color: tc(ink), flexShrink: 1, fontWeight: '600', textDecorationLine: 'underline' }}>{story.authorName}</Text>
+          </Pressable>
+        )}
         <Ionicons name="ellipse" size={10} color={tc('#49cda0')} />
         <Text style={{ color: tc('#785174') }}>{story.status}</Text>
       </View>
@@ -152,9 +157,11 @@ function Comments({ id, onCollapse }) {
     setSending(true);
     setSendError('');
     try {
-      await postComment(id, content);
+      const created = await postComment(id, content);
       setDraft('');
       reload();
+      // GA14: có từ cấm thì bình luận bị ẩn chờ duyệt
+      if (created?.pending) setSendError('Bình luận có từ ngữ không phù hợp nên đang chờ kiểm duyệt.');
     } catch (e) {
       setSendError(e.message);
     } finally {
@@ -198,39 +205,8 @@ function Comments({ id, onCollapse }) {
         </Pressable>
         : !comments.length ? <Text style={{ color: tc('#85627c') }}>Chưa có bình luận nào.</Text>
         : comments.slice(0, expanded ? comments.length : 1).map(c => (
-          <View key={c.id} style={[row, { padding: 13, borderRadius: 15, backgroundColor: tc('#f5e8f3'), gap: 10, alignItems: 'flex-start' }]}>
-            {c.avatar ? <Image source={{ uri: c.avatar }} accessibilityIgnoresInvertColors
-              style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: tc('#e8d3ec') }} />
-              : <Ionicons name="person-circle" size={38} color={tc('#b577bf')} />}
-            <View style={{ flex: 1 }}>
-              <View style={[row, { flexWrap: 'wrap', columnGap: 8, rowGap: 0 }]}>
-                <Text style={{ color: tc('#791075'), fontWeight: '800', flexShrink: 1 }}>{c.name || c.username}</Text>
-                {timeAgo(c.createdAt) ? <Text style={{ color: tc('#85627c'), fontSize: 12 }}>{timeAgo(c.createdAt)}</Text> : null}
-              </View>
-              <Text style={{ color: tc(c.hidden ? '#85627c' : ink), lineHeight: 21 }}>{c.content}</Text>
-              {c.hidden && (
-                <View style={[row, { gap: 4, marginTop: 4 }]}>
-                  <Ionicons name="eye-off-outline" size={14} color={tc('#9f2340')} />
-                  <Text style={{ color: tc('#9f2340'), fontSize: 12, fontWeight: '700' }}>Đã bị ẩn · chỉ bạn thấy</Text>
-                </View>
-              )}
-            </View>
-            {(!user || c.username !== user.username) && (
-              <Pressable accessibilityRole="button" accessibilityLabel={'Báo cáo bình luận của ' + (c.name || c.username)}
-                onPress={() => setReporting({ type: 'COMMENT', id: c.id, label: '“' + c.content + '”' })} hitSlop={6}
-                style={{ width: 40, height: 40, margin: -6, ...center }}>
-                <Ionicons name="flag-outline" size={18} color={tc('#a0869b')} />
-              </Pressable>
-            )}
-            {user && c.username === user.username && (
-              <Pressable accessibilityRole="button" accessibilityLabel="Xóa bình luận của bạn"
-                accessibilityState={{ busy: deleting === c.id }} disabled={deleting === c.id}
-                onPress={() => confirmDelete(c)} hitSlop={6}
-                style={{ width: 40, height: 40, margin: -6, ...center, opacity: deleting === c.id ? 0.4 : 1 }}>
-                <Ionicons name="trash-outline" size={20} color={tc('#9f2340')} />
-              </Pressable>
-            )}
-          </View>
+          <CommentItem key={c.id} comment={c} storyId={id} deleting={deleting === c.id} onDelete={confirmDelete}
+            onReport={(item) => setReporting({ type: 'COMMENT', id: item.id, label: '“' + item.content + '”' })} />
         ))}
       {expanded && !loading && !error && comments.length > 1 && (
         <View style={[row, { justifyContent: 'center', gap: 12 }]}>

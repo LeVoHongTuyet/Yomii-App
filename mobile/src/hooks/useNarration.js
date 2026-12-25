@@ -4,7 +4,8 @@ import { useFocusEffect } from 'expo-router';
 import * as Speech from 'expo-speech';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { Alert, AppState, Platform } from 'react-native';
-import { bookmarkList, markedChapters, readerPrefix, storyPrefix } from '../services/bookmarks';
+import { applyServerBookmarks, bookmarkChanges, bookmarkList, markedChapters, readerPrefix, storyPrefix } from '../services/bookmarks';
+import { syncBookmarks as pushBookmarks } from '../data/api';
 import { createNarrator } from '../services/narration';
 import { readPrefs } from '../services/readerPrefs';
 
@@ -49,7 +50,23 @@ export async function loadBookmarks(userId) {
 // Bỏ dấu trang nhưng giữ vị trí đọc của chương
 export async function removeBookmark(key) {
   const data = JSON.parse((await AsyncStorage.getItem(key)) || '{}');
-  await AsyncStorage.setItem(key, JSON.stringify({ ...data, marked: false, note: '', markY: null, markedAt: null }));
+  await AsyncStorage.setItem(key, JSON.stringify({ ...data, marked: false, note: '', markY: null, markedAt: null, changedAt: Date.now() }));
+}
+
+// GM17: gửi dấu trang trên máy lên server và nhận bản mới hơn từ máy khác.
+// authed là hàm gọi API kèm đăng nhập từ useAuth. Lỗi mạng thì bỏ qua, lần sau đồng bộ lại.
+let syncing = null;
+export function syncBookmarks(userId, authed) {
+  if (!authed || userId == null || userId === 'guest') return Promise.resolve();
+  syncing ??= (async () => {
+    const prefix = readerPrefix(userId) + '.';
+    const keys = (await AsyncStorage.getAllKeys()).filter(key => key.startsWith(prefix) && !key.endsWith('.preferences'));
+    const entries = await AsyncStorage.multiGet(keys);
+    const items = await authed(pushBookmarks, bookmarkChanges(entries));
+    const writes = applyServerBookmarks(storyId => storyPrefix(userId, storyId), entries, items);
+    if (writes.length) await AsyncStorage.multiSet(writes);
+  })().catch(() => {}).finally(() => { syncing = null; });
+  return syncing;
 }
 
 export async function loadMarked(userId, storyId) {
@@ -95,6 +112,7 @@ function makeSession(rows, initial) {
     note: initial.note || '',
     markY: initial.markY ?? null,
     markedAt: initial.markedAt ?? null,
+    changedAt: initial.changedAt ?? null,
     label: initial.label || null,
     size: initial.size,
     spacing: initial.spacing,
@@ -112,7 +130,7 @@ function makeSession(rows, initial) {
         size: session.size, spacing: session.spacing, theme: session.theme });
       const data = JSON.stringify({ userId, storyId, chapterId, index, offset, ended,
         position: (rows[index]?.start || 0) + offset, y: session.y, marked: session.marked,
-        note: session.note, markY: session.markY, markedAt: session.markedAt, label: session.label });
+        note: session.note, markY: session.markY, markedAt: session.markedAt, changedAt: session.changedAt, label: session.label });
       if (previous === prefs + data) return;
       previous = prefs + data;
       AsyncStorage.multiSet([[keys[0], prefs], [keys[1], data]]).catch(e => {

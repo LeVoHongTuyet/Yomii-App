@@ -24,6 +24,11 @@ public class CoinPack {
     private Integer sortOrder = 0;
     private Boolean active = true;
 
+    // Khuyến mãi nạp xu (GA12): tặng thêm bonusPercent % xu trong khoảng bonusFrom – bonusUntil
+    private Integer bonusPercent;
+    private LocalDateTime bonusFrom;
+    private LocalDateTime bonusUntil;
+
     @CreationTimestamp
     private LocalDateTime createAt;
 
@@ -39,4 +44,27 @@ public class CoinPack {
     public Boolean getActive() { return active; }
     public void setActive(Boolean active) { this.active = active; }
     public LocalDateTime getCreateAt() { return createAt; }
+    public Integer getBonusPercent() { return bonusPercent; }
+    public void setBonusPercent(Integer bonusPercent) { this.bonusPercent = bonusPercent; }
+    public LocalDateTime getBonusFrom() { return bonusFrom; }
+    public void setBonusFrom(LocalDateTime bonusFrom) { this.bonusFrom = bonusFrom; }
+    public LocalDateTime getBonusUntil() { return bonusUntil; }
+    public void setBonusUntil(LocalDateTime bonusUntil) { this.bonusUntil = bonusUntil; }
+
+    // Phần trăm tặng thêm đang áp dụng lúc now (0 nếu không có khuyến mãi)
+    public int bonusAt(LocalDateTime now) {
+        if (bonusPercent == null || bonusPercent <= 0) return 0;
+        if (bonusFrom != null && now.isBefore(bonusFrom)) return 0;
+        if (bonusUntil != null && !now.isBefore(bonusUntil)) return 0;
+        return bonusPercent;
+    }
+
+    public boolean isBonusNow() {
+        return bonusAt(LocalDateTime.now()) > 0;
+    }
+
+    // Số xu nhận được nếu nạp lúc now
+    public int coinsAt(LocalDateTime now) {
+        return coins + (int) ((long) coins * bonusAt(now) / 100);
+    }
 }

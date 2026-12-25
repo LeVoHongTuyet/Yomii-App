@@ -79,7 +79,7 @@
                 <div th:if="${t.type == 'TOPUP' and t.responseCode != null and t.responseCode != '00'}" class="text-danger" th:text="|Mã lỗi VNPay ${t.responseCode}|"></div>
                 <div th:if="${t.type == 'UNLOCK'}" th:text="${t.chapterLabel}"></div>
                 <div th:if="${t.type == 'ADJUST'}" th:text="|${t.note} · bởi ${t.actor}|"></div>
-                <div th:if="${t.type == 'CHECKIN'}" th:text="${t.note}"></div>
+                <div th:if="${t.type == 'CHECKIN' or t.type == 'MISSION' or t.type == 'GIFT'}" th:text="${t.note}"></div>
               </td>
               <td class="text-end fw-semibold text-nowrap" th:classappend="${t.coins < 0 ? 'text-danger' : 'text-success'}"
                   th:text="${(t.coins > 0 ? '+' : '') + t.coins}"></td>

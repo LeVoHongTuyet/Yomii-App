@@ -5,28 +5,30 @@ import { Alert, FlatList, Pressable, View } from 'react-native';
 import Status from '../components/Status';
 import Text from '../components/ThemedText';
 import { useAuth } from '../hooks/useAuth';
-import { loadBookmarks, removeBookmark } from '../hooks/useNarration';
+import { loadBookmarks, removeBookmark, syncBookmarks } from '../hooks/useNarration';
 import { c as tc } from '../hooks/useTheme';
 import { timeAgo } from '../services/timeAgo';
 
 // GM5: các dấu trang (vị trí trong chương truyện chữ, kèm ghi chú) lưu trên máy
 export default function Bookmarks() {
-  const { user } = useAuth();
+  const { user, authed } = useAuth();
   const userId = user?.id ?? user?.username ?? 'guest';
   const [state, setState] = useState({ list: null, error: '' });
   const load = useCallback(() => {
     let live = true;
-    loadBookmarks(userId)
+    const show = () => loadBookmarks(userId)
       .then(list => { if (live) setState({ list, error: '' }); })
       .catch(e => { if (live) setState({ list: null, error: e.message }); });
+    // GM17: dấu trang đặt trên máy khác cũng hiện ở đây
+    show().then(() => user && syncBookmarks(userId, authed)).then(() => user && show());
     return () => { live = false; };
-  }, [userId]);
+  }, [userId, user, authed]);
   useFocusEffect(load);
 
   function remove(item) {
     Alert.alert('Bỏ dấu trang?', item.storyTitle + ' · ' + item.chapterLabel, [
       { text: 'Hủy', style: 'cancel' },
-      { text: 'Bỏ dấu trang', style: 'destructive', onPress: () => removeBookmark(item.key).then(load).catch(e => Alert.alert('Không bỏ được', e.message)) },
+      { text: 'Bỏ dấu trang', style: 'destructive', onPress: () => removeBookmark(item.key).then(() => user && syncBookmarks(userId, authed)).then(load).catch(e => Alert.alert('Không bỏ được', e.message)) },
     ]);
   }
 

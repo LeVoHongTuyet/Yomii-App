@@ -20,20 +20,23 @@ spring:
     multipart:
       max-file-size: 5MB
       max-request-size: 110MB
+  # C1: tài khoản MySQL đặt trong backend/.env (YOMII_DB_URL, YOMII_DB_USERNAME, YOMII_DB_PASSWORD), không ghi ở đây
   datasource:
-    url: "jdbc:mysql://localhost:3306/yomii"
-    username: root
-    password: 123
+    url: ${YOMII_DB_URL:jdbc:mysql://localhost:3306/yomii}
+    username: ${YOMII_DB_USERNAME:root}
+    password: ${YOMII_DB_PASSWORD:}
+  # C3: mặc định là cấu hình chạy local. Khi triển khai bật profile prod (SPRING_PROFILES_ACTIVE=prod)
+  # để dùng application-prod.yaml: không tự sửa bảng, không log SQL.
   jpa:
     hibernate:
-      ddl-auto: update
-    show-sql: true
+      ddl-auto: ${YOMII_DDL_AUTO:update}
+    show-sql: ${YOMII_SHOW_SQL:false}
 
 app:
   upload-dir: uploads
   jwt:
-    # Khóa mặc định dùng khi chạy local. Khi triển khai, đặt APP_JWT_SECRET riêng.
-    secret: ${APP_JWT_SECRET:fLJKmuR8u80XK-FX2xF7Yk_SVlOiCWl0Z1dOyUAoqggaarA6}
+    # C1: khóa ký token đặt trong backend/.env (APP_JWT_SECRET, ít nhất 32 ký tự). Thiếu thì backend không chạy.
+    secret: ${APP_JWT_SECRET:}
   mail:
     # Gửi mã quên mật khẩu qua API Brevo. Để trống key thì không gửi, mã chỉ ghi ra log (chạy local).
     brevo-api-key: ${YOMII_BREVO_API_KEY:}

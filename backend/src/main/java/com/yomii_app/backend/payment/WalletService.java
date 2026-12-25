@@ -36,8 +36,11 @@ public class WalletService {
     private final VnpayGateway vnpay;
     private final NoticeService notices;
     private final ReadingApiService reading;
+    private final CoinSettings settings;
 
-    public WalletService(EntityManager entities, VnpayGateway vnpay, NoticeService notices, ReadingApiService reading) {
+    public WalletService(EntityManager entities, VnpayGateway vnpay, NoticeService notices, ReadingApiService reading,
+                         CoinSettings settings) {
+        this.settings = settings;
         this.entities = entities;
         this.vnpay = vnpay;
         this.notices = notices;
@@ -91,9 +94,11 @@ public class WalletService {
         txn.setUser(user);
         txn.setType(CoinTransaction.TOPUP);
         txn.setStatus(CoinTransaction.PENDING);
-        txn.setCoins((long) pack.getCoins());
+        // Khuyến mãi (GA12) chốt lúc tạo giao dịch
+        int bonus = pack.bonusAt(LocalDateTime.now());
+        txn.setCoins((long) pack.coinsAt(LocalDateTime.now()));
         txn.setAmount(pack.getPrice());
-        txn.setPackName(pack.getName());
+        txn.setPackName(bonus > 0 ? pack.getName() + " (+" + bonus + "%)" : pack.getName());
         txn.setGateway("VNPAY");
         txn.setTxnRef("YM" + LocalDateTime.now().format(REF) + String.format("%06d", RANDOM.nextInt(1_000_000)));
         txn.setAppReturn(safeAppReturn(appReturn));
@@ -175,7 +180,7 @@ public class WalletService {
         if (!chapter.isPaidNow() || reading.unlocked(userId, chapterId)) {
             return new UnlockResult(chapterId, user.getCoins(), false);
         }
-        int price = Chapter.UNLOCK_PRICE;
+        int price = settings.unlockPrice();
         if (user.getCoins() < price) {
             throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
                     "Bạn cần " + price + " xu để mở chương này, ví đang có " + user.getCoins() + " xu.");
@@ -197,6 +202,76 @@ public class WalletService {
         txn.setCompletedAt(LocalDateTime.now());
         entities.persist(txn);
         return new UnlockResult(chapterId, user.getCoins(), true);
+    }
+
+    // ---------- GM13: mở khóa trọn bộ ----------
+    public record BundleQuote(Long storyId, int chapters, int unitPrice, int fullPrice, int discount, int price) {}
+    public record BundleResult(int chapters, int price, long coins) {}
+
+    private List<Chapter> lockedChapters(String userId, Long storyId) {
+        reading.visibleStory(storyId);
+        java.util.Set<Long> opened = reading.unlockedChapterIds(userId, storyId);
+        return entities.createQuery("""
+                        select c from Chapter c where c.story.id = :story and c.deletedAt is null and c.isPublished = true
+                        and c.earlyAccess = true and c.freeAt > :now order by c.chapterNumber""", Chapter.class)
+                .setParameter("story", storyId).setParameter("now", LocalDateTime.now()).getResultList().stream()
+                .filter(c -> c.isPaidNow() && !opened.contains(c.getId())).toList();
+    }
+
+    static int bundlePrice(int count, int unit, int discount) {
+        long full = (long) count * unit;
+        return (int) (full - full * discount / 100);
+    }
+
+    @Transactional(readOnly = true)
+    public BundleQuote bundleQuote(String userId, Long storyId) {
+        int count = lockedChapters(userId, storyId).size();
+        int unit = settings.unlockPrice();
+        int discount = count >= 2 ? settings.bundleDiscount() : 0;
+        return new BundleQuote(storyId, count, unit, count * unit, discount, bundlePrice(count, unit, discount));
+    }
+
+    @Transactional
+    public BundleResult unlockAll(String userId, Long storyId, Integer expectedPrice) {
+        User user = activeUser(userId, LockModeType.PESSIMISTIC_WRITE);
+        List<Chapter> locked = lockedChapters(userId, storyId);
+        if (locked.isEmpty()) return new BundleResult(0, 0, user.getCoins());
+        int unit = settings.unlockPrice();
+        int discount = locked.size() >= 2 ? settings.bundleDiscount() : 0;
+        int price = bundlePrice(locked.size(), unit, discount);
+        // Giá đổi giữa lúc xem và lúc bấm (thêm chương, admin đổi giá) thì báo lại để người đọc xác nhận
+        if (expectedPrice != null && expectedPrice != price) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Giá trọn bộ vừa thay đổi thành " + price + " xu. Vui lòng xem lại.");
+        }
+        if (user.getCoins() < price) {
+            throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                    "Bạn cần " + price + " xu để mở trọn bộ, ví đang có " + user.getCoins() + " xu.");
+        }
+        user.setCoins(user.getCoins() - price);
+        int left = price;
+        for (int i = 0; i < locked.size(); i++) {
+            // Chia đều giá cho từng chương, phần lẻ dồn vào chương cuối
+            int share = i == locked.size() - 1 ? left : price / locked.size();
+            left -= share;
+            ChapterUnlock unlock = new ChapterUnlock();
+            unlock.setUser(user);
+            unlock.setChapter(locked.get(i));
+            unlock.setCoins(share);
+            entities.persist(unlock);
+        }
+        Chapter first = locked.getFirst();
+        CoinTransaction txn = new CoinTransaction();
+        txn.setUser(user);
+        txn.setType(CoinTransaction.UNLOCK);
+        txn.setStatus(CoinTransaction.SUCCESS);
+        txn.setCoins((long) -price);
+        txn.setBalanceAfter(user.getCoins());
+        txn.setChapter(first);
+        txn.setChapterLabel(first.getStory().getTitle() + " · Trọn bộ " + locked.size() + " chương"
+                + (discount > 0 ? " (-" + discount + "%)" : ""));
+        txn.setCompletedAt(LocalDateTime.now());
+        entities.persist(txn);
+        return new BundleResult(locked.size(), price, user.getCoins());
     }
 
     // ---------- TT6: admin cộng/trừ xu ----------

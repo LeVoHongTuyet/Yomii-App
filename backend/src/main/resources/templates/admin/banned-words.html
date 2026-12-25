@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Từ cấm')}"></head>
+<body>
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+  <aside th:replace="~{fragments/sidebar :: sidebar('comments')}"></aside>
+  <div class="workspace">
+    <header th:replace="~{fragments/header :: header('Từ cấm', null, null)}"></header>
+    <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div>
+          <h1 class="h4 page-heading fw-bold mb-1">Từ cấm trong bình luận</h1>
+          <p class="text-secondary small mb-0">Bình luận chứa một từ hoặc cụm từ dưới đây bị ẩn ngay và chờ kiểm duyệt ở trang Bình luận. Không phân biệt hoa thường; chỉ khớp nguyên từ.</p>
+        </div>
+        <a class="btn btn-light bg-white border" th:href="@{/admin/comments}"><i class="bi bi-arrow-left" aria-hidden="true"></i><span class="ms-1">Về bình luận</span></a>
+      </div>
+      <div class="alert alert-success" role="status" th:if="${successMessage != null}" th:text="${successMessage}"></div>
+      <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
+      <div class="row g-4">
+        <section class="col-lg-5">
+          <form class="card" method="post" th:action="@{/admin/banned-words}">
+            <div class="card-body">
+              <h2 class="h6 fw-bold mb-3">Thêm từ cấm</h2>
+              <label class="form-label" for="word">Từ hoặc cụm từ</label>
+              <textarea class="form-control" id="word" name="word" rows="4" required aria-describedby="wordHelp"></textarea>
+              <div class="form-text" id="wordHelp">Nhiều từ thì mỗi dòng một từ hoặc cách nhau bằng dấu phẩy. Tối đa 60 ký tự mỗi từ.</div>
+              <button type="submit" class="btn btn-primary mt-3"><i class="bi bi-plus-lg" aria-hidden="true"></i><span class="ms-1">Thêm</span></button>
+            </div>
+          </form>
+        </section>
+        <section class="col-lg-7" aria-label="Danh sách từ cấm">
+          <div class="card">
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0">
+                <thead><tr><th scope="col">Từ</th><th scope="col">Người thêm</th><th scope="col">Ngày thêm</th><th scope="col" class="text-end">Thao tác</th></tr></thead>
+                <tbody>
+                <tr th:each="w : ${words}">
+                  <td class="fw-semibold" th:text="${w.word}"></td>
+                  <td class="small" th:text="${w.createdBy != null ? w.createdBy : '—'}"></td>
+                  <td class="small" th:text="${w.createAt != null ? #temporals.format(w.createAt, 'dd/MM/yyyy') : ''}"></td>
+                  <td class="text-end">
+                    <form method="post" th:action="@{/admin/banned-words/{id}/delete(id=${w.id})}" class="mb-0 d-inline">
+                      <button type="submit" class="btn btn-sm btn-icon btn-outline-danger" title="Bỏ từ cấm" aria-label="Bỏ từ cấm"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                    </form>
+                  </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(words)}"><td colspan="4" class="text-center text-secondary py-5">Chưa có từ cấm nào.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+      <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

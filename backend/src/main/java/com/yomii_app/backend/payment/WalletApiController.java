@@ -22,9 +22,11 @@ import java.util.Set;
 @RequestMapping("/api/v1")
 public class WalletApiController {
     static final Set<String> TYPES = Set.of(CoinTransaction.TOPUP, CoinTransaction.UNLOCK, CoinTransaction.ADJUST,
-            CoinTransaction.CHECKIN);
+            CoinTransaction.CHECKIN, CoinTransaction.MISSION, CoinTransaction.GIFT);
 
-    public record PackItem(Long id, String name, long price, int coins) {}
+    // coins: số xu nhận nếu nạp bây giờ (đã cộng khuyến mãi); baseCoins: số xu gốc. bonusPercent > 0 thì app hiện nhãn khuyến mãi (GA12)
+    public record PackItem(Long id, String name, long price, int coins, int baseCoins, int bonusPercent,
+                           java.time.LocalDateTime bonusUntil) {}
     public record Wallet(long coins, boolean canTopUp, List<PackItem> packs) {}
     public record TopupRequest(Long packId, String appReturn) {}
     public record TxnItem(Long id, String type, String status, long coins, Long balanceAfter, Long amount,
@@ -33,12 +35,56 @@ public class WalletApiController {
 
     private final WalletService wallet;
     private final CheckInService checkIns;
+    private final MissionService missions;
+    private final GiftCodeService gifts;
+    private final ComplaintService complaints;
     private final EntityManager entities;
 
-    public WalletApiController(WalletService wallet, CheckInService checkIns, EntityManager entities) {
+    public WalletApiController(WalletService wallet, CheckInService checkIns, MissionService missions, GiftCodeService gifts,
+                               ComplaintService complaints, EntityManager entities) {
+        this.complaints = complaints;
+        this.gifts = gifts;
         this.wallet = wallet;
         this.checkIns = checkIns;
+        this.missions = missions;
         this.entities = entities;
+    }
+
+    // GM12: nhiệm vụ hằng ngày
+    @GetMapping("/wallet/missions")
+    public List<MissionService.Mission> missions(Authentication authentication) {
+        user(authentication);
+        return missions.missions(authentication.getName(), CheckInService.today());
+    }
+
+    @PostMapping("/wallet/missions/{key}/claim")
+    public MissionService.ClaimResult claimMission(Authentication authentication, @PathVariable String key) {
+        return missions.claim(authentication.getName(), key, CheckInService.today());
+    }
+
+    // GA16: khiếu nại nạp xu chưa nhận được xu
+    public record ComplaintRequest(String txnRef, String message) {}
+
+    @PostMapping("/wallet/complaints")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ComplaintService.ComplaintItem complain(Authentication authentication, @RequestBody(required = false) ComplaintRequest body) {
+        user(authentication);
+        return complaints.create(authentication.getName(), body == null ? null : body.txnRef(), body == null ? null : body.message());
+    }
+
+    @GetMapping("/wallet/complaints")
+    public List<ComplaintService.ComplaintItem> myComplaints(Authentication authentication) {
+        user(authentication);
+        return complaints.mine(authentication.getName());
+    }
+
+    // GM14: nhập mã quà tặng
+    public record RedeemRequest(String code) {}
+
+    @PostMapping("/wallet/gift-codes/redeem")
+    public GiftCodeService.Redeemed redeem(Authentication authentication, @RequestBody(required = false) RedeemRequest body) {
+        user(authentication);
+        return gifts.redeem(authentication.getName(), body == null ? null : body.code());
     }
 
     // GM10: điểm danh nhận xu
@@ -91,6 +137,22 @@ public class WalletApiController {
                 .setMaxResults(200).getResultList().stream().map(WalletApiController::item).toList();
     }
 
+    // GM13: mở khóa trọn bộ các chương đọc sớm còn khóa của một truyện
+    @GetMapping("/stories/{id}/unlock-all")
+    public WalletService.BundleQuote bundleQuote(Authentication authentication, @PathVariable Long id) {
+        user(authentication);
+        return wallet.bundleQuote(authentication.getName(), id);
+    }
+
+    public record BundleRequest(Integer price) {}
+
+    @PostMapping("/stories/{id}/unlock-all")
+    public WalletService.BundleResult unlockAll(Authentication authentication, @PathVariable Long id,
+                                                @RequestBody(required = false) BundleRequest body) {
+        user(authentication);
+        return wallet.unlockAll(authentication.getName(), id, body == null ? null : body.price());
+    }
+
     @PostMapping("/chapters/{id}/unlock")
     public WalletService.UnlockResult unlock(Authentication authentication, @PathVariable Long id) {
         return wallet.unlock(authentication.getName(), id);
@@ -110,7 +172,10 @@ public class WalletApiController {
     }
 
     static PackItem pack(CoinPack p) {
-        return new PackItem(p.getId(), p.getName(), p.getPrice(), p.getCoins());
+        var now = java.time.LocalDateTime.now();
+        int bonus = p.bonusAt(now);
+        return new PackItem(p.getId(), p.getName(), p.getPrice(), p.coinsAt(now), p.getCoins(), bonus,
+                bonus > 0 ? p.getBonusUntil() : null);
     }
 
     static TxnItem item(CoinTransaction t) {
@@ -118,6 +183,8 @@ public class WalletApiController {
             case CoinTransaction.TOPUP -> "Nạp xu · " + (t.getPackName() == null ? "VNPay" : t.getPackName());
             case CoinTransaction.UNLOCK -> "Mở khóa " + (t.getChapterLabel() == null ? "chương" : t.getChapterLabel());
             case CoinTransaction.CHECKIN -> "Điểm danh hằng ngày";
+            case CoinTransaction.MISSION -> "Nhiệm vụ: " + t.getNote();
+            case CoinTransaction.GIFT -> "Mã quà tặng";
             default -> t.getCoins() >= 0 ? "Được cộng xu" : "Bị trừ xu";
         };
         var chapter = t.getChapter();
@@ -127,6 +194,10 @@ public class WalletApiController {
     }
 
     private User user(Authentication authentication) {
+        // GET /stories/** mở công khai nên có thể chưa đăng nhập
+        if (authentication == null || authentication instanceof org.springframework.security.authentication.AnonymousAuthenticationToken) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập.");
+        }
         User user = entities.find(User.class, authentication.getName());
         if (user == null || user.getDeletedAt() != null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Phiên đăng nhập không còn hợp lệ.");

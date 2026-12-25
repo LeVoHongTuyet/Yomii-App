@@ -27,13 +27,16 @@ public class AdminAuditInterceptor implements HandlerInterceptor {
             Map.entry("reports", "Báo cáo"), Map.entry("favorites", "Yêu thích"),
             Map.entry("reading-histories", "Lịch sử đọc"), Map.entry("banners", "Banner"),
             Map.entry("announcements", "Thông báo"), Map.entry("coin-packs", "Gói xu"),
-            Map.entry("transactions", "Giao dịch xu"));
+            Map.entry("transactions", "Giao dịch xu"), Map.entry("coin-settings", "Cài đặt xu"),
+            Map.entry("gift-codes", "Mã quà tặng"), Map.entry("banned-words", "Từ cấm"),
+            Map.entry("complaints", "Khiếu nại"));
 
     static final Map<String, String> ACTIONS = Map.ofEntries(
             Map.entry("update", "Sửa"), Map.entry("delete", "Chuyển vào thùng rác"), Map.entry("force", "Xóa hẳn"),
             Map.entry("restore", "Khôi phục"), Map.entry("lock", "Khóa"), Map.entry("unlock", "Mở khóa"),
             Map.entry("role", "Đổi vai trò"), Map.entry("resolve", "Xử lý"), Map.entry("dismiss", "Bỏ qua"),
-            Map.entry("move", "Đổi thứ tự"), Map.entry("adjust", "Cộng/trừ xu"));
+            Map.entry("move", "Đổi thứ tự"), Map.entry("adjust", "Cộng/trừ xu"), Map.entry("toggle", "Bật/tắt"),
+            Map.entry("reject", "Từ chối"));
 
     private final AuditLogRepository logs;
     private final EntityManager entities;
@@ -54,13 +57,19 @@ public class AdminAuditInterceptor implements HandlerInterceptor {
         String resource = parts[1];
         String id = parts.length >= 3 ? parts[2] : null;
         String verb = parts.length >= 4 ? parts[3] : null;
-        String action = verb == null ? ("announcements".equals(resource) ? "Gửi" : "Thêm") : ACTIONS.getOrDefault(verb, verb);
+        String action = verb == null ? ("announcements".equals(resource) ? "Gửi" : "coin-settings".equals(resource) ? "Sửa" : "Thêm")
+                : ACTIONS.getOrDefault(verb, verb);
         if ("resolve".equals(verb) && "true".equals(request.getParameter("hideComment"))) action = "Ẩn bình luận và xử lý";
         String label;
         try {
             label = id == null ? newLabel(request) : label(resource, id);
         } catch (RuntimeException e) {
             label = null;
+        }
+        if ("banned-words".equals(resource) && "delete".equals(verb)) action = "Bỏ từ cấm";
+        if ("complaints".equals(resource) && "resolve".equals(verb)) action = "Duyệt, cộng xu";
+        if ("complaints".equals(resource) && ("resolve".equals(verb) || "reject".equals(verb))) {
+            label = suffix(label, "— " + request.getParameter("reason"));
         }
         if ("role".equals(verb)) label = suffix(label, "→ " + request.getParameter("role"));
         // /admin/transactions/adjust: phần thứ 3 là thao tác chứ không phải id
@@ -95,7 +104,7 @@ public class AdminAuditInterceptor implements HandlerInterceptor {
     }
 
     private String newLabel(HttpServletRequest request) {
-        for (String field : new String[]{"title", "name", "username"}) {
+        for (String field : new String[]{"title", "name", "username", "code", "word"}) {
             String value = request.getParameter(field);
             if (value != null && !value.isBlank()) return value.strip();
         }
@@ -149,6 +158,18 @@ public class AdminAuditInterceptor implements HandlerInterceptor {
             case "coin-packs" -> {
                 CoinPack pack = entities.find(CoinPack.class, Long.valueOf(id));
                 yield pack == null ? null : pack.getName();
+            }
+            case "complaints" -> {
+                var c = entities.find(com.yomii_app.backend.entity.TopupComplaint.class, Long.valueOf(id));
+                yield c == null ? null : c.getUsername() + " · " + c.getTransaction().getTxnRef();
+            }
+            case "banned-words" -> {
+                var word = entities.find(com.yomii_app.backend.entity.BannedWord.class, Long.valueOf(id));
+                yield word == null ? null : word.getWord();
+            }
+            case "gift-codes" -> {
+                var gift = entities.find(com.yomii_app.backend.entity.GiftCode.class, Long.valueOf(id));
+                yield gift == null ? null : gift.getCode();
             }
             default -> null;
         };

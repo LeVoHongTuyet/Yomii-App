@@ -27,16 +27,19 @@ public class AccountApiController {
     private final FileUploadService files;
     private final com.yomii_app.backend.service.UserService userService;
     private final com.yomii_app.backend.repository.PushDeviceRepository pushDevices;
+    private final com.yomii_app.backend.service.LoginThrottle throttle;
 
     public AccountApiController(UserRepository users, PasswordEncoder passwords, TokenService tokens,
                                 FileUploadService files, com.yomii_app.backend.service.UserService userService,
-                                com.yomii_app.backend.repository.PushDeviceRepository pushDevices) {
+                                com.yomii_app.backend.repository.PushDeviceRepository pushDevices,
+                                com.yomii_app.backend.service.LoginThrottle throttle) {
         this.users = users;
         this.passwords = passwords;
         this.tokens = tokens;
         this.files = files;
         this.userService = userService;
         this.pushDevices = pushDevices;
+        this.throttle = throttle;
     }
 
     @PostMapping("/auth/register")
@@ -64,10 +67,18 @@ public class AccountApiController {
 
     @PostMapping("/auth/login")
     public Token login(@Valid @RequestBody LoginRequest request) {
+        long blocked = throttle.blockedMinutes(request.username());
+        if (blocked > 0) throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, throttle.message(blocked));
         User user = users.findByUsernameIgnoreCaseAndDeletedAtIsNull(request.username().strip())
                 .filter(u -> u.getPassword() != null && matches(request.password(), u.getPassword()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
-                        "Sai tên đăng nhập hoặc mật khẩu."));
+                .orElse(null);
+        if (user == null) {
+            throttle.failed(request.username());
+            long now = throttle.blockedMinutes(request.username());
+            if (now > 0) throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, throttle.message(now));
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sai tên đăng nhập hoặc mật khẩu.");
+        }
+        throttle.succeeded(request.username());
         if (user.isLocked()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, user.lockMessage());
         return tokens.issue(user);
     }

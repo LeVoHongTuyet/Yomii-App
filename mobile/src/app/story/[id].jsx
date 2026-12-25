@@ -10,12 +10,13 @@ import Status from '../../components/Status';
 import { Details, Showcase, ink, paper, purple } from '../../components/StoryShowcase';
 import { getChapters, getStory, storyShareUrl } from '../../data/api';
 import ReportSheet from '../../components/ReportSheet';
+import BundleUnlock from '../../components/BundleUnlock';
 import { downloadChapters, useDownloadIndex } from '../../hooks/useDownloads';
 import { isDownloaded } from '../../services/downloads';
 import { freeAtText } from '../../services/wallet';
 import { useAuth } from '../../hooks/useAuth';
 import { useHistory, useHistoryKey, rememberVisit, syncLibrary } from '../../hooks/useHistory';
-import { loadMarked } from '../../hooks/useNarration';
+import { loadMarked, syncBookmarks } from '../../hooks/useNarration';
 import { useReadChapters } from '../../hooks/useReadChapters';
 import { findChapters } from '../../services/readChapters';
 import { useLoad } from '../../hooks/useLoad';
@@ -100,7 +101,7 @@ function Follow({ id }) {
   );
 }
 
-function StoryPage({ detail, chapters }) {
+function StoryPage({ detail, chapters, onRefresh }) {
   const { story, description } = detail;
   const { width } = useWindowDimensions();
   const { top, bottom } = useSafeAreaInsets();
@@ -119,7 +120,7 @@ function StoryPage({ detail, chapters }) {
   });
   const { history } = useHistory();
   const historyKey = useHistoryKey();
-  const { user, exchangeLibrary } = useAuth();
+  const { user, exchangeLibrary, authed } = useAuth();
   const genre = story.categories[0]?.name;
   useFocusEffect(useCallback(() => {
     if (historyKey) {
@@ -132,9 +133,11 @@ function StoryPage({ detail, chapters }) {
   // Tải lại mỗi lần quay về từ màn đọc, nơi người đọc đánh dấu chương.
   useFocusEffect(useCallback(() => {
     let live = true;
-    loadMarked(readerId, story.id).then(ids => { if (live) setMarked(ids); }).catch(console.warn);
+    const show = () => loadMarked(readerId, story.id).then(ids => { if (live) setMarked(ids); }).catch(console.warn);
+    // GM17: hiện bản trên máy ngay, đồng bộ xong thì hiện lại
+    show().then(() => user && syncBookmarks(readerId, authed)).then(() => user && show());
     return () => { live = false; };
-  }, [readerId, story.id]));
+  }, [readerId, story.id, user, authed]));
   const read = useReadChapters(historyKey, story.id);
   // GM6: tải các chương về máy để đọc offline
   const [downloads, reloadDownloads] = useDownloadIndex();
@@ -201,7 +204,9 @@ function StoryPage({ detail, chapters }) {
   const searchable = chapters.length >= 8;
   const found = searchable ? findChapters(chapters, query) : chapters;
   const readCount = chapters.filter(c => read.has(String(c.id))).length;
-  const chapterRows = !chapters.length ? ['empty'] : [...(searchable ? ['search'] : []), ...(found.length ? found : ['none'])];
+  const lockedCount = chapters.filter(c => c.locked).length;
+  const chapterRows = !chapters.length ? ['empty']
+    : [...(lockedCount >= 2 ? ['bundle'] : []), ...(searchable ? ['search'] : []), ...(found.length ? found : ['none'])];
   const rows = ['header', 'tabs', ...(showChapters ? chapterRows : ['details'])];
 
   function render({ item }) {
@@ -229,6 +234,7 @@ function StoryPage({ detail, chapters }) {
     // Thu gọn bình luận từ cuối danh sách thì cuộn về đầu mục bình luận, ngay dưới thanh tab.
     if (item === 'details') return <Details story={story} description={description} width={width}
       onCollapse={y => list.current?.scrollToOffset({ offset: headerHeight.current + y, animated: true })} />;
+    if (item === 'bundle') return <BundleUnlock storyId={story.id} lockedCount={lockedCount} onUnlocked={onRefresh} />;
     if (item === 'empty') return <Text style={{ color: tc(ink), padding: 20 }}>Chưa có chương nào.</Text>;
     if (item === 'none') return <Text style={{ color: tc('#85627c'), padding: 20 }}>Không có chương nào khớp “{query.trim()}”.</Text>;
     if (item === 'search') return (
@@ -324,6 +330,9 @@ export default function StoryDetail() {
     getChapters(id).then(list => { if (live) setFresh({ id, viewer, list }); }).catch(() => {});
     return () => { live = false; };
   }, [data, id, viewer]));
+  const refresh = useCallback(() => {
+    getChapters(id).then(list => setFresh({ id, viewer, list })).catch(() => {});
+  }, [id, viewer]);
   if (loading || error) return (
     <View style={{ flex: 1, backgroundColor: tc(paper) }}>
       <Toolbar compact />
@@ -331,7 +340,7 @@ export default function StoryDetail() {
     </View>
   );
   const chapters = fresh?.id === id && fresh.viewer === viewer ? fresh.list : data[1];
-  return <StoryPage key={id} detail={data[0]} chapters={chapters} />;
+  return <StoryPage key={id} detail={data[0]} chapters={chapters} onRefresh={refresh} />;
 }
 
 const styles = themed(() => StyleSheet.create({

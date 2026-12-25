@@ -38,6 +38,9 @@
         <div class="sidebar-label px-3 mt-3 mb-2">THANH TOÁN</div>
         <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'transactions' ? 'active' : ''}" th:attr="aria-current=${activePage == 'transactions' ? 'page' : null}" th:href="@{/admin/transactions}"><i class="bi bi-receipt" aria-hidden="true"></i> Giao dịch xu</a>
         <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'coin-packs' ? 'active' : ''}" th:attr="aria-current=${activePage == 'coin-packs' ? 'page' : null}" th:href="@{/admin/coin-packs}"><i class="bi bi-coin" aria-hidden="true"></i> Gói xu</a>
+        <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'coin-settings' ? 'active' : ''}" th:attr="aria-current=${activePage == 'coin-settings' ? 'page' : null}" th:href="@{/admin/coin-settings}"><i class="bi bi-sliders" aria-hidden="true"></i> Cài đặt xu</a>
+        <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'gift-codes' ? 'active' : ''}" th:attr="aria-current=${activePage == 'gift-codes' ? 'page' : null}" th:href="@{/admin/gift-codes}"><i class="bi bi-gift" aria-hidden="true"></i> Mã quà tặng</a>
+        <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'complaints' ? 'active' : ''}" th:attr="aria-current=${activePage == 'complaints' ? 'page' : null}" th:href="@{/admin/complaints}"><i class="bi bi-chat-square-text" aria-hidden="true"></i> Khiếu nại</a>
         </th:block>
       </nav>
     </div>

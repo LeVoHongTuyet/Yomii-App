@@ -55,7 +55,10 @@ export function getStories(filters = {}) {
     .filter(([, value]) => value !== '' && value !== undefined)
     .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
     .join('&');
-  if (filters.sort === 'updated') {
+  // Mới cập nhật không kèm bộ lọc: theo chương mới đăng. Có bộ lọc (GM16) thì xếp theo ngày cập nhật truyện.
+  const filtered = ['keyword', 'category', 'categories', 'status', 'hasChapters', 'minChapters', 'maxChapters']
+    .some((k) => filters[k] !== undefined && filters[k] !== '');
+  if (filters.sort === 'updated' && !filtered) {
     return request(`/stories/updates?${query}`).then(page => ({
       ...page,
       items: page.items.map(({ story, chapterNumber, updatedAt }) => ({ ...story, chapterNumber, updatedAt })),
@@ -116,6 +119,37 @@ export const unlockChapter = (token, id) => request(`/chapters/${id}/unlock`, { 
 export const getCheckIn = (token) => request('/wallet/checkin', { token });
 export const checkIn = (token) => request('/wallet/checkin', { method: 'POST', token });
 
+// Nhiệm vụ hằng ngày (GM12)
+export const getMissions = (token) => request('/wallet/missions', { token });
+export const claimMission = (token, key) => request(`/wallet/missions/${key}/claim`, { method: 'POST', token });
+// Mã quà tặng (GM14)
+export const redeemGiftCode = (token, code) => request('/wallet/gift-codes/redeem', { method: 'POST', token, body: { code } });
+// Mở khóa trọn bộ (GM13)
+export const getBundle = (token, storyId) => request(`/stories/${storyId}/unlock-all`, { token });
+export const unlockBundle = (token, storyId, price) =>
+  request(`/stories/${storyId}/unlock-all`, { method: 'POST', token, body: { price } });
+// Khiếu nại nạp xu (GA16)
+export const getComplaints = (token) => request('/wallet/complaints', { token });
+export const sendComplaint = (token, txnRef, message) =>
+  request('/wallet/complaints', { method: 'POST', token, body: { txnRef, message } });
+// Trả lời, thích bình luận (GM15) và bình luận cuối chương (GM20)
+export const getReplies = (token, commentId, page = 0) => request(`/comments/${commentId}/replies?page=${page}&size=20`, { token });
+export const getChapterComments = (token, chapterId, page = 0, size = 10) =>
+  request(`/chapters/${chapterId}/comments?page=${page}&size=${size}`, { token });
+export const likeComment = (token, commentId, liked) =>
+  request(`/comments/${commentId}/like`, { method: liked ? 'PUT' : 'DELETE', token });
+// Đồng bộ dấu trang và chương đã đọc (GM17)
+export const syncBookmarks = (token, items) => request('/profile/bookmarks', { method: 'PUT', token, body: { items } });
+export const syncReadMarks = (token, storyId, chapterIds) =>
+  request('/profile/read-marks', { method: 'PUT', token, body: { storyId, chapterIds } });
+// Trang tác giả (GM18)
+export const getAuthor = (token, name) => request(`/authors?name=${encodeURIComponent(name)}`, { token });
+export const followAuthor = (token, name, follow) => (follow
+  ? request('/profile/authors', { method: 'PUT', token, body: { name } })
+  : request(`/profile/authors?name=${encodeURIComponent(name)}`, { method: 'DELETE', token }));
+// Thành tích (GM19)
+export const getAchievements = (token) => request('/profile/achievements', { token });
+
 export function recordChapterView(token, id) {
   return request(`/chapters/${id}/view`, { method: 'POST', token });
 }
@@ -137,8 +171,9 @@ export const getComments = (id, page = 0, size = 10, token) =>
   request(`/stories/${id}/comments?page=${page}&size=${size}`, { token });
 // Banner đầu Trang chủ do admin chọn; mảng trống thì tự chọn truyện nổi bật
 export const getBanners = () => request('/banners');
-export const postComment = (token, id, content) =>
-  request(`/stories/${id}/comments`, { method: 'POST', token, body: { content } });
+// extra: { parentId } để trả lời (GM15), { chapterId } để bình luận cuối chương (GM20)
+export const postComment = (token, id, content, extra = {}) =>
+  request(`/stories/${id}/comments`, { method: 'POST', token, body: { content, ...extra } });
 export const deleteComment = (token, commentId) =>
   request(`/comments/${commentId}`, { method: 'DELETE', token });
 export const getLibraryHistory = (token) => request('/profile/library', { token });

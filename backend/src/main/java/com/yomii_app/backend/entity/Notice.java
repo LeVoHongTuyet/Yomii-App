@@ -16,6 +16,9 @@ public class Notice {
     public static final String ANNOUNCE = "ANNOUNCE";
     // Nạp xu thành công (TT2)
     public static final String PAYMENT = "PAYMENT";
+    // GM15: có người trả lời bình luận; GM18: tác giả đang theo dõi có truyện mới
+    public static final String REPLY = "REPLY";
+    public static final String AUTHOR = "AUTHOR";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

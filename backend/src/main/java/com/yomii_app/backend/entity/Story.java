@@ -41,6 +41,12 @@ public class Story {
     private Boolean isPublished;
     private Long viewCount;
 
+    // GM18: đã báo người theo dõi tác giả lúc truyện được công khai lần đầu
+    private Boolean authorNotified;
+
+    public Boolean getAuthorNotified() { return authorNotified; }
+    public void setAuthorNotified(Boolean authorNotified) { this.authorNotified = authorNotified; }
+
     @ManyToMany
     @JoinTable(name = "story_categories",
             joinColumns = @JoinColumn(name = "story_id"),

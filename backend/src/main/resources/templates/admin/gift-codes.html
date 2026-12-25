@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Mã quà tặng')}"></head>
+<body>
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+  <aside th:replace="~{fragments/sidebar :: sidebar('gift-codes')}"></aside>
+  <div class="workspace">
+    <header th:replace="~{fragments/header :: header('Mã quà tặng', null, null)}"></header>
+    <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div>
+          <h1 class="h4 page-heading fw-bold mb-1">Mã quà tặng</h1>
+          <p class="text-secondary small mb-0">Người dùng nhập mã trong Ví xu để nhận xu. Mỗi tài khoản dùng một mã một lần.</p>
+        </div>
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createCode"><i class="bi bi-plus-lg" aria-hidden="true"></i><span class="ms-1">Tạo mã</span></button>
+      </div>
+      <div class="alert alert-success" role="status" th:if="${successMessage != null}" th:text="${successMessage}"></div>
+      <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
+      <section class="card mb-4" aria-label="Danh sách mã quà tặng">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0 story-table">
+            <caption class="visually-hidden">Danh sách mã quà tặng</caption>
+            <thead><tr><th scope="col">Mã</th><th scope="col" class="text-end">Xu</th><th scope="col">Đã dùng</th><th scope="col">Hạn dùng</th><th scope="col">Ghi chú</th><th scope="col">Trạng thái</th><th scope="col" class="text-end">Thao tác</th></tr></thead>
+            <tbody>
+            <tr th:each="g : ${codes}">
+              <td class="fw-semibold font-monospace" th:text="${g.code}"></td>
+              <td class="text-end" th:text="${#numbers.formatInteger(g.coins, 1, 'POINT')}"></td>
+              <td th:text="${g.maxUses != null ? g.usedCount + ' / ' + g.maxUses : g.usedCount + ' (không giới hạn)'}"></td>
+              <td class="small text-nowrap" th:text="${g.expiresAt != null ? #temporals.format(g.expiresAt, 'HH:mm dd/MM/yyyy') : 'Không hạn'}"></td>
+              <td class="small" th:text="${g.note != null ? g.note : ''}"></td>
+              <td><span class="badge rounded-pill"
+                        th:classappend="${!g.active ? 'badge-soft-muted' : (g.expired or g.usedUp ? 'badge-soft-warning' : 'badge-soft-success')}"
+                        th:text="${!g.active ? 'Đã tắt' : (g.expired ? 'Hết hạn' : (g.usedUp ? 'Hết lượt' : 'Đang dùng'))}"></span></td>
+              <td class="actions text-end"><div class="d-inline-flex gap-1">
+                <a class="btn btn-sm btn-icon btn-outline-secondary" th:href="@{/admin/gift-codes(view=${g.id})}" title="Xem người đã dùng" aria-label="Xem người đã dùng"><i class="bi bi-people" aria-hidden="true"></i></a>
+                <form method="post" th:action="@{/admin/gift-codes/{id}/toggle(id=${g.id})}" class="mb-0">
+                  <button type="submit" class="btn btn-sm btn-icon" th:classappend="${g.active ? 'btn-outline-danger' : 'btn-outline-success'}"
+                          th:title="${g.active ? 'Tắt mã' : 'Bật lại mã'}" th:attr="aria-label=${g.active ? 'Tắt mã' : 'Bật lại mã'}">
+                    <i class="bi" th:classappend="${g.active ? 'bi-pause-circle' : 'bi-play-circle'}" aria-hidden="true"></i></button>
+                </form>
+              </div></td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(codes)}"><td colspan="7" class="text-center text-secondary py-5">Chưa có mã quà tặng nào.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section class="card" th:if="${selected != null}" aria-labelledby="usedTitle">
+        <div class="card-body">
+          <h2 class="h6 fw-bold mb-3" id="usedTitle" th:text="|Người đã dùng mã ${selected.code}|"></h2>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead><tr><th scope="col">Thời gian</th><th scope="col">Người dùng</th><th scope="col" class="text-end">Xu</th></tr></thead>
+              <tbody>
+              <tr th:each="r : ${redemptions}">
+                <td class="small" th:text="${#temporals.format(r.createAt, 'HH:mm dd/MM/yyyy')}"></td>
+                <td class="fw-semibold" th:text="${r.username}"></td>
+                <td class="text-end" th:text="|+${r.coins}|"></td>
+              </tr>
+              <tr th:if="${#lists.isEmpty(redemptions)}"><td colspan="3" class="text-center text-secondary py-4">Chưa ai dùng mã này.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </main>
+  </div>
+</div>
+
+<div class="modal fade" id="createCode" tabindex="-1" aria-labelledby="createCodeTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post" th:action="@{/admin/gift-codes}">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="createCodeTitle">Tạo mã quà tặng</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label" for="giftCode">Mã</label>
+          <input class="form-control text-uppercase" id="giftCode" name="code" maxlength="30" pattern="[A-Za-z0-9_\-]{4,30}" aria-describedby="giftCodeHelp">
+          <div class="form-text" id="giftCodeHelp">Để trống thì tự tạo mã ngẫu nhiên. 4–30 ký tự: chữ không dấu, số, - hoặc _.</div>
+        </div>
+        <div class="row g-3">
+          <div class="col-6">
+            <label class="form-label" for="giftCoins">Số xu</label>
+            <input class="form-control" id="giftCoins" name="coins" type="number" min="1" max="1000000" required>
+          </div>
+          <div class="col-6">
+            <label class="form-label" for="giftMax">Số lượt dùng</label>
+            <input class="form-control" id="giftMax" name="maxUses" type="number" min="1" max="1000000" placeholder="Không giới hạn">
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="giftExpires">Hạn dùng</label>
+            <input class="form-control" id="giftExpires" name="expiresAt" type="datetime-local" aria-describedby="giftExpiresHelp">
+            <div class="form-text" id="giftExpiresHelp">Để trống nếu không có hạn.</div>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="giftNote">Ghi chú</label>
+            <input class="form-control" id="giftNote" name="note" maxlength="120" placeholder="Ví dụ: Quà Tết 2027">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+        <button type="submit" class="btn btn-primary">Tạo mã</button>
+      </div>
+    </form>
+  </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

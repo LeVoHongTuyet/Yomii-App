@@ -61,6 +61,9 @@ public class StoryService {
     private CommentRepository commentRepository;
 
     @Autowired
+    private com.yomii_app.backend.community.AuthorService authorService;
+
+    @Autowired
     private ReadingHistoryRepository readingHistoryRepository;
 
     @Autowired
@@ -109,11 +112,13 @@ public class StoryService {
         story.setCoverImage(request.getCoverImage());
         story.setPublished(request.getPublished());
         story.setViewCount(request.getViewCount() == null ? 0L : request.getViewCount());
+        story.setAuthorNotified(false);
 
         Story saved = storyRepository.save(story);
         if (!request.getHasChapters()) {
             createSingleChapter(saved, request.getContent());
         }
+        if (authorService != null) authorService.storyPublished(saved);
         return saved;
     }
     // Kiểm tra dữ liệu form trước khi lưu hoặc tải ảnh lên
@@ -238,6 +243,7 @@ public class StoryService {
         }
         Story saved = storyRepository.save(story);
         syncSingleChapter(saved, content);
+        if (authorService != null) authorService.storyPublished(saved);
         storyRepository.flush();
         if (oldCover != null && !oldCover.equals(saved.getCoverImage())) {
             deleteUnusedCoverAfterCommit(oldCover);
@@ -345,6 +351,9 @@ public class StoryService {
         entityManager.createQuery("update CoinTransaction t set t.chapter = null where t.chapter.id in (select c.id from Chapter c where c.story.id = :id)").setParameter("id", storyId).executeUpdate();
         entityManager.createQuery("update Announcement a set a.story = null where a.story.id = :id").setParameter("id", storyId).executeUpdate();
         storyRepository.deleteDailyViews(storyId);
+        // Trả lời và lượt thích bình luận (GM15) xóa trước bình luận
+        entityManager.createQuery("delete from CommentLike l where l.comment.id in (select c.id from Comment c where c.story.id = :id)").setParameter("id", storyId).executeUpdate();
+        entityManager.createQuery("update Comment c set c.parent = null where c.story.id = :id").setParameter("id", storyId).executeUpdate();
         commentRepository.deleteAll(commentRepository.findByStory_Id(storyId));
         chapterPageRepository.deleteAll(pages);
         chapterRepository.deleteAll(chapterRepository.findByStory_Id(storyId));

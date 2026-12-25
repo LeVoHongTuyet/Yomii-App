@@ -55,12 +55,27 @@ public class ReadingApiService {
         return categories.findByDeletedAtIsNullAndStatusTrueOrderByNameAsc().stream().map(this::item).toList();
     }
 
-    private record StoryFilters(String keyword, Long categoryId, String type, Boolean hasChapters,
-                                String status, String sort, int size) {}
+    private record StoryFilters(String keyword, List<Long> categoryIds, String type, Boolean hasChapters,
+                                String status, String sort, Integer minChapters, Integer maxChapters, int size) {}
     private record UpdateFilters(String type, int size) {}
 
     public StoryPage stories(String keyword, Long categoryId, String type, Boolean hasChapters,
                              String status, String sort, int page, int size, String snapshot) {
+        return stories(keyword, categoryId == null ? List.of() : List.of(categoryId), null, null, type, hasChapters,
+                status, sort, page, size, snapshot);
+    }
+
+    // GM16: lọc nhiều thể loại cùng lúc (truyện phải có đủ các thể loại), số chương, trạng thái;
+    // sắp xếp mới thêm (new), mới cập nhật (updated), xem nhiều (views), đánh giá cao (rating)
+    public StoryPage stories(String keyword, List<Long> categoryIds, Integer minChapters, Integer maxChapters, String type,
+                             Boolean hasChapters, String status, String sort, int page, int size, String snapshot) {
+        List<Long> cats = categoryIds == null ? List.of() : categoryIds.stream().filter(Objects::nonNull).distinct().sorted().limit(10).toList();
+        Integer min = minChapters == null || minChapters <= 0 ? null : minChapters;
+        Integer max = maxChapters == null || maxChapters < 0 ? null : maxChapters;
+        String order = switch (sort == null ? "" : sort) {
+            case "views", "updated", "rating" -> sort;
+            default -> "new";
+        };
         Specification<Story> spec = (story, query, builder) -> {
             var conditions = new ArrayList<Predicate>();
             conditions.add(builder.isNull(story.get("deletedAt")));
@@ -68,8 +83,11 @@ public class ReadingApiService {
             if (!keyword.isBlank()) {
                 conditions.add(StoryTitleSearch.contains(builder, story.get("title"), keyword));
             }
-            if (categoryId != null) {
-                conditions.add(builder.equal(story.join("categories").get("id"), categoryId));
+            for (Long cat : cats) {
+                var sub = query.subquery(Long.class);
+                var s = sub.from(Story.class);
+                sub.select(s.get("id")).where(builder.equal(s.join("categories").get("id"), cat));
+                conditions.add(story.get("id").in(sub));
             }
             if ("NOVEL".equalsIgnoreCase(type)) {
                 conditions.add(builder.equal(story.get("type"), "NOVEL"));
@@ -79,39 +97,83 @@ public class ReadingApiService {
             if (hasChapters != null) {
                 conditions.add(builder.equal(story.get("hasChapters"), hasChapters));
             }
-            if (!status.isBlank()) {
+            if ("Hoàn thành".equals(status)) {
                 conditions.add(builder.equal(story.get("status"), status));
+            } else if (!status.isBlank()) {
+                // GM16: "Đang ra" là mọi truyện chưa hoàn thành (dữ liệu cũ có thể ghi "Đang ra" thay vì "Đang cập nhật")
+                conditions.add(builder.or(builder.isNull(story.get("status")), builder.notEqual(story.get("status"), "Hoàn thành")));
+            }
+            if (min != null || max != null) {
+                var count = query.subquery(Long.class);
+                var c = count.from(Chapter.class);
+                count.select(builder.count(c)).where(builder.equal(c.get("story"), story), builder.isNull(c.get("deletedAt")),
+                        builder.isTrue(c.get("isPublished")));
+                if (min != null) conditions.add(builder.ge(count, min.longValue()));
+                if (max != null) conditions.add(builder.le(count, max.longValue()));
             }
             return builder.and(conditions.toArray(Predicate[]::new));
         };
-        Sort byId = Sort.by("id").descending();
-        Sort order = "views".equals(sort) ? Sort.by("viewCount").descending().and(byId) : byId;
-        var paging = PageRequest.of(Math.max(0, page), Math.min(Math.max(1, size), 50), order);
+        int pageSize = Math.min(Math.max(1, size), 50);
+        int pageNumber = Math.max(0, page);
         if (snapshot != null) {
-            var filters = new StoryFilters(keyword, categoryId, type, hasChapters, status, sort, paging.getPageSize());
+            var filters = new StoryFilters(keyword, cats, type, hasChapters, status, order, min, max, pageSize);
             if ("new".equals(snapshot)) {
-                var builder = entities.getCriteriaBuilder();
-                var query = builder.createQuery(Long.class);
-                var story = query.from(Story.class);
-                var byStoryId = builder.desc(story.get("id"));
-                query.select(story.get("id")).where(spec.toPredicate(story, query, builder));
-                if ("views".equals(sort)) query.orderBy(builder.desc(story.get("viewCount")), byStoryId);
-                else query.orderBy(byStoryId);
-                snapshot = browseSnapshots.save(filters, entities.createQuery(query)
-                        .setMaxResults(StoryBrowseSnapshots.MAX_IDS + 1).getResultList());
+                snapshot = browseSnapshots.save(filters, storyIds(spec, order, 0, StoryBrowseSnapshots.MAX_IDS + 1));
             }
-            var slice = browseSnapshots.page(snapshot, filters, paging.getOffset(), paging.getPageSize());
-            List<Story> pageStories = slice.ids().isEmpty() ? List.of()
-                    : inOrder(slice.ids(), stories.findAll(spec.and((story, query, builder) ->
-                            story.get("id").in(slice.ids()))), Story::getId);
-            loadStoryCategories(pageStories.stream().map(Story::getId).toList());
-            return new StoryPage(pageStories.stream().map(this::item).toList(), paging.getPageNumber(),
-                    paging.getPageSize(), slice.total(), pageCount(slice.total(), paging.getPageSize()), snapshot);
+            var slice = browseSnapshots.page(snapshot, filters, (long) pageNumber * pageSize, pageSize);
+            return storyPage(slice.ids(), spec, pageNumber, pageSize, slice.total(), snapshot);
         }
-        var result = stories.findAll(spec, paging);
-        loadStoryCategories(result.getContent().stream().map(Story::getId).toList());
-        return new StoryPage(result.getContent().stream().map(this::item).toList(),
-                result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages(), null);
+        var builder = entities.getCriteriaBuilder();
+        var countQuery = builder.createQuery(Long.class);
+        var root = countQuery.from(Story.class);
+        countQuery.select(builder.count(root)).where(spec.toPredicate(root, countQuery, builder));
+        long total = entities.createQuery(countQuery).getSingleResult();
+        int first = (int) Math.min((long) pageNumber * pageSize, Integer.MAX_VALUE);
+        List<Story> rows = storyRows(spec, order, first, pageSize);
+        loadStoryCategories(rows.stream().map(Story::getId).toList());
+        return new StoryPage(rows.stream().map(this::item).toList(), pageNumber, pageSize, total, pageCount(total, pageSize), null);
+    }
+
+    private List<Long> storyIds(Specification<Story> spec, String order, int first, int max) {
+        var builder = entities.getCriteriaBuilder();
+        var query = builder.createQuery(Long.class);
+        var story = query.from(Story.class);
+        query.select(story.get("id")).where(spec.toPredicate(story, query, builder)).orderBy(orders(builder, query, story, order));
+        return entities.createQuery(query).setFirstResult(first).setMaxResults(max).getResultList();
+    }
+
+    // Trang không dùng ảnh chụp: lấy thẳng truyện theo thứ tự, một truy vấn
+    private List<Story> storyRows(Specification<Story> spec, String order, int first, int max) {
+        var builder = entities.getCriteriaBuilder();
+        var query = builder.createQuery(Story.class);
+        var story = query.from(Story.class);
+        query.select(story).where(spec.toPredicate(story, query, builder)).orderBy(orders(builder, query, story, order));
+        return entities.createQuery(query).setFirstResult(first).setMaxResults(max).getResultList();
+    }
+
+    private static List<jakarta.persistence.criteria.Order> orders(jakarta.persistence.criteria.CriteriaBuilder builder,
+                                                                   jakarta.persistence.criteria.CriteriaQuery<?> query,
+                                                                   jakarta.persistence.criteria.Root<Story> story, String order) {
+        var byId = builder.desc(story.get("id"));
+        return switch (order) {
+            case "views" -> List.of(builder.desc(story.get("viewCount")), byId);
+            case "updated" -> List.of(builder.desc(story.get("updateAt")), byId);
+            case "rating" -> {
+                var avg = query.subquery(Double.class);
+                var r = avg.from(com.yomii_app.backend.entity.Rating.class);
+                avg.select(builder.avg(r.get("score"))).where(builder.equal(r.get("story"), story));
+                yield List.of(builder.desc(builder.coalesce(avg, 0.0)), byId);
+            }
+            default -> List.of(byId);
+        };
+    }
+
+    private StoryPage storyPage(List<Long> ids, Specification<Story> spec, int page, int size, long total, String snapshot) {
+        List<Story> pageStories = ids.isEmpty() ? List.of()
+                : inOrder(ids, stories.findAll(spec.and((story, query, builder) -> story.get("id").in(ids))), Story::getId);
+        loadStoryCategories(pageStories.stream().map(Story::getId).toList());
+        return new StoryPage(pageStories.stream().map(this::item).toList(), page, size, total,
+                pageCount(total, size), snapshot);
     }
 
     public record UpdateRow(Story story, Long number, java.time.LocalDateTime updated) {}
@@ -222,11 +284,11 @@ public class ReadingApiService {
         return rows.stream().map(r -> {
             boolean paid = com.yomii_app.backend.entity.Chapter.paidNow(r.number(), r.earlyAccess(), r.freeAt(), now);
             return new ChapterItem(r.id(), r.number(), r.title(), r.createdAt(),
-                    paid ? com.yomii_app.backend.entity.Chapter.UNLOCK_PRICE : null, paid ? r.freeAt() : null, paid && !opened.contains(r.id()));
+                    paid ? coinSettings.unlockPrice() : null, paid ? r.freeAt() : null, paid && !opened.contains(r.id()));
         }).toList();
     }
 
-    private java.util.Set<Long> unlockedChapterIds(String viewerId, Long storyId) {
+    public java.util.Set<Long> unlockedChapterIds(String viewerId, Long storyId) {
         return new java.util.HashSet<>(entities.createQuery("""
                 select u.chapter.id from ChapterUnlock u where u.user.id = :user and u.chapter.story.id = :story
                 """, Long.class).setParameter("user", viewerId).setParameter("story", storyId).getResultList());
@@ -270,7 +332,7 @@ public class ReadingApiService {
                 chapter.getChapterNumber(), chapter.getTitle(), novel && !locked ? chapter.getContent() : null, images,
                 index > 0 ? order.get(index - 1) : null,
                 index >= 0 && index < order.size() - 1 ? order.get(index + 1) : null,
-                locked, paid ? com.yomii_app.backend.entity.Chapter.UNLOCK_PRICE : null, paid ? chapter.getFreeAt() : null);
+                locked, paid ? coinSettings.unlockPrice() : null, paid ? chapter.getFreeAt() : null);
     }
 
     private PageImage pageImage(ChapterPage page) {
@@ -283,6 +345,12 @@ public class ReadingApiService {
     public void recordView(Long chapterId, String readerId) {
         Long storyId = chapters.findPublicStoryIdForChapter(chapterId)
                 .orElseThrow(() -> notFound("Không tìm thấy chương."));
+        // Nhiệm vụ đọc (GM12) và thống kê đọc (GM19); lỗi ghi thì không làm hỏng lượt xem
+        try {
+            missions.recordRead(readerId, chapterId, storyId, com.yomii_app.backend.payment.CheckInService.today());
+        } catch (RuntimeException ignored) {
+            // hai yêu cầu cùng lúc cho cùng chương: bản kia đã ghi
+        }
         var key = new StoryViewWindow.Key(readerId, storyId);
         Long reservedAt = viewWindow.reserve(key);
         if (reservedAt == null) return;
@@ -299,23 +367,36 @@ public class ReadingApiService {
     @jakarta.persistence.PersistenceContext
     private jakarta.persistence.EntityManager entities;
 
-    // name: họ tên người viết (trống thì dùng username). avatar: địa chỉ đầy đủ hoặc null.
-    // hidden = bình luận đã bị admin ẩn; chỉ người viết thấy (GA4)
+    // Giá mở khóa chỉnh trên admin (GA13)
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.yomii_app.backend.payment.CoinSettings coinSettings;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.yomii_app.backend.payment.MissionService missions;
+
+    // hidden = bình luận đang ẩn (admin ẩn hoặc chờ duyệt vì có từ cấm); chỉ người viết thấy (GA4, GA14)
+    // pending = đang chờ kiểm duyệt vì có từ cấm. parentId: bình luận được trả lời (GM15). likes/liked: lượt thích.
     public record ReaderComment(Long id, String username, String name, String avatar, String content,
-                                java.time.LocalDateTime createdAt, boolean hidden) {}
+                                java.time.LocalDateTime createdAt, boolean hidden, Long parentId, Long chapterId,
+                                int likes, boolean liked, long replies, boolean pending) {}
 
     public ReaderComment readerComment(com.yomii_app.backend.entity.Comment comment) {
         var user = comment.getUser();
         return readerComment(comment.getId(), user.getUsername(), user.getLastName(), user.getFirstName(),
-                user.getAvatarImage(), comment.getContent(), comment.getCreateAt(), !Boolean.TRUE.equals(comment.getStatus()));
+                user.getAvatarImage(), comment.getContent(), comment.getCreateAt(), !Boolean.TRUE.equals(comment.getStatus()),
+                comment.getParent() == null ? null : comment.getParent().getId(),
+                comment.getChapter() == null ? null : comment.getChapter().getId(), comment.getLikeCount(), false, 0,
+                Boolean.TRUE.equals(comment.getFlagged()));
     }
 
     private ReaderComment readerComment(Long id, String username, String lastName, String firstName, String avatar,
-                                        String content, java.time.LocalDateTime createdAt, boolean hidden) {
+                                        String content, java.time.LocalDateTime createdAt, boolean hidden, Long parentId,
+                                        Long chapterId, Integer likes, boolean liked, long replies, boolean pending) {
         String name = java.util.stream.Stream.of(lastName, firstName)
                 .filter(part -> part != null && !part.isBlank()).map(String::strip)
                 .collect(java.util.stream.Collectors.joining(" "));
-        return new ReaderComment(id, username, name.isEmpty() ? username : name, absolute(avatar), content, createdAt, hidden);
+        return new ReaderComment(id, username, name.isEmpty() ? username : name, absolute(avatar), content, createdAt, hidden,
+                parentId, chapterId, likes == null ? 0 : likes, liked, replies, pending);
     }
 
     // Mới nhất trước, chia trang để app tải thêm. size giới hạn 1–50.
@@ -324,20 +405,52 @@ public class ReadingApiService {
     }
 
     // viewerId: người đang xem; bình luận bị ẩn của chính họ vẫn hiện kèm hidden = true (GA4)
+    // Chỉ bình luận gốc của truyện; trả lời lấy riêng (GM15), bình luận chương ở cuối chương (GM20)
     public List<ReaderComment> recentComments(Long id, int page, int size, String viewerId) {
         visibleStory(id);
+        return comments("c.story.id = :id and c.chapter is null and c.parent is null", id, viewerId, page, size, false);
+    }
+
+    // GM20: bình luận cuối chương
+    public List<ReaderComment> chapterComments(Long chapterId, int page, int size, String viewerId) {
+        Chapter chapter = visibleChapter(chapterId);
+        visibleStory(chapter.getStory().getId());
+        return comments("c.chapter.id = :id and c.parent is null", chapterId, viewerId, page, size, false);
+    }
+
+    // GM15: trả lời của một bình luận, cũ trước
+    public List<ReaderComment> replies(Long commentId, int page, int size, String viewerId) {
+        var parent = entities.find(com.yomii_app.backend.entity.Comment.class, commentId);
+        if (parent == null || parent.getDeletedAt() != null || parent.getStory() == null) throw notFound("Không tìm thấy bình luận.");
+        visibleStory(parent.getStory().getId());
+        return comments("c.parent.id = :id", commentId, viewerId, page, size, true);
+    }
+
+    private List<ReaderComment> comments(String where, Long id, String viewerId, int page, int size, boolean oldestFirst) {
         int limit = Math.clamp(size, 1, 50);
         int first = (int) Math.min((long) Math.max(page, 0) * limit, Integer.MAX_VALUE);
-        return entities.createQuery("""
-                select c.id, u.username, u.lastName, u.firstName, u.avatarImage, c.content, c.createAt, c.status
+        String viewer = viewerId == null ? "" : viewerId;
+        List<Object[]> rows = entities.createQuery("""
+                select c.id, u.username, u.lastName, u.firstName, u.avatarImage, c.content, c.createAt, c.status,
+                       c.parent.id, c.chapter.id, c.likeCount, c.flagged,
+                       (select count(r) from Comment r join r.user ru where r.parent = c and r.deletedAt is null
+                          and ru.deletedAt is null and (r.status = true or ru.id = :viewer))
                 from Comment c join c.user u
-                where c.story.id = :id and c.deletedAt is null and u.deletedAt is null
+                where %s and c.deletedAt is null and u.deletedAt is null
                   and (c.status = true or u.id = :viewer)
-                order by c.createAt desc, c.id desc
-                """, Object[].class).setParameter("id", id).setParameter("viewer", viewerId == null ? "" : viewerId)
-                .setFirstResult(first).setMaxResults(limit).getResultList().stream()
+                order by c.createAt %s, c.id %s
+                """.formatted(where, oldestFirst ? "asc" : "desc", oldestFirst ? "asc" : "desc"), Object[].class)
+                .setParameter("id", id).setParameter("viewer", viewer)
+                .setFirstResult(first).setMaxResults(limit).getResultList();
+        java.util.Set<Long> liked = rows.isEmpty() || viewerId == null ? java.util.Set.of()
+                : new java.util.HashSet<>(entities.createQuery("""
+                        select l.comment.id from CommentLike l where l.userId = :viewer and l.comment.id in :ids""", Long.class)
+                .setParameter("viewer", viewerId).setParameter("ids", rows.stream().map(r -> (Long) r[0]).toList())
+                .getResultList());
+        return rows.stream()
                 .map(r -> readerComment((Long) r[0], (String) r[1], (String) r[2], (String) r[3], (String) r[4],
-                        (String) r[5], (java.time.LocalDateTime) r[6], !Boolean.TRUE.equals(r[7])))
+                        (String) r[5], (java.time.LocalDateTime) r[6], !Boolean.TRUE.equals(r[7]), (Long) r[8], (Long) r[9],
+                        (Integer) r[10], liked.contains((Long) r[0]), (Long) r[12], Boolean.TRUE.equals(r[11])))
                 .toList();
     }
 

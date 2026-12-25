@@ -9,9 +9,11 @@ import { useLoad } from '../hooks/useLoad';
 import { useHistoryKey } from '../hooks/useHistory';
 import { useReadChapters } from '../hooks/useReadChapters';
 import { findChapters } from '../services/readChapters';
-import { useNarration, loadMarked, loadReader } from '../hooks/useNarration';
+import { useNarration, loadMarked, loadReader, syncBookmarks } from '../hooks/useNarration';
+import { useAuth } from '../hooks/useAuth';
 import { sentences } from '../services/narration';
 import Status from './Status';
+import ChapterComments from './ChapterComments';
 import AudioPanel, { Action, speed } from './reader/AudioPanel';
 import ReaderContent from './reader/ReaderContent';
 import ReaderSettings from './reader/ReaderSettings';
@@ -62,6 +64,11 @@ function Reader({ initial, chapter, scrollProps, go }) {
   const { state, session, player, voices, canListen } = useNarration(rows, initial);
   const { top, bottom } = useSafeAreaInsets();
   const [menu, setMenu] = useState(null);
+  // GM20: bảng bình luận của chương
+  const [talk, setTalk] = useState(false);
+  const { authed } = useAuth();
+  // GM17: đổi dấu trang thì đẩy lên server (đợi lưu trên máy xong)
+  const syncMarks = () => setTimeout(() => syncBookmarks(initial.userId, authed), 300);
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const { height } = useWindowDimensions();
@@ -153,10 +160,11 @@ function Reader({ initial, chapter, scrollProps, go }) {
       {open ? <AudioPanel {...{ theme, state, player, rows, bottom, compact, collapse, toggle, close }} menu={setMenu} />
         : <View style={[row, { paddingHorizontal: 16, paddingBottom: Math.max(bottom, 8),
           paddingTop: 5, borderTopWidth: 1, borderColor: theme.line }]}>
-          {[[chapter.previousChapterId, '‹ Chương trước'], ['list', 'Mục lục'], [chapter.nextChapterId, 'Chương sau ›']].map(([id, label]) => (
+          {[[chapter.previousChapterId, '‹ Trước'], ['list', 'Mục lục'], ['comments', 'Bình luận'], [chapter.nextChapterId, 'Sau ›']].map(([id, label]) => (
             <Pressable key={label} accessibilityRole="button" disabled={!id}
+              accessibilityLabel={id === 'comments' ? 'Bình luận chương' : label === '‹ Trước' ? 'Chương trước' : label === 'Sau ›' ? 'Chương sau' : label}
               style={{ minHeight: 48, justifyContent: 'center', opacity: id ? 1 : 0.35 }}
-              onPress={() => id === 'list' ? setMenu('chapters') : change(id)}>
+              onPress={() => id === 'list' ? setMenu('chapters') : id === 'comments' ? setTalk(true) : change(id)}>
               <Text style={{ fontSize: 14, fontWeight: '700', color: theme.accent }}>{label}</Text>
             </Pressable>
           ))}
@@ -169,6 +177,7 @@ function Reader({ initial, chapter, scrollProps, go }) {
           <Text style={{ color: theme.paper, fontWeight: '700', fontSize: 15 }}>{toast.text}</Text>
         </View>
       </View>}
+      {chapter.storyId ? <ChapterComments chapter={chapter} visible={talk} onClose={() => setTalk(false)} /> : null}
       <Options {...{ menu, theme, bottom }} dismiss={() => { setMenu(null); setQuery(''); }} choices={choices()}
         header={menu === 'chapters' && searchable ? (
           <View style={[row, { gap: 8, marginBottom: 8, paddingHorizontal: 14, borderRadius: 14, backgroundColor: theme.sheet }]}>
@@ -191,7 +200,8 @@ function Reader({ initial, chapter, scrollProps, go }) {
           <View style={[row, { gap: 10 }]}>
             {marked && <Pressable accessibilityRole="button" style={{ flex: 1, minHeight: 48, borderRadius: 24, borderWidth: 1.5,
               borderColor: theme.accent, alignItems: 'center', justifyContent: 'center' }} onPress={() => {
-                session.customize({ marked: false, note: '', markY: null, markedAt: null });
+                session.customize({ marked: false, note: '', markY: null, markedAt: null, changedAt: Date.now() });
+                syncMarks();
                 setMarked(false); setMenu(null);
                 setToast({ text: 'Đã bỏ dấu trang', icon: 'bookmark-outline' });
               }}>
@@ -200,8 +210,9 @@ function Reader({ initial, chapter, scrollProps, go }) {
             <Pressable accessibilityRole="button" style={{ flex: 1, minHeight: 48, borderRadius: 24, backgroundColor: theme.accent,
               alignItems: 'center', justifyContent: 'center' }} onPress={() => {
                 session.customize({ marked: true, note: note.trim(), markY: marked && session.markY != null ? session.markY : session.y,
-                  markedAt: Date.now(), label: { story: title.data?.story.title || null,
+                  markedAt: Date.now(), changedAt: Date.now(), label: { story: title.data?.story.title || null,
                     chapter: downloadLabel(chapter) } });
+                syncMarks();
                 setMarked(true); setMenu(null);
                 setToast({ text: marked ? 'Đã lưu ghi chú' : 'Đã thêm dấu trang', icon: 'bookmark' });
               }}>
