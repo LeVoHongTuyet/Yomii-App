@@ -2,11 +2,7 @@ package com.yomii_app.backend.api;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
 import com.yomii_app.backend.entity.Chapter;
-import com.yomii_app.backend.entity.Comment;
 import com.yomii_app.backend.entity.Favorite;
 import com.yomii_app.backend.entity.ReadingHistory;
 import com.yomii_app.backend.entity.Story;
@@ -14,9 +10,7 @@ import com.yomii_app.backend.entity.User;
 import com.yomii_app.backend.repository.ChapterRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.security.core.Authentication;
@@ -60,26 +54,6 @@ public class ProfileActivityController {
         this.reading = reading;
         this.entities = entities;
         this.chapters = chapters;
-    }
-
-    public record NewComment(
-            @NotBlank(message = "Vui lòng nhập nội dung bình luận.")
-            @Size(max = 255, message = "Bình luận tối đa 255 ký tự.") String content) {}
-
-    @PostMapping("/api/v1/stories/{storyId}/comments")
-    @ResponseStatus(HttpStatus.CREATED)
-    @Transactional
-    public ReadingApiService.ReaderComment createComment(Authentication authentication, @PathVariable Long storyId,
-                                                          @Valid @RequestBody NewComment request) {
-        var user = activeUser(authentication, LockModeType.NONE);
-        var story = reading.visibleStory(storyId);
-        var comment = new Comment();
-        comment.setUser(user);
-        comment.setStory(story);
-        comment.setContent(request.content().strip());
-        comment.setStatus(true);
-        entities.persist(comment);
-        return new ReadingApiService.ReaderComment(comment.getId(), user.getUsername(), comment.getContent());
     }
 
     @PutMapping("/api/v1/profile/reading-history/{chapterId}")

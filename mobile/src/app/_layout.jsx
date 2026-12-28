@@ -1,27 +1,44 @@
 import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 
 import { AuthProvider } from '../hooks/useAuth';
+import { ThemeProvider, useTheme } from '../hooks/useTheme';
 import '../global.css';
 
 export default function Layout() {
   return (
-    <AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <AppStack />
+      </AuthProvider>
+    </ThemeProvider>
+  );
+}
+
+function AppStack() {
+  const t = useTheme();
+  return (
+    <>
+      <StatusBar style={t.dark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
           headerBackButtonDisplayMode: 'minimal',
           gestureEnabled: true,
           fullScreenGestureEnabled: true,
-          headerTintColor: '#7c16e0',
-          statusBarStyle: 'dark',
-          contentStyle: { backgroundColor: '#f6f7fb' },
+          headerTintColor: t.fg('#7c16e0'),
+          headerStyle: { backgroundColor: t.bg('#ffffff') },
+          headerTitleStyle: { color: t.fg('#18131b') },
+          contentStyle: { backgroundColor: t.bg('#f6f7fb') },
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="quick-search" options={{ headerShown: false, animation: 'none' }} />
         <Stack.Screen name="category/[id]" options={{ title: 'Thể loại', animation: 'none' }} />
-        <Stack.Screen name="login" options={{ title: 'Đăng nhập', headerShown: false, statusBarStyle: 'light' }} />
-        <Stack.Screen name="register" options={{ title: 'Đăng ký', headerShown: false, statusBarStyle: 'light' }} />
+        <Stack.Screen name="login" options={{ title: 'Đăng nhập', headerShown: false }} />
+        <Stack.Screen name="register" options={{ title: 'Đăng ký', headerShown: false }} />
+        <Stack.Screen name="forgot-password" options={{ title: 'Quên mật khẩu', headerShown: false }} />
         <Stack.Screen name="story/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="comments/[id]" options={{ title: 'Bình luận', contentStyle: { backgroundColor: t.bg('#fffcf8') } }} />
         <Stack.Screen
           name="chapter/[id]"
           options={({ route }) => {
@@ -31,11 +48,11 @@ export default function Layout() {
               title: 'Đọc truyện',
               headerShown: comic,
               animation: comic ? 'default' : 'none',
-              contentStyle: { backgroundColor: comic ? '#f6f7fb' : '#fff9f5' },
+              contentStyle: { backgroundColor: t.bg(comic ? '#f6f7fb' : '#fff9f5') },
             };
           }}
         />
       </Stack>
-    </AuthProvider>
+    </>
   );
 }

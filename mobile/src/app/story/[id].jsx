@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Image, Pressable, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -164,9 +165,7 @@ function StoryPage({ detail, chapters }) {
         })}
       </View>
     );
-    // Thu gọn bình luận từ cuối danh sách thì cuộn về đầu mục bình luận, ngay dưới thanh tab.
-    if (item === 'details') return <Details story={story} description={description} width={width}
-      onCollapse={y => list.current?.scrollToOffset({ offset: headerHeight.current + y, animated: true })} />;
+    if (item === 'details') return <Details story={story} description={description} width={width} />;
     if (item === 'empty') return <Text style={{ color: ink, padding: 20 }}>Chưa có chương nào.</Text>;
     const selected = item.id === current?.id;
     const flagged = marked.has(String(item.id));
@@ -185,7 +184,7 @@ function StoryPage({ detail, chapters }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: paper }}>
-      <Stack.Screen options={{ statusBarStyle: compact ? 'dark' : 'light' }} />
+      <StatusBar style={compact ? 'dark' : 'light'} />
       <Animated.View pointerEvents="none" style={{
         position: 'absolute', top: 0, width: '100%', height: backdropHeight,
         backgroundColor: '#43215c', transform: [{ translateY }, { scale }],

@@ -1,4 +1,4 @@
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from '../services/storage';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
@@ -137,8 +137,24 @@ export function AuthProvider({ children }) {
     return withToken((t) => api.setFavorite(t, id, enabled));
   }
 
-  function postComment(id, content) {
-    return withToken((t) => api.postComment(t, id, content));
+  // Đọc bình luận không cần đăng nhập; có token thì server đánh dấu thêm bình luận của mình, đã thích
+  const getComments = useCallback((id, options) => api.getComments(id, { ...options, token }), [token]);
+  const getReplies = useCallback((commentId) => api.getReplies(commentId, token), [token]);
+
+  function postComment(id, content, parentId) {
+    return withToken((t) => api.postComment(t, id, content, parentId));
+  }
+
+  function deleteComment(commentId) {
+    return withToken((t) => api.deleteComment(t, commentId));
+  }
+
+  function likeComment(commentId, enabled) {
+    return withToken((t) => api.likeComment(t, commentId, enabled));
+  }
+
+  function reportComment(commentId, reason) {
+    return withToken((t) => api.reportComment(t, commentId, reason));
   }
 
   async function login(username, password) {
@@ -176,7 +192,8 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider
       value={{ user, ready, sessionError, retrySession, login, register, logout, updateProfile, setProfileImage, changePassword, getActivity,
-        setFavorite, recordChapterView, postComment, exchangeLibrary, clearServerVisits }}
+        setFavorite, recordChapterView, getComments, getReplies, postComment, deleteComment, likeComment, reportComment,
+        exchangeLibrary, clearServerVisits }}
     >
       {children}
     </AuthContext.Provider>

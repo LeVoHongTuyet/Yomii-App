@@ -18,7 +18,11 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import org.springframework.web.util.ServletRequestPathUtils;
 
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
 import java.io.IOException;
+import java.util.List;
 
 // /api/** dùng token, không dùng phiên đăng nhập của trang quản trị
 @Configuration
@@ -56,12 +60,15 @@ public class ApiSecurityConfig {
         };
         return http
                 .securityMatcher("/api/**")
+                // Cho bản web của app (Expo chạy ở localhost:8081...) gọi được API
+                .cors(cors -> cors.configurationSource(apiCors()))
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login",
+                                "/api/v1/auth/password-reset", "/api/v1/auth/password-reset/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/categories", "/api/v1/stories",
-                                "/api/v1/stories/**", "/api/v1/chapters/**").permitAll()
+                                "/api/v1/stories/**", "/api/v1/chapters/**", "/api/v1/comments/*/replies").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(server -> server
                         .authenticationEntryPoint(unauthorized)
@@ -74,5 +81,17 @@ public class ApiSecurityConfig {
         response.setStatus(status);
         response.setContentType("application/json;charset=UTF-8");
         response.getWriter().write("{\"message\":\"" + message + "\"}");
+    }
+
+    // Token gửi qua header Authorization, không dùng cookie, nên không cần allowCredentials
+    private UrlBasedCorsConfigurationSource apiCors() {
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowedOriginPatterns(List.of("http://localhost:[*]", "http://127.0.0.1:[*]",
+                "http://192.168.*.*:[*]", "http://172.*.*.*:[*]", "http://10.*.*.*:[*]"));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", config);
+        return source;
     }
 }

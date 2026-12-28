@@ -6,18 +6,21 @@ import { getChapters, getStory } from '../data/api';
 import { useLoad } from '../hooks/useLoad';
 import { readingProgress } from '../services/library';
 import Status from './Status';
+import { useTheme } from '../hooks/useTheme';
 
 export function Cover({ story, style }) {
+  const tm = useTheme();
   return story.coverImage ? (
     <Image source={{ uri: story.coverImage }} style={style} />
   ) : (
-    <View style={[style, { backgroundColor: '#dfc5fa', justifyContent: 'center', alignItems: 'center' }]}>
-      <Ionicons name="book-outline" size={32} color="#8101bb" />
+    <View style={[style, { backgroundColor: tm.bg('#dfc5fa'), justifyContent: 'center', alignItems: 'center' }]}>
+      <Ionicons name="book-outline" size={32} color={tm.fg('#8101bb')} />
     </View>
   );
 }
 
 export default function ReadingRow({ entry, suggestion, onUnavailable }) {
+  const tm = useTheme();
   const storyId = entry?.storyId;
   const fetcher = useCallback(
     async () => {
@@ -59,7 +62,7 @@ export default function ReadingRow({ entry, suggestion, onUnavailable }) {
         padding: 10,
         gap: 12,
         borderRadius: 18,
-        backgroundColor: '#f2e6ff',
+        backgroundColor: tm.bg('#f2e6ff'),
       }}
     >
       <Cover story={story} style={{ width: 88, height: 88, borderRadius: 13 }} />
@@ -67,17 +70,17 @@ export default function ReadingRow({ entry, suggestion, onUnavailable }) {
         <Text numberOfLines={2} style={{ fontSize: 18, fontWeight: '800' }}>
           {story.title}
         </Text>
-        <Text numberOfLines={1} style={{ color: '#675d71' }}>
+        <Text numberOfLines={1} style={{ color: tm.fg('#675d71') }}>
           {subtitle}
         </Text>
         {chapter ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <View style={{ flex: 1, height: 7, borderRadius: 4, backgroundColor: '#ddc7f3' }}>
+            <View style={{ flex: 1, height: 7, borderRadius: 4, backgroundColor: tm.bg('#ddc7f3') }}>
               <View
-                style={{ height: 7, borderRadius: 4, backgroundColor: '#9100cb', width: progress + '%' }}
+                style={{ height: 7, borderRadius: 4, backgroundColor: tm.bg('#9100cb'), width: progress + '%' }}
               />
             </View>
-            <Text accessibilityLabel={`Đã đọc ${progress}%`} style={{ color: '#7900ac', fontWeight: '700' }}>
+            <Text accessibilityLabel={`Đã đọc ${progress}%`} style={{ color: tm.fg('#7900ac'), fontWeight: '700' }}>
               {progress}%
             </Text>
           </View>

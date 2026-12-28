@@ -6,6 +6,7 @@ import { Categories, Healing, Rank } from '../../components/HomeExtras';
 import HomeShelves, { Pick, pickPageSize, suggestions, UpdateRow, useMinute } from '../../components/HomeShelves';
 import StoryTypes from '../../components/StoryTypes';
 import { getCategories } from '../../data/api';
+import { bannerStories } from '../../services/featured';
 import { useLoad } from '../../hooks/useLoad';
 import {
   ActivityIndicator,
@@ -19,9 +20,12 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import BookCover, { BookCaption } from '../../components/BookCover';
 import ReadingRow, { Cover } from '../../components/ReadingRow';
 import { useStories } from '../../hooks/useStories';
 import { useHistory } from '../../hooks/useHistory';
+import { useTabBarSpace } from '../../components/FloatingTabBar';
+import { useTheme, useThemed } from '../../hooks/useTheme';
 
 const purple = '#9000ca';
 function openCategory({ id, name }, type = '') {
@@ -30,12 +34,15 @@ function openCategory({ id, name }, type = '') {
 const open = (story) => router.push('/story/' + story.id);
 
 function Heading({ title, action, onPress }) {
+  const tm = useTheme();
+  const s = useThemed(sBase);
   return (
-    <View style={[s.row, { minHeight: 48, marginVertical: 4, paddingHorizontal: 4 }]}>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1, fontSize: 22, fontWeight: '900' }}>{title}</Text>
+    <View style={[s.row, { minHeight: 48, marginTop: 14, marginBottom: 2 }]}>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1, fontSize: 20, fontWeight: '900', color: tm.fg('#2d0f45') }}>{title}</Text>
       {action ? (
-        <Pressable accessibilityRole="button" onPress={onPress} style={{ minHeight: 48, justifyContent: 'center' }}>
-          <Text style={{ color: purple, fontWeight: '700' }}>{action}</Text>
+        <Pressable accessibilityRole="button" onPress={onPress} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center' }}>
+          <Text style={{ color: tm.fg(purple), fontWeight: '800', fontSize: 14 }}>{action}</Text>
+          <Ionicons name="chevron-forward" size={16} color={tm.fg(purple)} />
         </Pressable>
       ) : null}
     </View>
@@ -43,6 +50,8 @@ function Heading({ title, action, onPress }) {
 }
 
 function Featured({ stories, width }) {
+  const tm = useTheme();
+  const s = useThemed(sBase);
   const [page, setPage] = useState(0);
   const slider = useRef(null);
   const [dragging, setDragging] = useState(false);
@@ -78,34 +87,37 @@ function Featured({ stories, width }) {
               height: Math.max(194, width * 0.51),
               borderRadius: 20,
               overflow: 'hidden',
-              backgroundColor: '#38165b',
+              backgroundColor: tm.bg('#38165b'),
             }}
           >
-            <Cover story={story} style={{ position: 'absolute', right: 0, width: '73%', height: '100%' }} />
+            {/* Nền là chính ảnh bìa làm mờ, để mép ảnh liền với khung thay vì nền tím trơn */}
+            <Image source={{ uri: story.coverImage }} blurRadius={18} style={StyleSheet.absoluteFill} />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: tm.bg('#2a0d47aa') }]} />
+            <Cover story={story} style={{ position: 'absolute', right: 0, width: '68%', height: '100%' }} />
             <LinearGradient
-              colors={['#230b3f', '#361350f5', '#34144444', 'transparent']}
+              colors={['#230b3f', '#361350f5', '#34144444', 'transparent'].map(tm.grad)}
               locations={[0, 0.28, 0.72, 1]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={{ flex: 1, padding: 18, justifyContent: 'center', alignItems: 'flex-start', gap: 10 }}
             >
-              <Text style={{ color: 'white', fontWeight: '800', fontSize: 12 }}>TRUYỆN NỔI BẬT</Text>
+              <Text style={{ color: tm.fg('white'), fontWeight: '800', fontSize: 12 }}>TRUYỆN NỔI BẬT</Text>
               <Text
                 numberOfLines={3}
                 adjustsFontSizeToFit
                 minimumFontScale={0.65}
-                style={{ color: 'white', fontWeight: '900', fontSize: 28, lineHeight: 32, width: '64%' }}
+                style={{ color: tm.fg('white'), fontWeight: '900', fontSize: 28, lineHeight: 32, width: '64%' }}
               >
                 {story.title}
               </Text>
               <LinearGradient
-                colors={['#bb39e9', '#8200be']}
+                colors={['#bb39e9', '#8200be'].map(tm.grad)}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={[s.row, { paddingVertical: 8, paddingHorizontal: 16, borderRadius: 22, gap: 5 }]}
               >
-                <Ionicons name="play" size={15} color="white" />
-                <Text style={{ color: 'white', fontWeight: '800', fontSize: 15 }}>Đọc ngay</Text>
+                <Ionicons name="play" size={15} color={tm.fg('white')} />
+                <Text style={{ color: tm.fg('white'), fontWeight: '800', fontSize: 15 }}>Đọc ngay</Text>
               </LinearGradient>
             </LinearGradient>
           </Pressable>
@@ -115,7 +127,7 @@ function Featured({ stories, width }) {
         {stories.map((story, i) => (
           <View
             key={story.id}
-            style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: i === page ? purple : '#e5cff7' }}
+            style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: i === page ? purple : tm.bg('#e5cff7') }}
           />
         ))}
       </View>
@@ -124,6 +136,9 @@ function Featured({ stories, width }) {
 }
 
 export default function Home() {
+  const tm = useTheme();
+  const s = useThemed(sBase);
+  const tabSpace = useTabBarSpace();
   const { data: categories, error: categoriesError, reload } = useLoad(getCategories);
   const soul = categories?.find((c) => c.slug === 'tam-hon');
   const [type, setType] = useState('');
@@ -150,7 +165,7 @@ export default function Home() {
   const { history, hideUnavailable } = useHistory();
   const picks = suggestions(popular.stories, history, updates.stories);
   const recent = history.find((row) => !type || row.type === type);
-  const featured = stories.slice(3, 6);
+  const featured = bannerStories(popular.stories);
   const show = (name) => {
     setSection(name);
     setExpanded(!!name);
@@ -163,11 +178,11 @@ export default function Home() {
   };
   const toggleLatest = () => show(latest ? '' : 'updates');
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: '#fffcf8' }}>
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: tm.bg('#fffcf8') }}>
       <FlatList
         key={type + section}
         style={{ width, alignSelf: 'center' }}
-        contentContainerStyle={{ paddingBottom: 20 }}
+        contentContainerStyle={{ paddingBottom: tabSpace }}
         showsVerticalScrollIndicator={false}
         data={section === 'picks' ? picks : expanded ? stories : stories.slice(0, 3)}
         numColumns={latest ? 1 : 3}
@@ -203,7 +218,7 @@ export default function Home() {
                 >
                   <Ionicons
                     name={latest ? 'sparkles' : 'sparkles-outline'}
-                    color={latest ? purple : 'black'}
+                    color={latest ? purple : tm.fg('black')}
                     size={26}
                   />
                 </Pressable>
@@ -212,14 +227,14 @@ export default function Home() {
             <StoryTypes type={type} setType={setType} />
             {error ? (
               <Pressable accessibilityRole="button" onPress={refresh} style={{ minHeight: 48, justifyContent: 'center' }}>
-                <Text style={{ color: '#ad2031', padding: 14 }}>{error} Chạm để thử lại.</Text>
+                <Text style={{ color: tm.fg('#ad2031'), padding: 14 }}>{error} Chạm để thử lại.</Text>
               </Pressable>
             ) : null}
-            {!section && stories.length > 0 ? (
+            {!section && featured.length > 0 ? (
               <Featured
-                key={width + ':' + stories[0].id}
+                key={width + ':' + featured.map((story) => story.id).join(',')}
                 width={width}
-                stories={featured.length ? featured : stories.slice(0, 3)}
+                stories={featured}
               />
             ) : null}
             {!section ? <Categories categories={categories} error={categoriesError}
@@ -255,16 +270,17 @@ export default function Home() {
         ) : section === 'picks' ? (
           <Pick item={item} width={(width - 16) / 3} open={open} />
         ) : (
-          <Pressable accessibilityRole="button" onPress={() => open(item)} style={{ width: (width - 16) / 3, marginBottom: 16 }}>
-            <Cover
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={item.title}
+            onPress={() => open(item)}
+            style={{ width: (width - 16) / 3, marginBottom: 14 }}
+          >
+            <BookCover
               story={item}
-              style={{ width: '100%', aspectRatio: 0.82, borderRadius: 12, backgroundColor: '#efe6f6' }}
+              badge={index < 3 ? <Rank index={index} style={{ top: 2, left: -4 }} /> : null}
             />
-            {!latest && index < 3 ? <Rank index={index} /> : null}
-            <Text numberOfLines={2} style={{ marginTop: 6, fontWeight: '800', fontSize: 15 }}>
-              {item.title}
-            </Text>
-            <Text style={{ color: '#6b626e', fontSize: 12, marginTop: 3 }}>{item.viewCount} lượt xem</Text>
+            <BookCaption title={item.title} meta={item.viewCount + ' lượt xem'} icon="eye-outline" />
           </Pressable>
         )}
         ListEmptyComponent={
@@ -275,7 +291,7 @@ export default function Home() {
         ListFooterComponent={
           // Đang làm mới thì đã có vòng quay phía trên, giữ nguyên nội dung bên dưới
           loading && !refreshing ? (
-            <ActivityIndicator color={purple} />
+            <ActivityIndicator color={tm.fg(purple)} />
           ) : !expanded ? (
             <>
               {!!stories.length && <HomeShelves {...{ picks, updates, width, open, show, now }} />}
@@ -290,7 +306,7 @@ export default function Home() {
     </SafeAreaView>
   );
 }
-const s = StyleSheet.create({
+const sBase = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   icon: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
 });

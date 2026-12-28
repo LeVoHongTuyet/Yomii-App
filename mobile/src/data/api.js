@@ -1,11 +1,33 @@
+import Constants from 'expo-constants';
 import { File } from 'expo-file-system';
 import { PermissionsAndroid, Platform } from 'react-native';
 
 import { parseResponse } from '../services/apiResponse';
 
 // Máy ảo Android gọi máy tính qua 10.0.2.2 (không dùng localhost)
-const BASE_URL =
-  process.env.EXPO_PUBLIC_API_URL || 'http://10.0.2.2:8080/yomiiapp/api/v1';
+const ENV_URL = process.env.EXPO_PUBLIC_API_URL || 'http://10.0.2.2:8080/yomiiapp/api/v1';
+
+// Lúc dev, backend chạy cùng máy với Expo. Lấy IP máy tính mà Expo đang dùng
+// (iPhone/Android thật tải JS từ IP này) để khỏi phải sửa .env mỗi lần đổi Wi-Fi.
+// Web thì gọi theo host đang mở trang (localhost...).
+function devHost() {
+  if (Platform.OS === 'web') return globalThis.location?.hostname || 'localhost';
+  if (!__DEV__) return null;
+  const host = Constants.expoConfig?.hostUri?.split(':')[0];
+  // Chế độ tunnel (*.exp.direct) không trỏ về máy tính nên bỏ qua, dùng .env
+  if (!host || host.endsWith('.exp.direct')) return null;
+  return host;
+}
+
+function apiUrl() {
+  const host = devHost();
+  if (!host) return ENV_URL;
+  const url = new URL(ENV_URL);
+  url.hostname = host;
+  return url.toString().replace(/\/$/, '');
+}
+
+const BASE_URL = apiUrl();
 
 // Android 17 trở lên phải xin quyền mới gọi được máy trong mạng nội bộ
 let permission;
@@ -93,12 +115,28 @@ export const login = (username, password) =>
 
 export const register = (account) => request('/auth/register', { method: 'POST', body: account });
 
+// Quên mật khẩu: gửi mã về email -> đổi mã lấy resetToken -> đặt mật khẩu mới
+export const requestPasswordReset = (email) =>
+  request('/auth/password-reset', { method: 'POST', body: { email } });
+export const verifyPasswordReset = (email, code) =>
+  request('/auth/password-reset/verify', { method: 'POST', body: { email, code } });
+export const confirmPasswordReset = (resetToken, password) =>
+  request('/auth/password-reset/confirm', { method: 'POST', body: { resetToken, password } });
+
 export const getProfile = (token) => request('/profile', { token });
-// Mới nhất trước; page bắt đầu từ 0.
-export const getComments = (id, page = 0, size = 10) =>
-  request(`/stories/${id}/comments?page=${page}&size=${size}`);
-export const postComment = (token, id, content) =>
-  request(`/stories/${id}/comments`, { method: 'POST', token, body: { content } });
+// sort: 'all' (theo thứ tự đăng), 'top' (nhiều lượt thích), 'new' (mới nhất); page bắt đầu từ 0.
+// Gửi kèm token (nếu có) để server biết bình luận nào của mình, mình đã thích bình luận nào.
+export const getComments = (id, { sort = 'all', page = 0, size = 10, token } = {}) =>
+  request(`/stories/${id}/comments?sort=${sort}&page=${page}&size=${size}`, { token });
+export const getReplies = (commentId, token) => request(`/comments/${commentId}/replies`, { token });
+export const postComment = (token, id, content, parentId) =>
+  request(`/stories/${id}/comments`, { method: 'POST', token, body: { content, parentId: parentId ?? null } });
+export const deleteComment = (token, commentId) =>
+  request(`/comments/${commentId}`, { method: 'DELETE', token });
+export const likeComment = (token, commentId, enabled) =>
+  request(`/comments/${commentId}/like?enabled=${enabled}`, { method: 'PUT', token });
+export const reportComment = (token, commentId, reason) =>
+  request(`/comments/${commentId}/report`, { method: 'POST', token, body: { reason } });
 export const getLibraryHistory = (token) => request('/profile/library', { token });
 export const syncLibraryHistory = (token, changes) =>
   request('/profile/library', { method: 'PUT', token, body: changes });
@@ -119,9 +157,15 @@ export const getCategories = () => request('/categories');
 
 // kind: 'avatar' hoặc 'cover'. image.uri là đường dẫn file ảnh trên máy.
 // fetch của Expo không nhận kiểu { uri, name, type } cũ của React Native, phải gửi File của expo-file-system.
-export function uploadProfileImage(token, kind, image) {
+// Trên web, image.uri là blob:/data: URL nên đọc thành Blob rồi gửi như file bình thường.
+export async function uploadProfileImage(token, kind, image) {
   const body = new FormData();
-  body.append('image', new File(image.uri));
+  if (Platform.OS === 'web') {
+    const blob = await (await fetch(image.uri)).blob();
+    body.append('image', blob, image.fileName || `${kind}.jpg`);
+  } else {
+    body.append('image', new File(image.uri));
+  }
   return request(`/profile/${kind}`, { method: 'POST', body, token });
 }
 

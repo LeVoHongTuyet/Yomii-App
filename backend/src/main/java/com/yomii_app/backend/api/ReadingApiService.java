@@ -52,7 +52,14 @@ public class ReadingApiService {
     }
 
     public List<CategoryItem> categories() {
-        return categories.findByDeletedAtIsNullAndStatusTrueOrderByNameAsc().stream().map(this::item).toList();
+        var counts = new HashMap<Long, Long>();
+        entities.createQuery("""
+                select c.id, count(distinct s.id) from Story s join s.categories c
+                where s.deletedAt is null and s.isPublished = true group by c.id
+                """, Object[].class).getResultList().forEach(row -> counts.put((Long) row[0], (Long) row[1]));
+        return categories.findByDeletedAtIsNullAndStatusTrueOrderByNameAsc().stream()
+                .map(c -> new CategoryItem(c.getId(), c.getName(), c.getSlug(), c.getDescription(),
+                        counts.getOrDefault(c.getId(), 0L))).toList();
     }
 
     private record StoryFilters(String keyword, Long categoryId, String type, Boolean hasChapters,
@@ -257,21 +264,6 @@ public class ReadingApiService {
     @jakarta.persistence.PersistenceContext
     private jakarta.persistence.EntityManager entities;
 
-    public record ReaderComment(Long id, String username, String content) {}
-
-    // Mới nhất trước, chia trang để app tải thêm. size giới hạn 1–50.
-    public List<ReaderComment> recentComments(Long id, int page, int size) {
-        visibleStory(id);
-        int limit = Math.clamp(size, 1, 50);
-        int first = (int) Math.min((long) Math.max(page, 0) * limit, Integer.MAX_VALUE);
-        return entities.createQuery("""
-                select c.id, u.username, c.content from Comment c join c.user u
-                where c.story.id = :id and c.deletedAt is null and c.status = true and u.deletedAt is null
-                order by c.createAt desc, c.id desc
-                """, ReaderComment.class).setParameter("id", id)
-                .setFirstResult(first).setMaxResults(limit).getResultList();
-    }
-
     public Story visibleStory(Long id) {
         return stories.findById(id)
                 .filter(s -> s.getDeletedAt() == null && Boolean.TRUE.equals(s.getPublished()))
@@ -284,7 +276,7 @@ public class ReadingApiService {
     }
 
     private CategoryItem item(Category category) {
-        return new CategoryItem(category.getId(), category.getName(), category.getSlug(), category.getDescription());
+        return new CategoryItem(category.getId(), category.getName(), category.getSlug(), category.getDescription(), null);
     }
 
     private StoryItem item(Story story) {
@@ -293,7 +285,8 @@ public class ReadingApiService {
                 .map(this::item).toList();
         return new StoryItem(story.getId(), story.getTitle(), story.getSlug(), story.getAuthorName(),
                 story.getType(), story.getHasChapters(), absolute(story.getCoverImage()), story.getStatus(),
-                story.getViewCount() == null ? 0 : story.getViewCount(), active, story.getUpdateAt());
+                story.getViewCount() == null ? 0 : story.getViewCount(), active, story.getUpdateAt(),
+                story.getDescription() == null || story.getDescription().isBlank() ? null : story.getDescription().strip());
     }
 
     // Trả địa chỉ đầy đủ để app tải ảnh trực tiếp

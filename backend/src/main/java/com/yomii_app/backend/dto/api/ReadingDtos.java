@@ -8,11 +8,14 @@ import java.util.List;
 public final class ReadingDtos {
     private ReadingDtos() {}
 
-    public record CategoryItem(Long id, String name, String slug, String description) {}
+    // storyCount: số truyện đang hiện của thể loại, chỉ có trong danh sách thể loại (không có khi nằm trong truyện)
+    public record CategoryItem(Long id, String name, String slug, String description,
+                               @JsonInclude(JsonInclude.Include.NON_NULL) Long storyCount) {}
 
     public record StoryItem(Long id, String title, String slug, String authorName, String type,
                             boolean hasChapters, String coverImage, String status, long viewCount,
-                            List<CategoryItem> categories, LocalDateTime updatedAt) {}
+                            List<CategoryItem> categories, LocalDateTime updatedAt,
+                            @JsonInclude(JsonInclude.Include.NON_NULL) String summary) {}
 
     public record StoryDetail(StoryItem story, String description, int chapterCount) {}
 

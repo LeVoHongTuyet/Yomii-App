@@ -2,11 +2,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useIsFocused } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useState } from 'react';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import * as ImagePicker from 'expo-image-picker';
 import {
   ActivityIndicator,
   Alert,
+  Animated,
   Image,
   Pressable,
   ScrollView,
@@ -18,12 +17,15 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../hooks/useAuth';
 import { useHistory } from '../../hooks/useHistory';
+import { useProfileImage } from '../../hooks/useProfileImage';
 import { useLoad } from '../../hooks/useLoad';
 import { formatDuration, useReadingStats } from '../../hooks/useReadingStats';
 import { getLibraryBooks } from '../../data/api';
 import { buildShelves } from '../../services/library';
-import ComingSoon from '../../components/ComingSoon';
+import ThemePicker from '../../components/ThemePicker';
+import { useTheme, useThemed } from '../../hooks/useTheme';
 import Status from '../../components/Status';
+import { useTabBarSpace } from '../../components/FloatingTabBar';
 
 const cream = '#fbf7f3';
 const deep = '#2b0f45';
@@ -35,6 +37,7 @@ const shortcuts = [
 
 function WeekCard({ week, weekSeconds, streak }) {
   const max = Math.max(...week.map((d) => d.seconds), 1);
+  const p = useThemed(P);
   return (
     <View style={p.week}>
       <View style={[s.row, { alignItems: 'flex-start' }]}>
@@ -71,7 +74,10 @@ function WeekCard({ week, weekSeconds, streak }) {
 }
 
 export default function Profile() {
-  const { user, ready, sessionError, retrySession, getActivity, setProfileImage } = useAuth();
+  const tabSpace = useTabBarSpace();
+  const t = useTheme();
+  const p = useThemed(P);
+  const { user, ready, sessionError, retrySession, getActivity } = useAuth();
   const focused = useIsFocused();
   const { history } = useHistory();
   const reading = useReadingStats();
@@ -79,7 +85,8 @@ export default function Profile() {
   const activity = useLoad(getActivity, { enabled: focused && !!user });
   const { top } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const [busy, setBusy] = useState(null);
+  const { busy, choose } = useProfileImage();
+  const [scrollY] = useState(() => new Animated.Value(0));
   const recent = useLoad(
     useCallback(async () => {
       if (!user) return null;
@@ -99,57 +106,31 @@ export default function Profile() {
   ];
   const coverHeight = top + 250;
   const avatar = 136;
-
-  async function pick(kind) {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: kind === 'avatar' ? [1, 1] : [16, 10],
-      quality: 1,
-    });
-    if (result.canceled) return;
-    save(kind, result.assets[0]);
-  }
-
-  async function save(kind, image) {
-    setBusy(kind);
-    try {
-      // Ảnh từ điện thoại thường vài MB: thu nhỏ và nén JPEG để không vượt giới hạn 5 MB của server
-      if (image) {
-        const width = kind === 'avatar' ? 512 : 1440;
-        const context = ImageManipulator.manipulate(image.uri);
-        if (image.width > width) context.resize({ width });
-        const rendered = await context.renderAsync();
-        const small = await rendered.saveAsync({ compress: 0.8, format: SaveFormat.JPEG });
-        image = { uri: small.uri, mimeType: 'image/jpeg', fileName: kind + '.jpg' };
-      }
-      await setProfileImage(kind, image);
-    } catch (e) {
-      Alert.alert(image ? 'Không tải được ảnh' : 'Không gỡ được ảnh', e.message);
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  // Chưa có ảnh thì mở thư viện luôn, có rồi thì hỏi đổi hay gỡ
-  function choose(kind) {
-    const label = kind === 'avatar' ? 'ảnh đại diện' : 'ảnh bìa';
-    if (!user[kind]) return pick(kind);
-    Alert.alert(kind === 'avatar' ? 'Ảnh đại diện' : 'Ảnh bìa', undefined, [
-      { text: 'Chọn ảnh khác', onPress: () => pick(kind) },
-      { text: 'Gỡ ' + label, style: 'destructive', onPress: () => save(kind, null) },
-      { text: 'Hủy', style: 'cancel' },
-    ]);
-  }
+  // Kéo quá đầu trang: neo mép trên ảnh bìa vào đỉnh màn hình và phóng to vừa đủ
+  // để phủ phần kéo thêm, giống ảnh nền ở trang chi tiết truyện.
+  const coverTransform = [
+    {
+      translateY: scrollY.interpolate({
+        inputRange: [-coverHeight, 0],
+        outputRange: [-coverHeight / 2, 0],
+        extrapolateRight: 'clamp',
+      }),
+    },
+    {
+      scale: scrollY.interpolate({ inputRange: [-coverHeight, 0], outputRange: [2, 1], extrapolateRight: 'clamp' }),
+    },
+  ];
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: cream }}
-      contentContainerStyle={{ paddingBottom: 28 }}
+    <Animated.ScrollView
+      style={{ flex: 1, backgroundColor: t.bg(cream) }}
+      contentContainerStyle={{ paddingBottom: tabSpace }}
       showsVerticalScrollIndicator={false}
+      scrollEventThrottle={16}
+      onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
     >
       {/* Ảnh bìa, mép dưới cong lên ở giữa */}
-      <View style={{ height: coverHeight, overflow: 'hidden' }}>
+      <View style={{ height: coverHeight }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={user.cover ? 'Đổi ảnh bìa' : 'Thêm ảnh bìa'}
@@ -157,20 +138,22 @@ export default function Profile() {
           onPress={() => choose('cover')}
           style={StyleSheet.absoluteFill}
         >
-          {user.cover ? (
-            <Image source={{ uri: user.cover }} resizeMode="cover" style={StyleSheet.absoluteFill} />
-          ) : (
-            <LinearGradient
-              colors={['#c9a8f2', '#a98ee8', '#8f9be8']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={[StyleSheet.absoluteFill, { alignItems: 'center', paddingTop: top + 80 }]}
-            >
-              <View style={p.addCover}>
-                <Ionicons name="camera" size={26} color="white" />
-              </View>
-            </LinearGradient>
-          )}
+          <Animated.View style={[StyleSheet.absoluteFill, { transform: coverTransform }]}>
+            {user.cover ? (
+              <Image source={{ uri: user.cover }} resizeMode="cover" style={StyleSheet.absoluteFill} />
+            ) : (
+              <LinearGradient
+                colors={['#c9a8f2', '#a98ee8', '#8f9be8']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={[StyleSheet.absoluteFill, { alignItems: 'center', paddingTop: top + 80 }]}
+              >
+                <View style={p.addCover}>
+                  <Ionicons name="camera" size={26} color="white" />
+                </View>
+              </LinearGradient>
+            )}
+          </Animated.View>
           {busy === 'cover' ? (
             <View style={[StyleSheet.absoluteFill, p.loading]}>
               <ActivityIndicator color="white" />
@@ -186,7 +169,7 @@ export default function Profile() {
             width: width * 2,
             height: width * 2,
             borderRadius: width,
-            backgroundColor: cream,
+            backgroundColor: t.bg(cream),
           }}
         />
         <View pointerEvents="box-none" style={[s.row, { paddingTop: top + 10, paddingHorizontal: 18 }]}>
@@ -218,8 +201,8 @@ export default function Profile() {
                 height: avatar,
                 borderRadius: avatar / 2,
                 borderWidth: 5,
-                borderColor: 'white',
-                backgroundColor: '#efe2ff',
+                borderColor: t.bg(cream),
+                backgroundColor: t.bg('#efe2ff'),
                 alignItems: 'center',
                 justifyContent: 'center',
                 overflow: 'hidden',
@@ -240,10 +223,10 @@ export default function Profile() {
               <Ionicons name={user.avatar ? 'pencil' : 'camera'} size={18} color="#5b1fb0" />
             </View>
           </Pressable>
-          <Text style={{ fontSize: 30, fontWeight: '900', color: deep, marginTop: 8 }}>{name}</Text>
-          <Text style={{ fontSize: 16, color: '#6b6472', marginTop: 2 }}>@{user.username}</Text>
+          <Text style={{ fontSize: 30, fontWeight: '900', color: t.fg(deep), marginTop: 8 }}>{name}</Text>
+          <Text style={{ fontSize: 16, color: t.fg('#6b6472'), marginTop: 2 }}>@{user.username}</Text>
           <View style={p.level}>
-            <Text style={{ color: '#3f1a63', fontWeight: '700', fontSize: 15 }}>
+            <Text style={{ color: t.fg('#3f1a63'), fontWeight: '700', fontSize: 15 }}>
               Lv.{reading.level} · {reading.title}
             </Text>
           </View>
@@ -252,7 +235,7 @@ export default function Profile() {
               <View style={p.track}>
                 <View style={[p.fill, { width: `${Math.round(reading.progress * 100)}%` }]} />
               </View>
-              <Text style={{ fontSize: 12, color: '#7b7283' }}>
+              <Text style={{ fontSize: 12, color: t.fg('#7b7283') }}>
                 Còn {reading.minutesToNext} phút đọc để lên Lv.{reading.level + 1}
               </Text>
             </View>
@@ -263,10 +246,10 @@ export default function Profile() {
           {stats.map(([label, count], i) => (
             <View
               key={label}
-              style={{ flex: 1, alignItems: 'center', borderLeftWidth: i ? 1 : 0, borderColor: '#ddd5e2' }}
+              style={{ flex: 1, alignItems: 'center', borderLeftWidth: i ? 1 : 0, borderColor: t.bg('#ddd5e2') }}
             >
-              <Text style={{ fontWeight: '900', fontSize: 26, color: deep }}>{count}</Text>
-              <Text style={{ fontSize: 15, color: '#5f5866' }}>{label}</Text>
+              <Text style={{ fontWeight: '900', fontSize: 26, color: t.fg(deep) }}>{count}</Text>
+              <Text style={{ fontSize: 15, color: t.fg('#5f5866') }}>{label}</Text>
             </View>
           ))}
         </View>
@@ -280,36 +263,36 @@ export default function Profile() {
               key={title}
               accessibilityRole="button"
               onPress={() => router.push(href)}
-              style={[p.tile, { backgroundColor: bg }]}
+              style={[p.tile, { backgroundColor: t.bg(bg) }]}
             >
-              <Ionicons name={icon} size={34} color={color} />
-              <Text style={{ fontSize: 16, fontWeight: '600', color: deep }}>{title}</Text>
+              <Ionicons name={icon} size={34} color={t.fg(color)} />
+              <Text style={{ fontSize: 16, fontWeight: '600', color: t.fg(deep) }}>{title}</Text>
             </Pressable>
           ))}
         </View>
 
-        <View style={{ marginTop: 18, borderTopWidth: 1, borderColor: '#e6dfe2' }}>
+        <View style={{ marginTop: 18, borderTopWidth: 1, borderColor: t.bg('#e6dfe2') }}>
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push('/settings')}
             style={[p.option, p.optionLine]}
           >
-            <Ionicons name="book-outline" size={26} color={deep} />
+            <Ionicons name="book-outline" size={26} color={t.fg(deep)} />
             <Text style={p.optionText}>Cài đặt đọc truyện</Text>
-            <Ionicons name="chevron-forward" size={20} color="#4b4452" />
+            <Ionicons name="chevron-forward" size={20} color={t.fg('#4b4452')} />
           </Pressable>
           <View style={p.option}>
-            <Ionicons name="moon-outline" size={26} color={deep} />
-            <Text style={p.optionText}>Chế độ tối</Text>
-            <ComingSoon />
+            <Ionicons name="moon-outline" size={26} color={t.fg(deep)} />
+            <Text style={p.optionText}>Giao diện</Text>
+            <ThemePicker />
           </View>
         </View>
       </View>
-    </ScrollView>
+    </Animated.ScrollView>
   );
 }
 
-const p = StyleSheet.create({
+const P = StyleSheet.create({
   coverTitle: {
     color: 'white',
     fontSize: 30,
@@ -361,6 +344,8 @@ const ink = '#1d1228';
 const brand = '#6a1fc9';
 
 function MenuRow({ icon, color, bg, title, onPress, right, last }) {
+  const t = useTheme();
+  const g = useThemed(G);
   return (
     <Pressable
       onPress={onPress}
@@ -368,16 +353,19 @@ function MenuRow({ icon, color, bg, title, onPress, right, last }) {
       accessibilityRole={onPress ? 'button' : undefined}
       style={[g.menuRow, !last && g.divider]}
     >
-      <View style={[g.menuIcon, { backgroundColor: bg }]}>
-        <Ionicons name={icon} size={24} color={color} />
+      <View style={[g.menuIcon, { backgroundColor: t.bg(bg) }]}>
+        <Ionicons name={icon} size={24} color={t.fg(color)} />
       </View>
       <Text style={g.menuText}>{title}</Text>
-      {right ?? <Ionicons name="chevron-forward" size={20} color="#4b4452" />}
+      {right ?? <Ionicons name="chevron-forward" size={20} color={t.fg('#4b4452')} />}
     </Pressable>
   );
 }
 
 function Guest() {
+  const tabSpace = useTabBarSpace();
+  const t = useTheme();
+  const g = useThemed(G);
   const { top } = useSafeAreaInsets();
   const help = () =>
     Alert.alert(
@@ -387,18 +375,18 @@ function Guest() {
 
   return (
     <ScrollView
-      style={{ flex: 1, backgroundColor: '#f6f4fc' }}
-      contentContainerStyle={{ paddingBottom: 28 }}
+      style={{ flex: 1, backgroundColor: t.bg('#f6f4fc') }}
+      contentContainerStyle={{ paddingBottom: tabSpace }}
       showsVerticalScrollIndicator={false}
     >
       <LinearGradient
-        colors={['#ead6ff', '#c9c2fb', '#a9b3f8']}
+        colors={t.dark ? ['#3a2152', '#2c2a5c', '#24305a'] : ['#ead6ff', '#c9c2fb', '#a9b3f8']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{ paddingTop: top + 28, paddingHorizontal: 22, paddingBottom: 150 }}
       >
         <View style={s.row}>
-          <Text accessibilityRole="header" style={{ fontSize: 30, fontWeight: '900', color: ink }}>
+          <Text accessibilityRole="header" style={{ fontSize: 30, fontWeight: '900', color: t.fg(ink) }}>
             Hồ sơ
           </Text>
           <Pressable
@@ -407,7 +395,7 @@ function Guest() {
             onPress={() => router.push('/settings')}
             style={g.gear}
           >
-            <Ionicons name="settings-outline" size={24} color={ink} />
+            <Ionicons name="settings-outline" size={24} color={t.fg(ink)} />
           </Pressable>
         </View>
       </LinearGradient>
@@ -418,7 +406,7 @@ function Guest() {
             <Ionicons name="person" size={58} color="#8a3fd6" />
           </View>
         </View>
-        <Text style={{ fontSize: 16, lineHeight: 23, color: '#6b6472', marginTop: 14 }}>
+        <Text style={{ fontSize: 16, lineHeight: 23, color: t.fg('#6b6472'), marginTop: 14 }}>
           Đăng nhập để lưu truyện yêu thích và đồng bộ lịch sử đọc.
         </Text>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 20 }}>
@@ -432,9 +420,9 @@ function Guest() {
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push('/register')}
-            style={[g.button, { backgroundColor: '#efe4ff' }]}
+            style={[g.button, { backgroundColor: t.bg('#efe4ff') }]}
           >
-            <Text style={[g.buttonText, { color: brand }]}>Đăng ký</Text>
+            <Text style={[g.buttonText, { color: t.fg(brand) }]}>Đăng ký</Text>
           </Pressable>
         </View>
       </View>
@@ -467,21 +455,8 @@ function Guest() {
           title="Cài đặt đọc truyện"
           onPress={() => router.push('/settings')}
         />
-        <MenuRow
-          icon="moon-outline"
-          color="#7a2fd0"
-          bg="#f1e8ff"
-          title="Chế độ tối"
-          right={<ComingSoon />}
-        />
-        <MenuRow
-          last
-          icon="help-circle-outline"
-          color="#139a74"
-          bg="#ddf7ee"
-          title="Trợ giúp"
-          onPress={help}
-        />
+        <MenuRow icon="moon-outline" color="#7a2fd0" bg="#f1e8ff" title="Giao diện" right={<ThemePicker />} />
+        <MenuRow last icon="help-circle-outline" color="#139a74" bg="#ddf7ee" title="Trợ giúp" onPress={help} />
       </View>
     </ScrollView>
   );
@@ -492,7 +467,7 @@ const s = StyleSheet.create({
   muted: { fontSize: 14, color: '#68636b' },
 });
 
-const g = StyleSheet.create({
+const G = StyleSheet.create({
   gear: {
     width: 50,
     height: 50,

@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -21,7 +22,7 @@ const headerBottom = '#48065d';
 const purple = '#7014b0';
 const muted = '#645073';
 
-function Stars() {
+export function Stars() {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {[
@@ -118,6 +119,7 @@ export default function AuthForm({ children, registering = false, busy, error, n
 
   return (
     <View style={{ flex: 1, backgroundColor: headerBottom }}>
+      <StatusBar style="light" />
       <ScrollView
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
@@ -177,12 +179,7 @@ export default function AuthForm({ children, registering = false, busy, error, n
               <Pressable
                 accessibilityRole="button"
                 style={{ alignSelf: 'flex-end', paddingVertical: 15 }}
-                onPress={() =>
-                  Alert.alert(
-                    'Quên mật khẩu?',
-                    'Yomii chưa hỗ trợ tự đặt lại mật khẩu. Vui lòng liên hệ quản trị viên để được hỗ trợ.',
-                  )
-                }
+                onPress={() => router.push('/forgot-password')}
               >
                 <Text style={s.link}>Quên mật khẩu?</Text>
               </Pressable>

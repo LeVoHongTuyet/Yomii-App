@@ -1,7 +1,7 @@
 import { addVisit } from '../services/library';
 import { libraryChanges, mergeLibraryVisits, mergeReadingHistory, sameHistory } from '../services/librarySync';
 import { useFocusEffect } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from '../services/storage';
 import { useCallback, useState } from 'react';
 import { useAuth } from './useAuth';
 

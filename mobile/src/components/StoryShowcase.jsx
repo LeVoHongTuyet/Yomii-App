@@ -1,11 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
-import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { getComments, getStories } from '../data/api';
+import { useCallback, useState } from 'react';
+import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { getStories } from '../data/api';
+import { FeaturedComments } from './Comments';
 import { useLoad } from '../hooks/useLoad';
-import { useAuth } from '../hooks/useAuth';
 import { storyTypeName } from '../services/storyType';
 
 export const ink = '#480c40', purple = '#7019bc', paper = '#fff9f5';
@@ -82,127 +82,6 @@ export function Showcase({ story, book }) {
   );
 }
 
-const COMMENT_PAGE = 10;
-const pill = { gap: 6, minHeight: 40, paddingHorizontal: 18, borderRadius: 22, borderWidth: 1.5 };
-
-function Comments({ id, onCollapse }) {
-  const [expanded, setExpanded] = useState(false);
-  const [draft, setDraft] = useState('');
-  const [sending, setSending] = useState(false);
-  const [sendError, setSendError] = useState('');
-  const { user, ready, postComment } = useAuth();
-  const load = useCallback(() => getComments(id, 0, COMMENT_PAGE), [id]);
-  const { data, error, loading, reload } = useLoad(load);
-  // Các trang tải thêm gắn với lần tải đầu; tải lại (vd. sau khi gửi) thì bỏ hết.
-  const [extra, setExtra] = useState({ base: null, items: [], page: 0, done: false });
-  const [busy, setBusy] = useState(false);
-  const [moreError, setMoreError] = useState('');
-  const pages = extra.base === data ? extra
-    : { base: data, items: [], page: 0, done: (data?.length ?? 0) < COMMENT_PAGE };
-  const seen = new Set();
-  const comments = [...(data || []), ...pages.items].filter(c => !seen.has(c.id) && seen.add(c.id));
-
-  async function loadMore() {
-    if (busy) return;
-    setBusy(true);
-    setMoreError('');
-    try {
-      const next = pages.page + 1;
-      const items = await getComments(id, next, COMMENT_PAGE);
-      setExtra({ base: data, items: [...pages.items, ...items], page: next, done: items.length < COMMENT_PAGE });
-    } catch (e) {
-      setMoreError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function submit() {
-    const content = draft.trim();
-    if (!user || !content || sending) return;
-    setSending(true);
-    setSendError('');
-    try {
-      await postComment(id, content);
-      setDraft('');
-      reload();
-    } catch (e) {
-      setSendError(e.message);
-    } finally {
-      setSending(false);
-    }
-  }
-
-  return (
-    <View style={{ borderTopWidth: 1, borderColor: '#ebdbe5', paddingTop: 15, gap: 10 }}>
-      <View style={[row, { justifyContent: 'space-between' }]}>
-        <Text style={heading}>Bình luận mới</Text>
-        {data?.length > 1 && <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
-          onPress={() => setExpanded(!expanded)} style={{ minHeight: 48, justifyContent: 'center' }}>
-          <Text style={{ color: purple }}>{expanded ? 'Thu gọn' : 'Xem thêm ›'}</Text>
-        </Pressable>}
-      </View>
-      {ready && (user ? (
-        <View style={{ gap: 8 }}>
-          <TextInput accessibilityLabel="Nội dung bình luận" placeholder="Viết bình luận…"
-            placeholderTextColor="#85627c" value={draft} onChangeText={setDraft}
-            maxLength={255} editable={!sending} multiline
-            style={{ minHeight: 72, padding: 12, borderRadius: 12, borderWidth: 1,
-              borderColor: '#e4cdde', backgroundColor: '#fff', color: ink, textAlignVertical: 'top' }} />
-          {sendError ? <Text accessibilityLiveRegion="polite" style={{ color: '#9f2340' }}>{sendError}</Text> : null}
-          <Pressable accessibilityRole="button" disabled={sending || !draft.trim()} onPress={submit}
-            style={{ alignSelf: 'flex-end', justifyContent: 'center', minHeight: 48, paddingHorizontal: 16,
-              borderRadius: 24, backgroundColor: sending || !draft.trim() ? '#85627c' : purple }}>
-            <Text style={{ color: '#fff', fontWeight: '700' }}>{sending ? 'Đang gửi…' : 'Gửi bình luận'}</Text>
-          </Pressable>
-        </View>
-      ) : (
-        <Pressable accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center' }}
-          onPress={() => router.push({ pathname: '/login', params: { fromStory: id } })}>
-          <Text style={{ color: purple }}>Đăng nhập để bình luận</Text>
-        </Pressable>
-      ))}
-      {loading ? <Text style={{ color: '#85627c' }}>Đang tải bình luận…</Text>
-        : error ? <Pressable accessibilityRole="button" onPress={reload} style={{ minHeight: 48, justifyContent: 'center' }}>
-          <Text style={{ color: purple }}>Tải lại bình luận</Text>
-        </Pressable>
-        : !data.length ? <Text style={{ color: '#85627c' }}>Chưa có bình luận nào.</Text>
-        : comments.slice(0, expanded ? comments.length : 1).map(c => (
-          <View key={c.id} style={[row, { padding: 13, borderRadius: 15, backgroundColor: '#f5e8f3', gap: 10 }]}>
-            <Ionicons name="person-circle" size={38} color="#b577bf" />
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: '#791075', fontWeight: '800' }}>{c.username}</Text>
-              <Text style={{ color: ink, lineHeight: 21 }}>{c.content}</Text>
-            </View>
-          </View>
-        ))}
-      {expanded && !loading && !error && comments.length > 1 && (
-        <View style={[row, { justifyContent: 'center', gap: 12 }]}>
-          {!pages.done && (
-            <Pressable accessibilityRole="button" accessibilityState={{ busy }} disabled={busy} onPress={loadMore}
-              style={{ minHeight: 48, justifyContent: 'center' }}>
-              <View style={[row, pill, { backgroundColor: busy ? '#b99ec9' : purple, borderColor: busy ? '#b99ec9' : purple }]}>
-                <Ionicons name={moreError ? 'refresh' : 'chatbubbles-outline'} size={17} color="#fff" />
-                <Text style={{ color: '#fff', fontWeight: '800' }}>
-                  {busy ? 'Đang tải…' : moreError ? 'Thử lại' : 'Xem thêm bình luận'}
-                </Text>
-              </View>
-            </Pressable>
-          )}
-          <Pressable accessibilityRole="button" accessibilityLabel="Thu gọn bình luận" accessibilityState={{ expanded }}
-            onPress={() => { setExpanded(false); onCollapse?.(); }} style={{ minHeight: 48, justifyContent: 'center' }}>
-            <View style={[row, pill, { borderColor: purple }]}>
-              <Ionicons name="chevron-up" size={17} color={purple} />
-              <Text style={{ color: purple, fontWeight: '800' }}>Thu gọn</Text>
-            </View>
-          </Pressable>
-        </View>
-      )}
-      {moreError ? <Text accessibilityLiveRegion="polite" style={{ color: '#9f2340', textAlign: 'center' }}>{moreError}</Text> : null}
-    </View>
-  );
-}
-
 function Tile({ item, width, square }) {
   return (
     <Pressable accessibilityRole="button" style={{ width, gap: 4 }} onPress={() => router.push('/story/' + item.id)}>
@@ -262,8 +141,7 @@ function Recommendations({ story, width }) {
   );
 }
 
-export function Details({ story, description, width, onCollapse }) {
-  const commentsY = useRef(0);
+export function Details({ story, description, width }) {
   const [expanded, setExpanded] = useState(false);
   const [long, setLong] = useState(false);
   return (
@@ -286,8 +164,8 @@ export function Details({ story, description, width, onCollapse }) {
           {expanded ? 'Thu gọn ⌃' : 'Xem thêm ﹀'}
         </Text>}
       </View>}
-      <View onLayout={e => { commentsY.current = e.nativeEvent.layout.y; }}>
-        <Comments id={story.id} onCollapse={() => onCollapse?.(commentsY.current)} />
+      <View style={{ borderTopWidth: 1, borderColor: '#ebdbe5', paddingTop: 15 }}>
+        <FeaturedComments storyId={story.id} />
       </View>
       <Recommendations story={story} width={width} />
     </View>

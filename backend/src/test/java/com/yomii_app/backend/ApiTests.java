@@ -227,9 +227,10 @@ class ApiTests {
             String path = "/api/v1/stories/" + book.getId() + "/comments";
             if (book.getPublished()) {
                 mvc.perform(get(path)).andExpect(status().isOk())
-                        .andExpect(jsonPath("$[0].content").value("Hello"));
+                        .andExpect(jsonPath("$.items[0].content").value("Hello"));
                 comment.setStatus(false);
-                mvc.perform(get(path)).andExpect(jsonPath("$.length()").value(0));
+                mvc.perform(get(path)).andExpect(jsonPath("$.items.length()").value(0))
+                        .andExpect(jsonPath("$.total").value(0));
                 comment.setStatus(true);
             } else {
                 mvc.perform(get(path)).andExpect(status().isNotFound());
@@ -243,7 +244,7 @@ class ApiTests {
                 .andExpect(jsonPath("$.comments[0].content").value("Hello"));
     }
 
-    @Test void commentsArePagedNewestFirst() throws Exception {
+    @Test void commentsArePagedAndSorted() throws Exception {
         register();
         User reader = users.findByUsernameIgnoreCaseAndDeletedAtIsNull("reader1").orElseThrow();
         Story book = story("Nhiều bình luận", true);
@@ -257,15 +258,79 @@ class ApiTests {
         }
         entities.flush();
         String path = "/api/v1/stories/" + book.getId() + "/comments";
-        mvc.perform(get(path)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(5))
-                .andExpect(jsonPath("$[0].content").value("Bình luận 7"));
-        mvc.perform(get(path + "?page=1")).andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[1].content").value("Bình luận 1"));
-        mvc.perform(get(path + "?page=1&size=3")).andExpect(jsonPath("$.length()").value(3))
-                .andExpect(jsonPath("$[0].content").value("Bình luận 4"));
-        mvc.perform(get(path + "?page=-1&size=999")).andExpect(jsonPath("$.length()").value(7));
-        mvc.perform(get(path + "?size=0")).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get(path + "?sort=new&size=5")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(5))
+                .andExpect(jsonPath("$.total").value(7))
+                .andExpect(jsonPath("$.hasMore").value(true))
+                .andExpect(jsonPath("$.items[0].content").value("Bình luận 7"))
+                .andExpect(jsonPath("$.items[0].username").value("reader1"))
+                .andExpect(jsonPath("$.items[0].createdAt").exists())
+                .andExpect(jsonPath("$.items[0].mine").value(false));
+        mvc.perform(get(path + "?sort=new&page=1&size=5")).andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.hasMore").value(false))
+                .andExpect(jsonPath("$.items[1].content").value("Bình luận 1"));
+        mvc.perform(get(path + "?size=3")).andExpect(jsonPath("$.items[0].content").value("Bình luận 1"));
+        mvc.perform(get(path + "?page=-1&size=999")).andExpect(jsonPath("$.items.length()").value(7));
+        mvc.perform(get(path + "?size=0")).andExpect(jsonPath("$.items.length()").value(1));
+    }
+
+    @Test void readersReplyLikeReportAndDeleteComments() throws Exception {
+        Story book = story("Truyện có bình luận", true);
+        String owner = register();
+        mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'username':'reader2','email':'reader2@example.com','password':'example-pass-2'}")))
+                .andExpect(status().isCreated());
+        String body = mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'username':'reader2','password':'example-pass-2'}")))
+                .andReturn().getResponse().getContentAsString();
+        var match = Pattern.compile("\"token\":\"([^\"]+)\"").matcher(body);
+        match.find();
+        String other = "Bearer " + match.group(1);
+        String list = "/api/v1/stories/" + book.getId() + "/comments";
+
+        Long root = id(mvc.perform(post(list).header("Authorization", owner).contentType(MediaType.APPLICATION_JSON)
+                .content(json("{'content':'Gốc'}"))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        Long reply = id(mvc.perform(post(list).header("Authorization", other).contentType(MediaType.APPLICATION_JSON)
+                .content(json("{'content':'Trả lời','parentId':" + root + "}"))).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.parentId").value(root.intValue())).andReturn().getResponse().getContentAsString());
+        // Trả lời một câu trả lời vẫn gắn vào bình luận gốc
+        mvc.perform(post(list).header("Authorization", owner).contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'content':'Trả lời lần hai','parentId':" + reply + "}")))
+                .andExpect(jsonPath("$.parentId").value(root.intValue()));
+        mvc.perform(get(list)).andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.total").value(3)).andExpect(jsonPath("$.items[0].replyCount").value(2));
+        mvc.perform(get("/api/v1/comments/" + root + "/replies")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2)).andExpect(jsonPath("$[0].content").value("Trả lời"));
+
+        String like = "/api/v1/comments/" + root + "/like";
+        mvc.perform(put(like + "?enabled=true")).andExpect(status().isUnauthorized());
+        for (String token : new String[]{other, other, owner}) {
+            mvc.perform(put(like + "?enabled=true").header("Authorization", token)).andExpect(status().isOk());
+        }
+        mvc.perform(get(list + "?sort=top").header("Authorization", other))
+                .andExpect(jsonPath("$.items[0].likeCount").value(2)).andExpect(jsonPath("$.items[0].liked").value(true))
+                .andExpect(jsonPath("$.items[0].mine").value(false));
+        mvc.perform(put(like + "?enabled=false").header("Authorization", other))
+                .andExpect(jsonPath("$.liked").value(false)).andExpect(jsonPath("$.likeCount").value(1));
+
+        String report = "/api/v1/comments/" + root + "/report";
+        mvc.perform(post(report).header("Authorization", owner)).andExpect(status().isBadRequest());
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(post(report).header("Authorization", other).contentType(MediaType.APPLICATION_JSON)
+                    .content(json("{'reason':'Spam'}"))).andExpect(status().isNoContent());
+        }
+        assertEquals(1L, entities.createQuery("select count(r) from CommentReport r", Long.class).getSingleResult());
+
+        mvc.perform(delete("/api/v1/comments/" + root).header("Authorization", other)).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/v1/comments/" + root).header("Authorization", owner)).andExpect(status().isNoContent());
+        mvc.perform(get(list)).andExpect(jsonPath("$.items.length()").value(0)).andExpect(jsonPath("$.total").value(0));
+        mvc.perform(get("/api/v1/comments/" + root + "/replies")).andExpect(status().isNotFound());
+    }
+
+    private static Long id(String json) {
+        var match = Pattern.compile("\"id\":(\\d+)").matcher(json);
+        match.find();
+        return Long.valueOf(match.group(1));
     }
 
     private Story story(String title, boolean published) {
@@ -462,6 +527,18 @@ class ApiTests {
         } finally {
             SqlCapture.statements.remove();
         }
+        // Danh sách thể loại kèm số truyện đang hiện; thể loại nằm trong truyện thì không có số này
+        mvc.perform(get("/api/v1/categories")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.name == 'Phiêu lưu')].storyCount").value(21))
+                .andExpect(jsonPath("$[?(@.name == 'Thể loại ẩn')]").isEmpty());
+        mvc.perform(get("/api/v1/stories").param("category", filter.getId().toString()).param("size", "1"))
+                .andExpect(jsonPath("$.items[0].categories[0].storyCount").doesNotExist())
+                .andExpect(jsonPath("$.items[0].summary").doesNotExist());
+        Story described = story("Có giới thiệu", true);
+        described.setDescription("  Một chú mèo đi lạc  ");
+        entities.flush();
+        mvc.perform(get("/api/v1/stories").param("keyword", "Có giới thiệu"))
+                .andExpect(jsonPath("$.items[0].summary").value("Một chú mèo đi lạc"));
 
         entities.clear();
         mvc.perform(get("/api/v1/stories").param("category", filter.getId().toString())
@@ -536,9 +613,9 @@ class ApiTests {
         mvc.perform(post(comments, book.getId()).header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.username").value("reader1"))
-                .andExpect(jsonPath("$.content").value("Truyện hay!"));
+                .andExpect(jsonPath("$.content").value("Truyện hay!")).andExpect(jsonPath("$.mine").value(true));
         mvc.perform(get(comments, book.getId()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$[0].content").value("Truyện hay!"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].content").value("Truyện hay!"));
         mvc.perform(get("/api/v1/profile/activity").header("Authorization", token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.comments[0].storyId").value(book.getId().intValue()));
 

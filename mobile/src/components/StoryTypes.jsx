@@ -1,5 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 import { storyTypes } from '../services/storyType';
+import { useTheme } from '../hooks/useTheme';
 
 const purple = '#9000ca';
 const filters = [
@@ -9,6 +10,7 @@ const filters = [
 ];
 
 export default function StoryTypes({ type, setType }) {
+  const tm = useTheme();
   return (
     <View
       style={[
@@ -24,7 +26,7 @@ export default function StoryTypes({ type, setType }) {
           onPress={() => setType(value)}
           style={{
             flex: value ? 1.3 : 1,
-            backgroundColor: type === value ? purple : '#efdefd',
+            backgroundColor: type === value ? purple : tm.bg('#efdefd'),
             borderRadius: 24,
             minHeight: 48,
             justifyContent: 'center',
@@ -37,7 +39,7 @@ export default function StoryTypes({ type, setType }) {
               textAlign: 'center',
               fontWeight: '700',
               fontSize: 15,
-              color: type === value ? 'white' : '#18101c',
+              color: type === value ? 'white' : tm.fg('#18101c'),
             }}
           >
             {label}

@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from '../services/storage';
 import { useCallback, useState } from 'react';
 import { AppState } from 'react-native';
 import { addDays, addReading, currentStreak, dayKey } from '../services/readingStats';

@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, Stack } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { StatusBar } from 'expo-status-bar';
 import { FlatList, Modal, Pressable, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getChapters, getStory } from '../data/api';
@@ -119,7 +120,7 @@ function Reader({ initial, chapter, scrollProps, go }) {
 
   return (
     <View style={{ flex: 1, paddingTop: top, backgroundColor: theme.paper }}>
-      <Stack.Screen options={{ statusBarStyle: theme === dark ? 'light' : 'dark' }} />
+      <StatusBar style={theme === dark ? 'light' : 'dark'} />
       <View style={[row, { marginHorizontal: 10, borderBottomWidth: 1, borderColor: theme.line }]}>
         <Action name="chevron-back" color={theme.ink} label="Quay lại" onPress={() => {
           close();

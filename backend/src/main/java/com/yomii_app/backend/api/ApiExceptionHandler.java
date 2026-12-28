@@ -15,8 +15,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 // Mọi lỗi của API trả về {"message": "...", "errors": {...}}
-@RestControllerAdvice(assignableTypes = {AccountApiController.class, ReadingApiController.class,
-        ProfileActivityController.class, LibrarySyncController.class})
+@RestControllerAdvice(assignableTypes = {AccountApiController.class, ReadingApiController.class, CommentApiController.class,
+        ProfileActivityController.class, LibrarySyncController.class, PasswordResetController.class})
 public class ApiExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<Map<String, Object>> invalid(MethodArgumentNotValidException exception) {
@@ -44,7 +44,9 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<Map<String, Object>> status(ResponseStatusException exception) {
-        String message = exception.getStatusCode().is5xxServerError()
+        // Lỗi 5xx thường giấu chi tiết, trừ 503 do mình chủ động báo (ví dụ không gửi được email)
+        boolean hide = exception.getStatusCode().is5xxServerError() && exception.getStatusCode().value() != 503;
+        String message = hide
                 ? "Máy chủ gặp lỗi. Vui lòng thử lại sau."
                 : exception.getReason() == null ? "Yêu cầu không thành công." : exception.getReason();
         return ResponseEntity.status(exception.getStatusCode())

@@ -34,3 +34,6 @@ build/
 
 # Ảnh người dùng tải lên
 uploads/
+
+# Cấu hình riêng trên máy (mật khẩu, SMTP key)
+src/main/resources/application-local.properties
