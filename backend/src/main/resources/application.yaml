@@ -43,6 +43,11 @@ app:
     brevo-url: ${YOMII_BREVO_URL:https://api.brevo.com/v3/smtp/email}
     sender-email: ${YOMII_MAIL_SENDER_EMAIL:}
     sender-name: ${YOMII_MAIL_SENDER_NAME:Yomii}
+  ai:
+    # AI1 tóm tắt phần đã đọc, AA1 kiểm duyệt bình luận. Key Gemini để trong backend/.env, không commit.
+    # Để trống thì các chức năng AI tự tắt.
+    gemini-api-key: ${YOMII_GEMINI_API_KEY:}
+    gemini-model: ${YOMII_GEMINI_MODEL:gemini-3.5-flash-lite}
   vnpay:
     # Nạp xu qua VNPay sandbox (https://sandbox.vnpayment.vn/apis/). Key để trong backend/.env, không commit.
     # Thiếu key thì nút nạp xu báo chưa cấu hình cổng thanh toán.

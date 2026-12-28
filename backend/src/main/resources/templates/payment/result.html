@@ -16,8 +16,10 @@
 <body>
 <main>
   <div class="icon" aria-hidden="true" th:text="${status == 'SUCCESS' ? '✅' : '⚠️'}"></div>
-  <h1 th:text="${status == 'SUCCESS' ? 'Nạp xu thành công' : (status == 'INVALID' ? 'Không xác nhận được giao dịch' : 'Thanh toán chưa thành công')}"></h1>
-  <p th:if="${txn != null and status == 'SUCCESS'}" th:text="|+${txn.coins} xu đã vào ví của bạn.|"></p>
+  <h1 th:text="${status == 'SUCCESS' ? (txn != null and txn.type == 'VIP' ? 'Mua gói tháng thành công' : 'Nạp xu thành công') : (status == 'INVALID' ? 'Không xác nhận được giao dịch' : 'Thanh toán chưa thành công')}"></h1>
+  <p th:if="${txn != null and status == 'SUCCESS' and txn.type != 'VIP'}" th:text="|+${txn.coins} xu đã vào ví của bạn.|"></p>
+  <p th:if="${txn != null and status == 'SUCCESS' and txn.type == 'VIP' and vipUntil != null}"
+     th:text="|Đọc mọi chương đọc sớm miễn phí đến ${#temporals.format(vipUntil, 'HH:mm dd/MM/yyyy')}.|"></p>
   <p th:if="${txn != null}" th:text="|Mã giao dịch: ${txn.txnRef}|"></p>
   <a class="btn" th:if="${appLink != null}" th:href="${appLink}">Quay lại Yomii</a>
   <p th:if="${appLink == null}">Bạn có thể đóng trang này và quay lại app Yomii.</p>

@@ -36,6 +36,7 @@ function Screens() {
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="quick-search" options={{ headerShown: false, animation: 'none' }} />
+        <Stack.Screen name="ai-search" options={{ title: 'Tìm bằng mô tả' }} />
         <Stack.Screen name="category/[id]" options={{ title: 'Thể loại', animation: 'none' }} />
         <Stack.Screen name="login" options={{ title: 'Đăng nhập', headerShown: false, statusBarStyle: 'light' }} />
         <Stack.Screen name="register" options={{ title: 'Đăng ký', headerShown: false, statusBarStyle: 'light' }} />

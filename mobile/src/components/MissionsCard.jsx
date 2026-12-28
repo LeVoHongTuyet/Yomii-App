@@ -6,6 +6,8 @@ import * as api from '../data/api';
 import { useAuth } from '../hooks/useAuth';
 import { useLoad } from '../hooks/useLoad';
 import { c as tc } from '../hooks/useTheme';
+import { missionBoost } from '../services/wallet';
+import EventChip from './EventChip';
 import Text from './ThemedText';
 
 const purple = '#8200d9';
@@ -57,6 +59,7 @@ export default function MissionsCard({ compact = false, onClaimed }) {
           <Text style={{ color: tc('#5c4f75'), fontSize: 13 }}>Làm xong bấm nhận xu, nhiệm vụ làm mới mỗi ngày</Text>
         </View>
       </View>
+      <EventChip multiplier={missionBoost(missions)} />
       {missions.map((m) => (
         <View key={m.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 14,
           backgroundColor: tc('#ffffff') }}>
@@ -67,7 +70,7 @@ export default function MissionsCard({ compact = false, onClaimed }) {
               style={{ height: 6, borderRadius: 3, backgroundColor: tc('#ece4fb'), overflow: 'hidden' }}>
               <View style={{ height: 6, width: `${Math.round((m.progress / m.target) * 100)}%`, backgroundColor: tc(purple) }} />
             </View>
-            <Text style={{ fontSize: 12, color: tc('#6b6472') }}>{m.progress}/{m.target} · +{m.coins} xu</Text>
+            <Text style={{ fontSize: 12, color: tc('#6b6472') }}>{m.progress}/{m.target} · +{m.coins} xu{m.baseCoins && m.coins > m.baseCoins ? ` (thường ${m.baseCoins})` : ''}</Text>
           </View>
           {m.claimed ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>

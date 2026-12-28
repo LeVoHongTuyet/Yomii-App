@@ -20,7 +20,7 @@
             <div class="alert alert-danger" role="alert" th:if="${formError != null and openModal == null}" th:text="${formError}"></div>
             <div class="alert alert-warning d-flex align-items-center gap-2" role="status" th:if="${flaggedCount != null and flaggedCount > 0}">
                 <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-                <span th:text="|Có ${flaggedCount} bình luận bị ẩn tự động vì chứa từ cấm, đang chờ duyệt. Gõ &quot;Chờ duyệt&quot; vào ô tìm để lọc.|"></span>
+                <span th:text="|Có ${flaggedCount} bình luận bị ẩn tự động (từ cấm hoặc AI), đang chờ duyệt. Gõ &quot;Chờ duyệt&quot; vào ô tìm để lọc.|"></span>
             </div>
             <section class="card" data-list-filter="Tìm theo người dùng, truyện, nội dung..." data-page-size="10" aria-label="Danh sách bình luận">
                 <div class="card-body border-bottom d-flex flex-wrap align-items-center gap-2 list-toolbar" data-list-toolbar></div>
@@ -44,7 +44,11 @@
                                      th:text="${#temporals.format(comment.createAt, 'dd/MM/yyyy HH:mm')}"></div>
                             </td>
                             <td><span class="badge rounded-pill" th:classappend="${comment.status == true ? 'badge-soft-success' : (comment.flagged == true ? 'badge-soft-warning' : 'badge-soft-muted')}"
-                                      th:text="${comment.status == true ? 'Hiển thị' : (comment.flagged == true ? 'Chờ duyệt' : 'Ẩn')}"></span></td>
+                                      th:text="${comment.status == true ? 'Hiển thị' : (comment.flagged == true ? 'Chờ duyệt' : 'Ẩn')}"></span>
+                                <div class="small text-secondary mt-1" style="max-width:220px"
+                                     th:if="${comment.flagged == true and comment.status != true and comment.moderationNote != null}">
+                                    <i class="bi bi-robot me-1" th:if="${#strings.startsWith(comment.moderationNote, 'AI')}"></i><span th:text="${comment.moderationNote}"></span>
+                                </div></td>
                             <td class="actions text-end"><div class="d-inline-flex gap-1">
                                 <form th:if="${comment.flagged == true and comment.status != true}" method="post" class="mb-0"
                                       th:action="@{/admin/comments/{id}/approve(id=${comment.id})}">

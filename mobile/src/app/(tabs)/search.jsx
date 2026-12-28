@@ -46,6 +46,11 @@ export default function Search() {
     <View className="flex-1">
       <View className="gap-1 px-4 pt-4">
         <Input placeholder="Nhập tên truyện..." value={text} onChangeText={setText} />
+        {/* AI3: tìm bằng mô tả */}
+        <Pressable accessibilityRole="button" onPress={() => router.push('/ai-search')}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 6 }}>
+          <Text style={{ color: tc('#7c16e0'), fontWeight: '800' }}>✨ Tìm bằng mô tả (AI)</Text>
+        </Pressable>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
           {TYPES.map((t, index) => (
             <Chip key={t.label} label={t.label} active={type === index} onPress={() => setType(index)} />

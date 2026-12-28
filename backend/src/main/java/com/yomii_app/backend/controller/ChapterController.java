@@ -150,6 +150,27 @@ public class ChapterController {
         return getChapters(context, chapterService.pageOfChapter(chapterId), model);
     }
 
+    // GA22: lên lịch đăng và bật/tắt đọc sớm cho nhiều chương cùng lúc
+    @PostMapping("/admin/chapters/schedule")
+    public String bulkSchedule(@RequestParam(value = "storyId", required = false) Long storyId,
+                               @RequestParam(value = "chapterIds", required = false) java.util.List<Long> chapterIds,
+                               @RequestParam(value = "startAt", required = false)
+                               @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.LocalDateTime startAt,
+                               @RequestParam(value = "intervalHours", required = false) Integer intervalHours,
+                               @RequestParam(value = "early", required = false) String early,
+                               @RequestParam(value = "freeDays", required = false) Integer freeDays,
+                               @RequestParam(value = "page", defaultValue = "0") int page,
+                               RedirectAttributes redirectAttributes) {
+        try {
+            redirectAttributes.addFlashAttribute("successMessage",
+                    chapterService.bulkSchedule(storyId, chapterIds, startAt, intervalHours, early, freeDays));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            redirectAttributes.addFlashAttribute("formError", e.getMessage());
+        }
+        if (storyId == null) return "redirect:/admin/chapters";
+        return "redirect:/admin/chapters?storyId=" + storyId + (page > 0 ? "&page=" + page : "");
+    }
+
     //xóa mềm
     @PostMapping("/admin/chapters/{chapterId}/delete")
     public String deleteSoftChapter(@PathVariable("chapterId") Long chapterId,

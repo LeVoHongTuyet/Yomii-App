@@ -105,6 +105,105 @@ public class ExportController {
         return file("giao-dich", csv);
     }
 
+    // GA20: doanh thu theo truyện (mở khóa chương + ủng hộ) trong khoảng ngày, mặc định 30 ngày gần nhất như trang Thống kê
+    @GetMapping("/admin/export/revenue.csv")
+    @Transactional(readOnly = true)
+    public ResponseEntity<byte[]> revenue(
+            @org.springframework.web.bind.annotation.RequestParam(required = false)
+            @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate from,
+            @org.springframework.web.bind.annotation.RequestParam(required = false)
+            @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate to) {
+        LocalDate[] range = range(from, to);
+        var a = range[0].atStartOfDay();
+        var b = range[1].plusDays(1).atStartOfDay();
+        // id -> [tên, tác giả, lượt mở, xu mở, lượt ủng hộ, xu ủng hộ]
+        Map<Long, Object[]> rows = new java.util.LinkedHashMap<>();
+        entities.createQuery("""
+                        select s.id, s.title, s.authorName, count(u), coalesce(sum(u.coins), 0)
+                        from ChapterUnlock u join u.chapter c join c.story s
+                        where u.createAt >= :a and u.createAt < :b
+                        group by s.id, s.title, s.authorName""", Object[].class)
+                .setParameter("a", a).setParameter("b", b).getResultList()
+                .forEach(r -> rows.put((Long) r[0], new Object[]{r[1], r[2], num(r[3]), num(r[4]), 0L, 0L}));
+        entities.createQuery("""
+                        select s.id, s.title, s.authorName, count(t), coalesce(-sum(t.coins), 0)
+                        from CoinTransaction t, Story s
+                        where t.storyId = s.id and t.type = 'DONATE' and t.status = 'SUCCESS' and t.createAt >= :a and t.createAt < :b
+                        group by s.id, s.title, s.authorName""", Object[].class)
+                .setParameter("a", a).setParameter("b", b).getResultList()
+                .forEach(r -> {
+                    Object[] row = rows.computeIfAbsent((Long) r[0], k -> new Object[]{r[1], r[2], 0L, 0L, 0L, 0L});
+                    row[4] = num(r[3]);
+                    row[5] = num(r[4]);
+                });
+        List<Map.Entry<Long, Object[]>> sorted = rows.entrySet().stream()
+                .sorted((x, y) -> Long.compare(total(y.getValue()), total(x.getValue()))).toList();
+        StringBuilder csv = new StringBuilder();
+        row(csv, "Doanh thu theo truyện từ " + range[0].format(DATE) + " đến " + range[1].format(DATE));
+        row(csv, "ID", "Tên truyện", "Tác giả", "Lượt mở khóa", "Xu mở khóa", "Lượt ủng hộ", "Xu ủng hộ", "Tổng xu");
+        long[] sum = new long[4];
+        for (var entry : sorted) {
+            Object[] r = entry.getValue();
+            row(csv, entry.getKey(), r[0], r[1], r[2], r[3], r[4], r[5], total(r));
+            for (int i = 0; i < 4; i++) sum[i] += (Long) r[i + 2];
+        }
+        row(csv, "", "Tổng cộng", "", sum[0], sum[1], sum[2], sum[3], sum[1] + sum[3]);
+        return file("doanh-thu-truyen-" + range[0] + "-" + range[1], csv);
+    }
+
+    // GA20: giao dịch nạp tiền thành công (nạp xu và gói tháng) theo khoảng ngày hoàn tất
+    @GetMapping("/admin/export/topups.csv")
+    @Transactional(readOnly = true)
+    public ResponseEntity<byte[]> topups(
+            @org.springframework.web.bind.annotation.RequestParam(required = false)
+            @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate from,
+            @org.springframework.web.bind.annotation.RequestParam(required = false)
+            @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate to) {
+        LocalDate[] range = range(from, to);
+        var list = entities.createQuery("""
+                        select t from CoinTransaction t
+                        where t.type in ('TOPUP', 'VIP') and t.status = 'SUCCESS'
+                        and coalesce(t.completedAt, t.createAt) >= :a and coalesce(t.completedAt, t.createAt) < :b
+                        order by coalesce(t.completedAt, t.createAt), t.id""", com.yomii_app.backend.entity.CoinTransaction.class)
+                .setParameter("a", range[0].atStartOfDay()).setParameter("b", range[1].plusDays(1).atStartOfDay())
+                .getResultList();
+        StringBuilder csv = new StringBuilder();
+        row(csv, "Giao dịch nạp tiền từ " + range[0].format(DATE) + " đến " + range[1].format(DATE));
+        row(csv, "ID", "Hoàn tất", "Người dùng", "Loại", "Gói", "Số tiền (đ)", "Xu", "Mã giao dịch", "Mã VNPay", "Ngân hàng");
+        long amount = 0;
+        long coins = 0;
+        for (var t : list) {
+            var time = t.getCompletedAt() != null ? t.getCompletedAt() : t.getCreateAt();
+            row(csv, t.getId(), time == null ? "" : time.format(DATE_TIME), t.getUsername(), t.typeName(), t.getPackName(),
+                    t.getAmount(), t.getCoins(), t.getTxnRef(), t.getGatewayRef(), t.getBankCode());
+            amount += t.getAmount() == null ? 0 : t.getAmount();
+            coins += t.getCoins() == null ? 0 : t.getCoins();
+        }
+        row(csv, "", "Tổng cộng", list.size() + " giao dịch", "", "", amount, coins, "", "", "");
+        return file("nap-tien-" + range[0] + "-" + range[1], csv);
+    }
+
+    // Giống trang Thống kê: thiếu ngày thì lấy 30 ngày gần nhất, đảo nếu nhập ngược, tối đa 2 năm
+    static LocalDate[] range(LocalDate from, LocalDate to) {
+        LocalDate end = to == null ? LocalDate.now() : to;
+        LocalDate start = from == null ? end.minusDays(29) : from;
+        if (start.isAfter(end)) {
+            LocalDate swap = start;
+            start = end;
+            end = swap;
+        }
+        if (start.isBefore(end.minusYears(2))) start = end.minusYears(2);
+        return new LocalDate[]{start, end};
+    }
+
+    private static long total(Object[] row) {
+        return (Long) row[3] + (Long) row[5];
+    }
+
+    private static long num(Object value) {
+        return value == null ? 0 : ((Number) value).longValue();
+    }
+
     private Map<Long, Long> counts(String query) {
         Map<Long, Long> map = new HashMap<>();
         entities.createQuery(query, Object[].class).getResultList()

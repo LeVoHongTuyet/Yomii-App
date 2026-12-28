@@ -55,10 +55,10 @@ public class StatsController {
                 "select v.day, sum(v.views) from StoryViewDay v where v.day >= :from group by v.day", Object[].class)
                 .setParameter("from", first).getResultList();
 
-        // Doanh thu (TT2): tiền nạp xu thành công, tính theo lúc VNPay xác nhận
+        // Doanh thu (TT2): tiền nạp xu và mua gói tháng (GM23) thành công, tính theo lúc VNPay xác nhận
         List<Object[]> paid = entities.createQuery("""
                 select t.completedAt, t.amount from CoinTransaction t
-                where t.type = 'TOPUP' and t.status = 'SUCCESS' and t.completedAt >= :from""", Object[].class)
+                where t.type in ('TOPUP', 'VIP') and t.status = 'SUCCESS' and t.completedAt >= :from""", Object[].class)
                 .setParameter("from", first.atStartOfDay()).getResultList();
         Map<LocalDate, Long> revenue = empty(starts);
         for (Object[] row : paid) {
@@ -122,6 +122,16 @@ public class StatsController {
         model.addAttribute("topChapters", topChapters);
         model.addAttribute("unlockCount", ((Number) totals[0]).longValue());
         model.addAttribute("unlockCoins", ((Number) totals[1]).longValue());
+        // GM24: xu người đọc tặng truyện trong cùng khoảng ngày (unlocks = số lượt tặng)
+        List<Earning> topDonated = entities.createQuery("""
+                        select s.id, s.title, s.authorName, count(t), -sum(t.coins)
+                        from CoinTransaction t, Story s
+                        where t.storyId = s.id and t.type = 'DONATE' and t.status = 'SUCCESS' and t.createAt >= :a and t.createAt < :b
+                        group by s.id, s.title, s.authorName order by -sum(t.coins) desc, count(t) desc""", Object[].class)
+                .setParameter("a", a).setParameter("b", b).setMaxResults(10).getResultList().stream()
+                .map(r -> new Earning((Long) r[0], (String) r[1], (String) r[2], ((Number) r[3]).longValue(), num(r[4]))).toList();
+        model.addAttribute("topDonated", topDonated);
+        model.addAttribute("donatedCoins", topDonated.stream().mapToLong(Earning::coins).sum());
     }
 
     private static long num(Object value) {

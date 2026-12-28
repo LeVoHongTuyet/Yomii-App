@@ -36,6 +36,7 @@ const shortcuts = themed(() => [
   ['chatbubble-ellipses-outline', 'Bình luận', tc('#e1eefc'), tc('#1f5fae'), '/activity?section=comments'],
   ['bookmark-outline', 'Dấu trang', tc('#fff1d9'), tc('#b5650d'), '/bookmarks'],
   ['cloud-download-outline', 'Đã tải', tc('#ddf7ee'), tc('#13805f'), '/downloads'],
+  ['albums-outline', 'Danh sách', tc('#f3e8ff'), tc('#8200d9'), '/reading-lists'],
 ]);
 
 function WeekCard({ week, weekSeconds, streak }) {

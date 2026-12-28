@@ -5,7 +5,9 @@ import { ActivityIndicator, Alert, Image, Pressable, TextInput, View } from 'rea
 import * as api from '../data/api';
 import { useAuth } from '../hooks/useAuth';
 import { c as tc } from '../hooks/useTheme';
+import { commenterLabel } from '../services/badges';
 import { timeAgo } from '../services/timeAgo';
+import BadgeChip from './BadgeChip';
 import Text from './ThemedText';
 
 const purple = '#8200d9';
@@ -85,7 +87,8 @@ export default function CommentItem({ comment, storyId, chapterId, reply = false
           : <Ionicons name="person-circle" size={reply ? 30 : 38} color={tc('#b577bf')} />}
         <View style={{ flex: 1 }}>
           <View style={[row, { flexWrap: 'wrap', columnGap: 8, rowGap: 0 }]}>
-            <Text style={{ color: tc('#791075'), fontWeight: '800', flexShrink: 1 }}>{c.name || c.username}</Text>
+            <Text accessibilityLabel={commenterLabel(c)} style={{ color: tc('#791075'), fontWeight: '800', flexShrink: 1 }}>{c.name || c.username}</Text>
+            <BadgeChip comment={c} />
             {timeAgo(c.createdAt) ? <Text style={{ color: tc('#85627c'), fontSize: 12 }}>{timeAgo(c.createdAt)}</Text> : null}
           </View>
           <Text style={{ color: tc(c.hidden ? '#85627c' : ink), lineHeight: 21 }}>{c.content}</Text>

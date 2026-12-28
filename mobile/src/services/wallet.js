@@ -27,6 +27,8 @@ export const TXN_TYPES = [
   { key: 'CHECKIN', label: 'Điểm danh' },
   { key: 'MISSION', label: 'Nhiệm vụ' },
   { key: 'GIFT', label: 'Mã quà' },
+  { key: 'VIP', label: 'Gói tháng' },
+  { key: 'DONATE', label: 'Ủng hộ' },
   { key: 'ADJUST', label: 'Điều chỉnh' },
 ];
 
@@ -40,12 +42,33 @@ export const TXN_STATUS = {
 export function txnIcon(type) {
   return type === 'TOPUP' ? 'add-circle-outline' : type === 'UNLOCK' ? 'lock-open-outline'
     : type === 'CHECKIN' ? 'calendar-outline' : type === 'MISSION' ? 'trophy-outline'
-    : type === 'GIFT' ? 'gift-outline' : 'swap-vertical-outline';
+    : type === 'GIFT' ? 'gift-outline' : type === 'VIP' ? 'diamond-outline'
+    : type === 'DONATE' ? 'heart-outline' : 'swap-vertical-outline';
 }
 
 // GA16: nạp xu chưa thành công thì được báo lỗi (khiếu nại)
 export function canComplain(txn) {
-  return !!txn && txn.type === 'TOPUP' && txn.status !== 'SUCCESS' && !!txn.txnRef;
+  return !!txn && (txn.type === 'TOPUP' || txn.type === 'VIP') && txn.status !== 'SUCCESS' && !!txn.txnRef;
+}
+
+// GM23: "Còn 12 ngày · đến 06/01/2027". Hết hạn hoặc chưa mua thì ''
+export function vipLeft(until, now = Date.now()) {
+  const time = parseServerTime(until);
+  if (!Number.isFinite(time) || time <= now) return '';
+  const days = Math.ceil((time - now) / 86400000);
+  const d = new Date(time);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `Còn ${days} ngày · đến ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+
+// GM24: số xu ủng hộ hợp lệ (10–100.000, số nguyên)
+export const DONATE_MIN = 10;
+export const DONATE_MAX = 100000;
+export function donateError(coins, balance) {
+  const n = Number(coins);
+  if (!Number.isInteger(n) || n < DONATE_MIN || n > DONATE_MAX) return `Nhập từ ${DONATE_MIN} đến ${formatCoins(DONATE_MAX)} xu.`;
+  if (balance != null && Number.isFinite(Number(balance)) && n > Number(balance)) return `Ví chỉ còn ${formatCoins(balance)} xu.`;
+  return '';
 }
 
 // GM13: chữ trên nút mở trọn bộ, vd. "Mở trọn bộ 5 chương · 225 xu (-10%)"
@@ -80,4 +103,13 @@ export function parseReturn(url) {
 // Đủ xu mở chương chưa, thiếu bao nhiêu
 export function shortfall(balance, price) {
   return Math.max(0, (Number(price) || 0) - (Number(balance) || 0));
+}
+
+// GA19: hệ số thưởng nhiệm vụ đang áp dụng (1 khi không có sự kiện)
+export function missionBoost(missions) {
+  let best = 1;
+  for (const m of missions || []) {
+    if (m?.baseCoins > 0 && m.coins > m.baseCoins) best = Math.max(best, Math.round(m.coins / m.baseCoins));
+  }
+  return best;
 }

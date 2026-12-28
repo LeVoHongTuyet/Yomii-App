@@ -29,14 +29,14 @@ public class AdminAuditInterceptor implements HandlerInterceptor {
             Map.entry("announcements", "Thông báo"), Map.entry("coin-packs", "Gói xu"),
             Map.entry("transactions", "Giao dịch xu"), Map.entry("coin-settings", "Cài đặt xu"),
             Map.entry("gift-codes", "Mã quà tặng"), Map.entry("banned-words", "Từ cấm"),
-            Map.entry("complaints", "Khiếu nại"));
+            Map.entry("complaints", "Khiếu nại"), Map.entry("coin-events", "Sự kiện xu"));
 
     static final Map<String, String> ACTIONS = Map.ofEntries(
             Map.entry("update", "Sửa"), Map.entry("delete", "Chuyển vào thùng rác"), Map.entry("force", "Xóa hẳn"),
             Map.entry("restore", "Khôi phục"), Map.entry("lock", "Khóa"), Map.entry("unlock", "Mở khóa"),
             Map.entry("role", "Đổi vai trò"), Map.entry("resolve", "Xử lý"), Map.entry("dismiss", "Bỏ qua"),
             Map.entry("move", "Đổi thứ tự"), Map.entry("adjust", "Cộng/trừ xu"), Map.entry("toggle", "Bật/tắt"),
-            Map.entry("reject", "Từ chối"));
+            Map.entry("reject", "Từ chối"), Map.entry("stop", "Kết thúc/hủy"));
 
     private final AuditLogRepository logs;
     private final EntityManager entities;
@@ -55,6 +55,8 @@ public class AdminAuditInterceptor implements HandlerInterceptor {
         String[] parts = path.replaceFirst("^/", "").split("/");
         if (parts.length < 2 || !"admin".equals(parts[0]) || !TARGETS.containsKey(parts[1])) return true;
         String resource = parts[1];
+        // Thử phân loại một câu bằng AI: không thay đổi gì, không ghi nhật ký
+        if ("banned-words".equals(resource) && parts.length >= 3 && "ai-test".equals(parts[2])) return true;
         String id = parts.length >= 3 ? parts[2] : null;
         String verb = parts.length >= 4 ? parts[3] : null;
         String action = verb == null ? ("announcements".equals(resource) ? "Gửi" : "coin-settings".equals(resource) ? "Sửa" : "Thêm")
@@ -72,11 +74,23 @@ public class AdminAuditInterceptor implements HandlerInterceptor {
             label = suffix(label, "— " + request.getParameter("reason"));
         }
         if ("role".equals(verb)) label = suffix(label, "→ " + request.getParameter("role"));
+        if ("banned-words".equals(resource) && "ai".equals(id)) {
+            action = "Bật/tắt";
+            id = null;
+            label = "Kiểm duyệt bằng AI: " + ("true".equals(request.getParameter("on")) ? "bật" : "tắt");
+        }
         // /admin/transactions/adjust: phần thứ 3 là thao tác chứ không phải id
         if ("transactions".equals(resource) && "adjust".equals(id)) {
             action = ACTIONS.get("adjust");
             id = null;
             label = request.getParameter("username") + " " + request.getParameter("coins") + " xu: " + request.getParameter("reason");
+        }
+        // GA22: /admin/chapters/schedule là thao tác hàng loạt, không phải id chương
+        if ("chapters".equals(resource) && "schedule".equals(id)) {
+            action = "Lên lịch hàng loạt";
+            id = null;
+            String[] ids = request.getParameterValues("chapterIds");
+            label = (ids == null ? 0 : ids.length) + " chương";
         }
         if ("lock".equals(verb)) label = suffix(label, "forever".equals(request.getParameter("duration"))
                 ? "vĩnh viễn" : request.getParameter("duration") + " ngày");
@@ -166,6 +180,10 @@ public class AdminAuditInterceptor implements HandlerInterceptor {
             case "banned-words" -> {
                 var word = entities.find(com.yomii_app.backend.entity.BannedWord.class, Long.valueOf(id));
                 yield word == null ? null : word.getWord();
+            }
+            case "coin-events" -> {
+                var event = entities.find(com.yomii_app.backend.entity.CoinEvent.class, Long.valueOf(id));
+                yield event == null ? null : event.getName();
             }
             case "gift-codes" -> {
                 var gift = entities.find(com.yomii_app.backend.entity.GiftCode.class, Long.valueOf(id));

@@ -167,4 +167,21 @@ public class User {
                 : "Tài khoản bị khóa đến " + lockedUntil.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy")) + ".";
         return lockReason == null || lockReason.isBlank() ? until : until + " Lý do: " + lockReason;
     }
+
+    // GM23: gói tháng VIP, đọc mọi chương đọc sớm không tốn xu tới vipUntil
+    private LocalDateTime vipUntil;
+
+    public LocalDateTime getVipUntil() { return vipUntil; }
+    public void setVipUntil(LocalDateTime vipUntil) { this.vipUntil = vipUntil; }
+
+    public boolean isVip() {
+        return vipUntil != null && vipUntil.isAfter(LocalDateTime.now());
+    }
+
+    // GM27: huy hiệu chọn hiện cạnh tên khi bình luận; trống = tự chọn huy hiệu cao nhất
+    @Column(length = 20)
+    private String featuredBadge;
+
+    public String getFeaturedBadge() { return featuredBadge; }
+    public void setFeaturedBadge(String featuredBadge) { this.featuredBadge = featuredBadge; }
 }

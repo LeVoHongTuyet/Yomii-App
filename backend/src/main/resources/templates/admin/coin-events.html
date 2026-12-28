@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Sự kiện xu')}"></head>
+<body>
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+  <aside th:replace="~{fragments/sidebar :: sidebar('coin-events')}"></aside>
+  <div class="workspace">
+    <header th:replace="~{fragments/header :: header('Sự kiện xu', null, null)}"></header>
+    <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div>
+          <h1 class="h4 page-heading fw-bold mb-1">Sự kiện nhân xu</h1>
+          <p class="text-secondary small mb-0">Trong khung giờ sự kiện, điểm danh và nhiệm vụ hằng ngày thưởng gấp nhiều lần. Sự kiện trùng giờ thì lấy hệ số lớn nhất.</p>
+        </div>
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createEvent"><i class="bi bi-plus-lg" aria-hidden="true"></i><span class="ms-1">Tạo sự kiện</span></button>
+      </div>
+      <div class="alert alert-success" role="status" th:if="${successMessage != null}" th:text="${successMessage}"></div>
+      <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
+      <div class="alert alert-info d-flex align-items-center gap-2" role="status" th:if="${active != null}">
+        <i class="bi bi-stars" aria-hidden="true"></i>
+        <span>Đang chạy: <strong th:text="${active.name}"></strong>, thưởng <strong th:text="|x${active.multiplier}|"></strong>
+          đến <span th:text="${#temporals.format(active.endAt, 'HH:mm dd/MM/yyyy')}"></span>.</span>
+      </div>
+      <section class="card" aria-label="Danh sách sự kiện xu">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0 story-table">
+            <caption class="visually-hidden">Danh sách sự kiện xu</caption>
+            <thead><tr><th scope="col">Tên</th><th scope="col">Hệ số</th><th scope="col">Bắt đầu</th><th scope="col">Kết thúc</th><th scope="col">Người tạo</th><th scope="col">Trạng thái</th><th scope="col" class="text-end">Thao tác</th></tr></thead>
+            <tbody>
+            <tr th:each="e : ${events}" th:with="running=${e.activeAt(now)}, upcoming=${e.upcomingAt(now)}">
+              <td class="fw-semibold" th:text="${e.name}"></td>
+              <td th:text="|x${e.multiplier}|"></td>
+              <td class="small text-nowrap" th:text="${#temporals.format(e.startAt, 'HH:mm dd/MM/yyyy')}"></td>
+              <td class="small text-nowrap" th:text="${#temporals.format(e.endAt, 'HH:mm dd/MM/yyyy')}"></td>
+              <td class="small" th:text="${e.createdBy != null ? e.createdBy : ''}"></td>
+              <td><span class="badge rounded-pill"
+                        th:classappend="${running ? 'badge-soft-success' : (upcoming ? 'badge-soft-primary' : 'badge-soft-muted')}"
+                        th:text="${running ? 'Đang chạy' : (upcoming ? 'Sắp diễn ra' : 'Đã kết thúc')}"></span></td>
+              <td class="actions text-end">
+                <form method="post" th:action="@{/admin/coin-events/{id}/stop(id=${e.id})}" class="mb-0" th:if="${running or upcoming}">
+                  <button type="submit" class="btn btn-sm btn-outline-danger"
+                          th:text="${running ? 'Kết thúc ngay' : 'Hủy'}"></button>
+                </form>
+              </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(events)}"><td colspan="7" class="text-center text-secondary py-5">Chưa có sự kiện nào.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </main>
+  </div>
+</div>
+
+<div class="modal fade" id="createEvent" tabindex="-1" aria-labelledby="createEventTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post" th:action="@{/admin/coin-events}">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="createEventTitle">Tạo sự kiện nhân xu</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-8">
+            <label class="form-label" for="eventName">Tên sự kiện</label>
+            <input class="form-control" id="eventName" name="name" maxlength="80" required placeholder="Ví dụ: Cuối tuần x2">
+          </div>
+          <div class="col-4">
+            <label class="form-label" for="eventMultiplier">Hệ số</label>
+            <select class="form-select" id="eventMultiplier" name="multiplier">
+              <option th:each="m : ${#numbers.sequence(2, maxMultiplier)}" th:value="${m}" th:text="|x${m}|"></option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label" for="eventStart">Bắt đầu</label>
+            <input class="form-control" id="eventStart" name="startAt" type="datetime-local" required>
+          </div>
+          <div class="col-6">
+            <label class="form-label" for="eventEnd">Kết thúc</label>
+            <input class="form-control" id="eventEnd" name="endAt" type="datetime-local" required>
+          </div>
+          <div class="col-12 form-text mt-1">Tối đa 31 ngày một sự kiện. Áp dụng cho điểm danh và thưởng nhiệm vụ hằng ngày, không áp dụng cho nạp xu.</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+        <button type="submit" class="btn btn-primary">Tạo sự kiện</button>
+      </div>
+    </form>
+  </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

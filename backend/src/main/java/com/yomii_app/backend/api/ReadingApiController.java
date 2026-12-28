@@ -80,7 +80,7 @@ public class ReadingApiController {
         return reading.read(id, viewer(authentication));
     }
 
-    static String viewer(org.springframework.security.core.Authentication authentication) {
+    public static String viewer(org.springframework.security.core.Authentication authentication) {
         return authentication == null
                 || authentication instanceof org.springframework.security.authentication.AnonymousAuthenticationToken
                 ? null : authentication.getName();

@@ -74,10 +74,11 @@
               <td class="fw-semibold" th:text="${t.username != null ? t.username : '—'}"></td>
               <td th:text="${t.typeName()}"></td>
               <td class="small">
-                <div th:if="${t.type == 'TOPUP'}" th:text="|${t.packName} · Mã ${t.txnRef}|"></div>
-                <div th:if="${t.type == 'TOPUP' and t.gatewayRef != null}" class="text-secondary" th:text="|VNPay ${t.gatewayRef}${t.bankCode != null ? ' · ' + t.bankCode : ''}|"></div>
-                <div th:if="${t.type == 'TOPUP' and t.responseCode != null and t.responseCode != '00'}" class="text-danger" th:text="|Mã lỗi VNPay ${t.responseCode}|"></div>
-                <div th:if="${t.type == 'UNLOCK'}" th:text="${t.chapterLabel}"></div>
+                <div th:if="${t.type == 'TOPUP' or t.type == 'VIP'}" th:text="|${t.packName} · Mã ${t.txnRef}|"></div>
+                <div th:if="${(t.type == 'TOPUP' or t.type == 'VIP') and t.gatewayRef != null}" class="text-secondary" th:text="|VNPay ${t.gatewayRef}${t.bankCode != null ? ' · ' + t.bankCode : ''}|"></div>
+                <div th:if="${(t.type == 'TOPUP' or t.type == 'VIP') and t.responseCode != null and t.responseCode != '00'}" class="text-danger" th:text="|Mã lỗi VNPay ${t.responseCode}|"></div>
+                <div th:if="${t.type == 'UNLOCK' or t.type == 'DONATE'}" th:text="${t.chapterLabel}"></div>
+                <div th:if="${t.type == 'DONATE' and t.note != null}" class="text-secondary" th:text="|“${t.note}”|"></div>
                 <div th:if="${t.type == 'ADJUST'}" th:text="|${t.note} · bởi ${t.actor}|"></div>
                 <div th:if="${t.type == 'CHECKIN' or t.type == 'MISSION' or t.type == 'GIFT'}" th:text="${t.note}"></div>
               </td>

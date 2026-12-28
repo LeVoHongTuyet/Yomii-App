@@ -10,7 +10,8 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "coin_transaction", indexes = {
         @Index(name = "idx_coin_tx_user", columnList = "user_id"),
-        @Index(name = "idx_coin_tx_created", columnList = "create_at")})
+        @Index(name = "idx_coin_tx_created", columnList = "create_at"),
+        @Index(name = "idx_coin_tx_story", columnList = "story_id, type")})
 public class CoinTransaction {
     public static final String TOPUP = "TOPUP";
     public static final String UNLOCK = "UNLOCK";
@@ -18,6 +19,10 @@ public class CoinTransaction {
     public static final String CHECKIN = "CHECKIN";
     public static final String MISSION = "MISSION";
     public static final String GIFT = "GIFT";
+    // GM23: mua gói tháng qua VNPay (coins = 0, vipDays = số ngày)
+    public static final String VIP = "VIP";
+    // GM24: tặng xu cho truyện (coins âm, storyId)
+    public static final String DONATE = "DONATE";
 
     public static final String PENDING = "PENDING";
     public static final String SUCCESS = "SUCCESS";
@@ -82,6 +87,18 @@ public class CoinTransaction {
     @Column(length = 50)
     private String actor;
 
+    // GM23: số ngày VIP của giao dịch mua gói tháng
+    private Integer vipDays;
+
+    // GM24: truyện được tặng xu (không khóa ngoại để giữ lịch sử khi truyện bị xóa)
+    @Column(name = "story_id")
+    private Long storyId;
+
+    public Integer getVipDays() { return vipDays; }
+    public void setVipDays(Integer vipDays) { this.vipDays = vipDays; }
+    public Long getStoryId() { return storyId; }
+    public void setStoryId(Long storyId) { this.storyId = storyId; }
+
     // Nơi đưa người dùng về app sau khi trả tiền
     @Column(length = 255)
     private String appReturn;
@@ -142,6 +159,8 @@ public class CoinTransaction {
             case CHECKIN -> "Điểm danh";
             case MISSION -> "Nhiệm vụ";
             case GIFT -> "Mã quà tặng";
+            case VIP -> "Gói tháng";
+            case DONATE -> "Ủng hộ truyện";
             default -> "Điều chỉnh";
         };
     }

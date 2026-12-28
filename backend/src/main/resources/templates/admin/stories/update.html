@@ -35,6 +35,8 @@
                     <div class="mb-3">
                         <label class="form-label" th:for="|editStorydescription${story.id}|">Mô tả</label>
                         <textarea class="form-control" th:id="|editStorydescription${story.id}|" name="description" rows="3" maxlength="255" th:text="${form.description}"></textarea>
+                        <button type="button" class="btn btn-sm btn-light border mt-2" data-ai-story th:attr="data-story-id=${story.id}"><i class="bi bi-stars" aria-hidden="true"></i><span class="ms-1">AI gợi ý mô tả và thể loại</span></button>
+                        <div class="small mt-1" data-ai-status role="status"></div>
                     </div>
                     <div class="mb-3">
                         <label class="form-label" th:for="|editStorystatus${story.id}|">Trạng thái</label>

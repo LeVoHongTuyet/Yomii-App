@@ -64,6 +64,10 @@
                 <input class="form-control form-control-sm" type="date" id="earnTo" name="to" th:value="${earnTo}"></div>
               <button type="submit" class="btn btn-sm btn-primary">Xem</button>
             </form>
+            <div class="d-flex flex-wrap gap-2 w-100 justify-content-end" sec:authorize="hasRole('ADMIN')">
+              <a class="btn btn-sm btn-outline-success" th:href="@{/admin/export/revenue.csv(from=${earnFrom},to=${earnTo})}"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i><span class="ms-1">Xuất doanh thu theo truyện</span></a>
+              <a class="btn btn-sm btn-outline-success" th:href="@{/admin/export/topups.csv(from=${earnFrom},to=${earnTo})}"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i><span class="ms-1">Xuất giao dịch nạp tiền</span></a>
+            </div>
           </div>
           <div class="row g-4">
             <div class="col-lg-6">
@@ -91,6 +95,20 @@
                   <td class="text-end fw-semibold" th:text="${#numbers.formatInteger(e.coins, 1, 'POINT')}"></td>
                 </tr>
                 <tr th:if="${#lists.isEmpty(topChapters)}"><td colspan="3" class="text-center text-secondary py-4">Chưa có lượt mở khóa trong khoảng này.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="col-12">
+              <h3 class="h6 fw-semibold">Truyện được ủng hộ nhiều nhất</h3>
+              <table class="table table-sm align-middle mb-0">
+                <thead><tr><th scope="col">Truyện</th><th scope="col" class="text-end">Lượt tặng</th><th scope="col" class="text-end">Xu</th></tr></thead>
+                <tbody>
+                <tr th:each="e : ${topDonated}">
+                  <td><div class="fw-semibold" th:text="${e.title}"></div><div class="small text-secondary" th:if="${e.detail != null}" th:text="${e.detail}"></div></td>
+                  <td class="text-end" th:text="${#numbers.formatInteger(e.unlocks, 1, 'POINT')}"></td>
+                  <td class="text-end fw-semibold" th:text="${#numbers.formatInteger(e.coins, 1, 'POINT')}"></td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(topDonated)}"><td colspan="3" class="text-center text-secondary py-4">Chưa có lượt ủng hộ trong khoảng này.</td></tr>
                 </tbody>
               </table>
             </div>

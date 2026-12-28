@@ -21,6 +21,15 @@ public class CoinSettings {
     public static final String MISSION_READ = "mission.read.coins";
     public static final String MISSION_COMMENT = "mission.comment.coins";
     public static final String MISSION_RATE = "mission.rate.coins";
+    public static final String VIP_PRICE = "vip.price";
+    public static final String VIP_DAYS = "vip.days";
+    // GA21: ngưỡng cảnh báo trên Dashboard
+    public static final String ALERT_TOPUP = "alert.topup.vnd";
+    public static final String ALERT_FREE_COINS = "alert.coins.free";
+    public static final String ALERT_GIFT_HOUR = "alert.gift.hour";
+    public static final String ALERT_COMPLAINTS = "alert.complaints";
+    // AA1: kiểm duyệt bình luận bằng AI (1 bật, 0 tắt)
+    public static final String AI_MODERATION = "ai.moderation";
 
     static final Map<String, String> DEFAULTS = new LinkedHashMap<>();
     static {
@@ -31,6 +40,14 @@ public class CoinSettings {
         DEFAULTS.put(MISSION_READ, "10");
         DEFAULTS.put(MISSION_COMMENT, "10");
         DEFAULTS.put(MISSION_RATE, "10");
+        // GM23: gói tháng 49.000đ dùng 30 ngày
+        DEFAULTS.put(VIP_PRICE, "49000");
+        DEFAULTS.put(VIP_DAYS, "30");
+        DEFAULTS.put(ALERT_TOPUP, "2000000");
+        DEFAULTS.put(ALERT_FREE_COINS, "2000");
+        DEFAULTS.put(ALERT_GIFT_HOUR, "50");
+        DEFAULTS.put(ALERT_COMPLAINTS, "5");
+        DEFAULTS.put(AI_MODERATION, "1");
     }
 
     private final EntityManager entities;
@@ -65,6 +82,40 @@ public class CoinSettings {
     public int missionReadCoins() { return number(MISSION_READ); }
     public int missionCommentCoins() { return number(MISSION_COMMENT); }
     public int missionRateCoins() { return number(MISSION_RATE); }
+    public int vipPrice() { return number(VIP_PRICE); }
+    public int vipDays() { return number(VIP_DAYS); }
+    public int alertTopup() { return number(ALERT_TOPUP); }
+    public int alertFreeCoins() { return number(ALERT_FREE_COINS); }
+    public int alertGiftHour() { return number(ALERT_GIFT_HOUR); }
+    public int alertComplaints() { return number(ALERT_COMPLAINTS); }
+
+    public boolean aiModeration() { return number(AI_MODERATION) == 1; }
+
+    @Transactional
+    public void saveAiModeration(boolean on) {
+        store(new LinkedHashMap<>(Map.of(AI_MODERATION, on ? "1" : "0")));
+    }
+
+    // GA21: lưu riêng các ngưỡng cảnh báo
+    @Transactional
+    public void saveAlerts(Integer topup, Integer freeCoins, Integer giftHour, Integer complaints) {
+        Map<String, String> next = new LinkedHashMap<>();
+        next.put(ALERT_TOPUP, String.valueOf(range(topup, 10_000, 1_000_000_000, "Mức nạp trong ngày (đồng)")));
+        next.put(ALERT_FREE_COINS, String.valueOf(range(freeCoins, 1, 10_000_000, "Xu nhận miễn phí trong ngày")));
+        next.put(ALERT_GIFT_HOUR, String.valueOf(range(giftHour, 1, 1_000_000, "Lượt dùng một mã trong 1 giờ")));
+        next.put(ALERT_COMPLAINTS, String.valueOf(range(complaints, 1, 10_000, "Số khiếu nại đang chờ")));
+        store(next);
+    }
+
+    private void store(Map<String, String> next) {
+        next.forEach((key, value) -> {
+            AppSetting setting = entities.find(AppSetting.class, key);
+            if (setting == null) entities.persist(new AppSetting(key, value));
+            else setting.setValue(value);
+        });
+        entities.flush();
+        cache = null;
+    }
 
     public int[] checkinRewards() {
         try {
@@ -82,7 +133,12 @@ public class CoinSettings {
     }
 
     public record Form(Integer unlockPrice, String checkinRewards, Integer bundleDiscount, Integer missionReadTarget,
-                       Integer missionRead, Integer missionComment, Integer missionRate) {}
+                       Integer missionRead, Integer missionComment, Integer missionRate, Integer vipPrice, Integer vipDays) {
+        public Form(Integer unlockPrice, String checkinRewards, Integer bundleDiscount, Integer missionReadTarget,
+                    Integer missionRead, Integer missionComment, Integer missionRate) {
+            this(unlockPrice, checkinRewards, bundleDiscount, missionReadTarget, missionRead, missionComment, missionRate, null, null);
+        }
+    }
 
     @Transactional
     public void save(Form form) {
@@ -95,13 +151,11 @@ public class CoinSettings {
         next.put(MISSION_READ, String.valueOf(range(form.missionRead(), 0, 10_000, "Thưởng nhiệm vụ đọc")));
         next.put(MISSION_COMMENT, String.valueOf(range(form.missionComment(), 0, 10_000, "Thưởng nhiệm vụ bình luận")));
         next.put(MISSION_RATE, String.valueOf(range(form.missionRate(), 0, 10_000, "Thưởng nhiệm vụ đánh giá")));
-        next.forEach((key, value) -> {
-            AppSetting setting = entities.find(AppSetting.class, key);
-            if (setting == null) entities.persist(new AppSetting(key, value));
-            else setting.setValue(value);
-        });
-        entities.flush();
-        cache = null;
+        // Không gửi thì giữ giá trị cũ
+        next.put(VIP_PRICE, String.valueOf(form.vipPrice() == null ? vipPrice()
+                : range(form.vipPrice(), 10_000, 10_000_000, "Giá gói tháng (đồng)")));
+        next.put(VIP_DAYS, String.valueOf(form.vipDays() == null ? vipDays() : range(form.vipDays(), 1, 365, "Số ngày của gói tháng")));
+        store(next);
     }
 
     private static int range(Integer value, int min, int max, String label) {

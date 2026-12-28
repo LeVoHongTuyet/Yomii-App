@@ -61,7 +61,51 @@
             </div>
           </div></div>
         </section>
+        <section class="col-12">
+          <div class="card"><div class="card-body">
+            <h2 class="h6 fw-bold mb-3">Gói tháng (VIP)</h2>
+            <div class="row g-3">
+              <div class="col-sm-6 col-lg-3">
+                <label class="form-label" for="vipPrice">Giá gói tháng (đồng)</label>
+                <input class="form-control" id="vipPrice" name="vipPrice" type="number" min="10000" max="10000000" step="1000" required th:value="${values['vip.price']}">
+              </div>
+              <div class="col-sm-6 col-lg-3">
+                <label class="form-label" for="vipDays">Số ngày dùng</label>
+                <input class="form-control" id="vipDays" name="vipDays" type="number" min="1" max="365" required th:value="${values['vip.days']}" aria-describedby="vipHelp">
+              </div>
+              <div class="col-lg-6 align-self-end">
+                <div class="form-text" id="vipHelp">Trả qua VNPay. Trong thời gian VIP người đọc mở mọi chương đọc sớm không tốn xu. Mua thêm khi còn hạn thì cộng dồn số ngày.</div>
+              </div>
+            </div>
+          </div></div>
+        </section>
         <div class="col-12"><button type="submit" class="btn btn-primary"><i class="bi bi-check2" aria-hidden="true"></i><span class="ms-1">Lưu cài đặt</span></button></div>
+      </form>
+      <form class="card mt-4" id="alerts" method="post" th:action="@{/admin/coin-settings/alerts}" aria-labelledby="alertsTitle">
+        <div class="card-body">
+          <h2 class="h6 fw-bold mb-1" id="alertsTitle">Cảnh báo bất thường</h2>
+          <p class="small text-secondary mb-3">Dashboard báo khi vượt các ngưỡng dưới đây.</p>
+          <div class="row g-3">
+            <div class="col-sm-6 col-lg-3">
+              <label class="form-label" for="alertTopup">Một tài khoản nạp trong ngày từ (đồng)</label>
+              <input class="form-control" id="alertTopup" name="alertTopup" type="number" min="10000" max="1000000000" step="1000" required th:value="${values['alert.topup.vnd']}">
+            </div>
+            <div class="col-sm-6 col-lg-3">
+              <label class="form-label" for="alertFreeCoins">Một tài khoản nhận xu miễn phí trong ngày từ</label>
+              <input class="form-control" id="alertFreeCoins" name="alertFreeCoins" type="number" min="1" max="10000000" required th:value="${values['alert.coins.free']}" aria-describedby="alertFreeHelp">
+              <div class="form-text" id="alertFreeHelp">Điểm danh, nhiệm vụ, mã quà, admin cộng.</div>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+              <label class="form-label" for="alertGiftHour">Một mã quà được dùng trong 1 giờ từ (lượt)</label>
+              <input class="form-control" id="alertGiftHour" name="alertGiftHour" type="number" min="1" max="1000000" required th:value="${values['alert.gift.hour']}">
+            </div>
+            <div class="col-sm-6 col-lg-3">
+              <label class="form-label" for="alertComplaints">Khiếu nại đang chờ từ</label>
+              <input class="form-control" id="alertComplaints" name="alertComplaints" type="number" min="1" max="10000" required th:value="${values['alert.complaints']}">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary mt-3"><i class="bi bi-bell" aria-hidden="true"></i><span class="ms-1">Lưu ngưỡng cảnh báo</span></button>
+        </div>
       </form>
       <footer th:replace="~{fragments/footer :: footer}"></footer>
     </main>

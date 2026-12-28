@@ -44,3 +44,27 @@ test('nhãn nút mở trọn bộ', () => {
   assert.equal(bundleLabel({ chapters: 1, price: 50, discount: 0 }), 'Mở trọn bộ 1 chương · 50 xu');
   assert.equal(bundleLabel({ chapters: 0 }), '');
 });
+
+test('vip time left and donation limits (GM23, GM24)', async () => {
+  const { vipLeft, donateError, canComplain, txnIcon } = await import('../src/services/wallet.js');
+  const now = Date.parse('2026-12-25T10:00:00');
+  assert.equal(vipLeft('2027-01-06T09:00:00', now), 'Còn 12 ngày · đến 06/01/2027');
+  assert.equal(vipLeft('2026-12-24T09:00:00', now), '');
+  assert.equal(vipLeft(null, now), '');
+  assert.equal(donateError('100', 500), '');
+  assert.equal(donateError('5', 500), 'Nhập từ 10 đến 100.000 xu.');
+  assert.equal(donateError('1.5', 500), 'Nhập từ 10 đến 100.000 xu.');
+  assert.equal(donateError('600', 500), 'Ví chỉ còn 500 xu.');
+  assert.equal(donateError('600', null), '', 'chưa biết số dư thì để server kiểm');
+  assert.equal(canComplain({ type: 'VIP', status: 'PENDING', txnRef: 'YV1' }), true);
+  assert.equal(txnIcon('DONATE'), 'heart-outline');
+});
+
+test('missionBoost lấy hệ số sự kiện từ nhiệm vụ', async () => {
+  const { missionBoost } = await import('../src/services/wallet.js');
+  assert.equal(missionBoost([]), 1);
+  assert.equal(missionBoost(null), 1);
+  assert.equal(missionBoost([{ coins: 10, baseCoins: 10 }]), 1);
+  assert.equal(missionBoost([{ coins: 0, baseCoins: 0 }, { coins: 20, baseCoins: 10 }]), 2);
+  assert.equal(missionBoost([{ coins: 30, baseCoins: 10 }]), 3);
+});

@@ -33,6 +33,8 @@
                         <label class="form-label" for="createChapterContent">Nội dung chương</label>
                         <textarea class="form-control" id="createChapterContent" name="content" rows="8" disabled th:text="${createForm.content}"></textarea>
                         <div class="form-text">Nhập nội dung chữ cho chương truyện chữ. Bản nháp có thể để trống.</div>
+                        <button type="button" class="btn btn-sm btn-light border mt-2" data-ai-chapter><i class="bi bi-spellcheck" aria-hidden="true"></i><span class="ms-1">AI kiểm tra chương</span></button>
+                        <div class="mt-2 small" data-ai-result role="status"></div>
                     </div>
                     <div class="mb-3" data-comic-images hidden>
                         <label class="form-label" for="createChapterPageFiles">Ảnh trang truyện</label>

@@ -14,11 +14,14 @@ public class DashboardController {
     private final CommentRepository comments;
     private final FavoriteRepository favorites;
     private final ReadingHistoryRepository readingHistories;
+    private final com.yomii_app.backend.payment.AlertService alerts;
 
     public DashboardController(StoryRepository stories, ChapterRepository chapters,
                                UserRepository users, CategoryRepository categories,
                                CommentRepository comments, FavoriteRepository favorites,
-                               ReadingHistoryRepository readingHistories) {
+                               ReadingHistoryRepository readingHistories,
+                               com.yomii_app.backend.payment.AlertService alerts) {
+        this.alerts = alerts;
         this.stories = stories;
         this.chapters = chapters;
         this.users = users;
@@ -29,7 +32,11 @@ public class DashboardController {
     }
 
     @GetMapping({"/admin", "/admin/", "/admin/dashboard", "/admin/dashboard.html"})
-    public String getDashboardPage(Model model) {
+    public String getDashboardPage(Model model, org.springframework.security.core.Authentication authentication) {
+        // GA21: cảnh báo tiền xu chỉ admin thấy (biên tập viên, kiểm duyệt viên không vào được trang thanh toán)
+        boolean admin = authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        model.addAttribute("alerts", admin ? alerts.alerts(java.time.LocalDateTime.now()) : java.util.List.of());
         // Số liệu chính
         model.addAttribute("storyCount", stories.countByDeletedAtIsNull());
         model.addAttribute("chapterCount", chapters.countByDeletedAtIsNullAndStory_DeletedAtIsNull());

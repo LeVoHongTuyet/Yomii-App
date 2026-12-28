@@ -30,7 +30,13 @@ public class WalletService {
     public static final long MAX_ADJUST = 1_000_000;
 
     public enum Confirm { OK, BAD_SIGNATURE, NOT_FOUND, BAD_AMOUNT, ALREADY }
-    public record Confirmation(Confirm result, CoinTransaction txn) {}
+    // vipUntil: hạn gói tháng sau giao dịch VIP, đọc sẵn trong giao dịch để trang kết quả khỏi chạm quan hệ lười
+    public record Confirmation(Confirm result, CoinTransaction txn, LocalDateTime vipUntil) {
+        public Confirmation(Confirm result, CoinTransaction txn) {
+            this(result, txn, txn != null && CoinTransaction.VIP.equals(txn.getType()) && txn.getUser() != null
+                    ? txn.getUser().getVipUntil() : null);
+        }
+    }
 
     private final EntityManager entities;
     private final VnpayGateway vnpay;
@@ -107,6 +113,59 @@ public class WalletService {
         return new Checkout(txn.getTxnRef(), vnpay.payUrl(txn, returnUrl, clientIp));
     }
 
+    // ---------- GM23: gói tháng VIP ----------
+    public record VipOffer(int price, int days, boolean active, LocalDateTime until, boolean canBuy) {}
+
+    @Transactional(readOnly = true)
+    public VipOffer vipOffer(String userId) {
+        User user = activeUser(userId, LockModeType.NONE);
+        return new VipOffer(settings.vipPrice(), settings.vipDays(), user.isVip(), user.getVipUntil(), vnpay.configured());
+    }
+
+    @Transactional
+    public Checkout startVip(String userId, String appReturn, String returnUrl, String clientIp) {
+        if (!vnpay.configured()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Cổng thanh toán chưa được cấu hình.");
+        }
+        User user = activeUser(userId, LockModeType.NONE);
+        int days = settings.vipDays();
+        CoinTransaction txn = new CoinTransaction();
+        txn.setUser(user);
+        txn.setType(CoinTransaction.VIP);
+        txn.setStatus(CoinTransaction.PENDING);
+        txn.setCoins(0L);
+        txn.setVipDays(days);
+        txn.setAmount((long) settings.vipPrice());
+        txn.setPackName("Gói tháng " + days + " ngày");
+        txn.setGateway("VNPAY");
+        txn.setTxnRef("YV" + LocalDateTime.now().format(REF) + String.format("%06d", RANDOM.nextInt(1_000_000)));
+        txn.setAppReturn(safeAppReturn(appReturn));
+        entities.persist(txn);
+        entities.flush();
+        return new Checkout(txn.getTxnRef(), vnpay.payUrl(txn, returnUrl, clientIp));
+    }
+
+    static boolean paidType(CoinTransaction txn) {
+        return CoinTransaction.TOPUP.equals(txn.getType()) || CoinTransaction.VIP.equals(txn.getType());
+    }
+
+    private static final DateTimeFormatter UNTIL = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
+
+    // Giao dịch đã trả tiền: cộng xu (nạp xu) hoặc cộng ngày VIP (gói tháng, cộng dồn khi còn hạn).
+    // Người gọi đã khóa dòng user. Trả về câu báo cho người dùng.
+    public static String grant(CoinTransaction txn, User user, LocalDateTime now) {
+        if (CoinTransaction.VIP.equals(txn.getType())) {
+            LocalDateTime from = user.getVipUntil() != null && user.getVipUntil().isAfter(now) ? user.getVipUntil() : now;
+            int days = txn.getVipDays() == null ? 30 : txn.getVipDays();
+            user.setVipUntil(from.plusDays(days));
+            txn.setBalanceAfter(user.getCoins());
+            return "Gói tháng " + days + " ngày đã kích hoạt, dùng đến " + user.getVipUntil().format(UNTIL) + ".";
+        }
+        user.setCoins(user.getCoins() + txn.getCoins());
+        txn.setBalanceAfter(user.getCoins());
+        return "+" + txn.getCoins() + " xu (" + txn.getPackName() + "). Số dư: " + user.getCoins() + " xu.";
+    }
+
     // Chỉ cho quay về app (scheme yomii, hoặc exp khi chạy Expo Go); địa chỉ khác bỏ qua để không thành chuyển hướng mở
     static String safeAppReturn(String url) {
         if (url == null || url.isBlank() || url.length() > 255) return null;
@@ -123,7 +182,7 @@ public class WalletService {
         CoinTransaction txn = entities.createQuery("select t from CoinTransaction t where t.txnRef = :ref", CoinTransaction.class)
                 .setParameter("ref", ref).setLockMode(LockModeType.PESSIMISTIC_WRITE)
                 .getResultStream().findFirst().orElse(null);
-        if (txn == null || !CoinTransaction.TOPUP.equals(txn.getType())) return new Confirmation(Confirm.NOT_FOUND, null);
+        if (txn == null || !paidType(txn)) return new Confirmation(Confirm.NOT_FOUND, null);
         if (!String.valueOf(txn.getAmount() * 100).equals(fields.get("vnp_Amount"))) {
             return new Confirmation(Confirm.BAD_AMOUNT, txn);
         }
@@ -146,10 +205,9 @@ public class WalletService {
         if (user != null) {
             entities.lock(user, LockModeType.PESSIMISTIC_WRITE);
             entities.refresh(user);
-            user.setCoins(user.getCoins() + txn.getCoins());
-            txn.setBalanceAfter(user.getCoins());
-            notices.send(user, Notice.PAYMENT, "Nạp xu thành công",
-                    "+" + txn.getCoins() + " xu (" + txn.getPackName() + "). Số dư: " + user.getCoins() + " xu.", null);
+            String message = grant(txn, user, LocalDateTime.now());
+            notices.send(user, Notice.PAYMENT, CoinTransaction.VIP.equals(txn.getType()) ? "Mua gói tháng thành công" : "Nạp xu thành công",
+                    message, null);
         } else {
             log.warn("Giao dịch {} đã trả tiền nhưng tài khoản đã bị xóa", txn.getTxnRef());
         }
@@ -162,9 +220,9 @@ public class WalletService {
     public void expireStale() {
         int expired = entities.createQuery("""
                         update CoinTransaction t set t.status = :expired
-                        where t.status = :pending and t.type = :topup and t.createAt < :before""")
+                        where t.status = :pending and t.type in :paid and t.createAt < :before""")
                 .setParameter("expired", CoinTransaction.EXPIRED).setParameter("pending", CoinTransaction.PENDING)
-                .setParameter("topup", CoinTransaction.TOPUP)
+                .setParameter("paid", List.of(CoinTransaction.TOPUP, CoinTransaction.VIP))
                 .setParameter("before", LocalDateTime.now().minusMinutes(vnpay.timeoutMinutes() + 10L))
                 .executeUpdate();
         if (expired > 0) log.info("Đã ghi hết hạn {} giao dịch nạp xu", expired);
@@ -210,6 +268,8 @@ public class WalletService {
 
     private List<Chapter> lockedChapters(String userId, Long storyId) {
         reading.visibleStory(storyId);
+        // VIP đọc được hết, không còn chương nào phải mua
+        if (reading.vip(userId)) return List.of();
         java.util.Set<Long> opened = reading.unlockedChapterIds(userId, storyId);
         return entities.createQuery("""
                         select c from Chapter c where c.story.id = :story and c.deletedAt is null and c.isPublished = true

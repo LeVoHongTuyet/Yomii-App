@@ -16,9 +16,37 @@ import jakarta.servlet.http.HttpServletResponse;
 @Controller
 public class ShareController {
     private final StoryRepository stories;
+    private final jakarta.persistence.EntityManager entities;
 
-    public ShareController(StoryRepository stories) {
+    public ShareController(StoryRepository stories, jakarta.persistence.EntityManager entities) {
         this.stories = stories;
+        this.entities = entities;
+    }
+
+    // GM25: danh sách đọc được chia sẻ. Mở app thì vào yomii://reading-list/{code}
+    @GetMapping("/l/{code}")
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public String list(@PathVariable String code, Model model, HttpServletResponse response) {
+        var list = com.yomii_app.backend.api.ReadingListController.sharedList(entities, code);
+        if (list == null) {
+            response.setStatus(HttpStatus.NOT_FOUND.value());
+            return "share/missing";
+        }
+        var items = com.yomii_app.backend.api.ReadingListController.stories(entities, list.getId());
+        model.addAttribute("list", list);
+        model.addAttribute("owner", com.yomii_app.backend.api.ReadingListController.ownerName(
+                entities.find(com.yomii_app.backend.entity.User.class, list.getUserId())));
+        model.addAttribute("stories", items.stream().limit(50).toList());
+        model.addAttribute("total", items.size());
+        model.addAttribute("covers", items.stream().limit(50).map(s -> absolute(s.getCoverImage())).toList());
+        model.addAttribute("appLink", "yomii://reading-list/" + list.getCode());
+        model.addAttribute("pageUrl", ServletUriComponentsBuilder.fromCurrentRequestUri().build().toUriString());
+        return "share/list";
+    }
+
+    private static String absolute(String url) {
+        if (url == null || !url.startsWith("/")) return url;
+        return ServletUriComponentsBuilder.fromCurrentContextPath().path(url).build().toUriString();
     }
 
     @GetMapping("/s/{id}")

@@ -168,6 +168,9 @@ public class UserService {
         for (String entity : new String[]{"CommentLike", "MissionClaim", "DailyRead", "AuthorFollow", "BookmarkSync", "ReadMark"}) {
             entityManager.createQuery("delete from " + entity + " e where e.userId = :id").setParameter("id", userId).executeUpdate();
         }
+        // Danh sách đọc (GM25)
+        entityManager.createQuery("delete from ReadingListItem i where i.list.id in (select l.id from ReadingList l where l.userId = :id)").setParameter("id", userId).executeUpdate();
+        entityManager.createQuery("delete from ReadingList l where l.userId = :id").setParameter("id", userId).executeUpdate();
         entityManager.createQuery("update CoinTransaction t set t.user = null where t.user.id = :id").setParameter("id", userId).executeUpdate();
         userRepository.delete(user);
         // Ảnh đại diện và ảnh bìa chỉ thuộc user này: xóa file sau khi xóa user thành công (Q11)

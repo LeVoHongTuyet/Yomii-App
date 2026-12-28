@@ -1,22 +1,34 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useCallback } from 'react';
-import { Pressable, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Alert, Pressable, View } from 'react-native';
 import * as api from '../data/api';
 import { useAuth } from '../hooks/useAuth';
 import { useLoad } from '../hooks/useLoad';
 import { c as tc } from '../hooks/useTheme';
+import { badgeIcon } from '../services/badges';
 import Text from './ThemedText';
 
-const ICONS = {
-  first: 'book', ch10: 'rocket', ch100: 'library', ch500: 'trophy',
-  streak3: 'flame', streak7: 'flame', streak30: 'medal', comment10: 'chatbubbles',
-};
-
 // GM19: thành tích đọc trên server (mọi máy): số chương, chuỗi ngày, huy hiệu
+// GM27: chạm huy hiệu đã đạt để hiện nó cạnh tên khi bình luận; chạm lại để app tự chọn
 export default function AchievementsCard({ enabled }) {
   const { authed } = useAuth();
   const load = useCallback(() => authed(api.getAchievements), [authed]);
-  const { data, error, reload } = useLoad(load, { enabled });
+  const { data: loaded, error, reload } = useLoad(load, { enabled });
+  const [changed, setChanged] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const data = changed || loaded;
+
+  async function feature(badge) {
+    if (!badge.earned || busy) return;
+    setBusy(true);
+    try {
+      setChanged(await authed(api.setFeaturedBadge, data.featured === badge.key ? '' : badge.key));
+    } catch (e) {
+      Alert.alert('Chưa đổi được huy hiệu', e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
   if (error && !data) {
     return (
       <Pressable accessibilityRole="button" onPress={reload} style={{ marginHorizontal: 16, minHeight: 48, justifyContent: 'center' }}>
@@ -47,16 +59,28 @@ export default function AchievementsCard({ enabled }) {
           </View>
         ))}
       </View>
+      {data.shown ? (
+        <Text style={{ color: tc('#6b6472'), fontSize: 13 }}>
+          Hiện cạnh tên khi bình luận: <Text style={{ fontWeight: '800', color: tc('#7a4700') }}>{data.badges.find((b) => b.key === data.shown)?.title}</Text>
+          {data.featured ? '' : ' (tự chọn)'}. Chạm huy hiệu đã đạt để đổi.
+        </Text>
+      ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {data.badges.map((b) => (
-          <View key={b.key} accessible accessibilityLabel={`${b.title}: ${b.description}. ${b.earned ? 'Đã đạt' : `Tiến độ ${b.progress} trên ${b.target}`}`}
-            style={{ width: '23%', flexGrow: 1, alignItems: 'center', padding: 8, gap: 4, borderRadius: 14,
-              backgroundColor: tc(b.earned ? '#fff1d6' : '#f6f1f8'), opacity: b.earned ? 1 : 0.75 }}>
-            <Ionicons name={ICONS[b.key] || 'star'} size={24} color={tc(b.earned ? '#d88a16' : '#b9a7c4')} />
-            <Text numberOfLines={2} style={{ fontSize: 11, fontWeight: '800', textAlign: 'center', color: tc(b.earned ? '#7a4700' : '#85627c') }}>{b.title}</Text>
-            {!b.earned && <Text style={{ fontSize: 10, color: tc('#85627c') }}>{b.progress}/{b.target}</Text>}
-          </View>
-        ))}
+        {data.badges.map((b) => {
+          const shown = b.key === data.shown;
+          return (
+            <Pressable key={b.key} disabled={!b.earned || busy} onPress={() => feature(b)}
+              accessibilityRole={b.earned ? 'button' : undefined} accessibilityState={{ selected: shown, disabled: !b.earned }}
+              accessibilityLabel={`${b.title}: ${b.description}. ${b.earned ? (shown ? 'Đang hiện cạnh tên' : 'Đã đạt, chạm để hiện cạnh tên') : `Tiến độ ${b.progress} trên ${b.target}`}`}
+              style={{ width: '23%', flexGrow: 1, alignItems: 'center', padding: 8, gap: 4, borderRadius: 14,
+                borderWidth: 2, borderColor: shown ? tc('#d88a16') : 'transparent',
+                backgroundColor: tc(b.earned ? '#fff1d6' : '#f6f1f8'), opacity: b.earned ? 1 : 0.75 }}>
+              <Ionicons name={badgeIcon(b.key)} size={24} color={tc(b.earned ? '#d88a16' : '#b9a7c4')} />
+              <Text numberOfLines={2} style={{ fontSize: 11, fontWeight: '800', textAlign: 'center', color: tc(b.earned ? '#7a4700' : '#85627c') }}>{b.title}</Text>
+              {!b.earned && <Text style={{ fontSize: 10, color: tc('#85627c') }}>{b.progress}/{b.target}</Text>}
+            </Pressable>
+          );
+        })}
       </View>
     </View>
   );

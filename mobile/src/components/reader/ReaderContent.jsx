@@ -10,7 +10,7 @@ const serif = Platform.OS === 'ios' ? 'Georgia' : 'serif';
 
 // A boundary only updates the active sentence. A small same-color shadow adds
 // weight without changing glyph widths or moving the surrounding words.
-const Sentence = memo(function Sentence({ session, item, index, style, theme, tap, measure }) {
+const Sentence = memo(function Sentence({ session, item, index, style, theme, tap, hold, measure }) {
   const current = useCallback(() => {
     const state = session.player.current();
     return state.index === index && state.playing ? state : null;
@@ -22,7 +22,8 @@ const Sentence = memo(function Sentence({ session, item, index, style, theme, ta
   return (
     <Text onLayout={e => measure(index, e.nativeEvent.layout)}
       onTextLayout={e => measure(index, { lines: e.nativeEvent.lines })}
-      onPress={tap ? () => tap(index) : undefined} style={[style, { marginTop: item.paragraph ? 13 : 0 }]}>
+      onPress={tap ? () => tap(index) : undefined} onLongPress={hold ? () => hold(index) : undefined}
+      style={[style, { marginTop: item.paragraph ? 13 : 0 }]}>
       <Text style={active ? { backgroundColor: theme.tint } : undefined}>
         {item.text.slice(0, start)}
         {end > start && <Text style={{ color: theme.accent, textShadowColor: theme.accent,
@@ -33,7 +34,7 @@ const Sentence = memo(function Sentence({ session, item, index, style, theme, ta
   );
 });
 
-export default function ReaderContent({ chapter, session, rows, theme, size, spacing, scrollProps, listen, toggle, open, setScrolled }) {
+export default function ReaderContent({ chapter, session, rows, theme, size, spacing, scrollProps, listen, toggle, open, setScrolled, explain }) {
   const ref = useRef(null);
   const positions = useRef([]);
   const measure = useCallback((index, data) => {
@@ -46,8 +47,8 @@ export default function ReaderContent({ chapter, session, rows, theme, size, spa
   const style = useMemo(() => ({ fontSize: size, lineHeight: lineHeight(size, spacing),
     color: theme.text, fontFamily: serif }), [theme, size, spacing]);
   const elements = useMemo(() => rows.map((item, index) => (
-    <Sentence key={index} {...{ session, item, index, style, theme, measure }} tap={open ? listen : undefined} />
-  )), [rows, session, style, theme, open, listen, measure]);
+    <Sentence key={index} {...{ session, item, index, style, theme, measure }} tap={open ? listen : undefined} hold={explain} />
+  )), [rows, session, style, theme, open, listen, measure, explain]);
 
   const follow = useCallback(() => {
     const { index, offset, playing } = session.player.current();

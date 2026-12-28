@@ -8,6 +8,7 @@ import { browseRoute } from '../../services/browse';
 import StoryTypes from '../../components/StoryTypes';
 import { getBanners, getCategories } from '../../data/api';
 import CheckInCard from '../../components/CheckInCard';
+import ContinueListening from '../../components/ContinueListening';
 import MissionsCard from '../../components/MissionsCard';
 import { useLoad } from '../../hooks/useLoad';
 import {
@@ -234,6 +235,7 @@ export default function Home() {
               </View>
             </View>
             <StoryTypes type={type} setType={setType} />
+            <ContinueListening />
             <CheckInCard compact />
             <MissionsCard compact />
             {error ? (

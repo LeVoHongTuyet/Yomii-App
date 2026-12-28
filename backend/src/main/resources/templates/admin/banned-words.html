@@ -29,6 +29,34 @@
               <button type="submit" class="btn btn-primary mt-3"><i class="bi bi-plus-lg" aria-hidden="true"></i><span class="ms-1">Thêm</span></button>
             </div>
           </form>
+          <div class="card mt-4" id="ai">
+            <div class="card-body">
+              <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                <h2 class="h6 fw-bold mb-0"><i class="bi bi-robot me-1" aria-hidden="true"></i>Kiểm duyệt bằng AI</h2>
+                <span class="badge rounded-pill" th:classappend="${aiReady and aiOn ? 'badge-soft-success' : 'badge-soft-muted'}"
+                      th:text="${!aiReady ? 'Chưa cấu hình' : (aiOn ? 'Đang bật' : 'Đang tắt')}"></span>
+              </div>
+              <p class="text-secondary small">Bình luận không có từ cấm vẫn hiện ngay; AI xem lại sau vài giây. Nếu xúc phạm, spam hoặc tiết lộ nội dung (kể cả viết lách để né từ cấm) thì tự ẩn và chuyển sang “Chờ duyệt” kèm lý do.</p>
+              <p class="small text-danger" th:if="${!aiReady}">Chưa có khóa AI. Thêm YOMII_GEMINI_API_KEY vào backend/.env rồi khởi động lại.</p>
+              <form method="post" th:action="@{/admin/banned-words/ai}" class="mb-3" th:if="${aiReady}">
+                <input type="hidden" name="on" th:value="${!aiOn}">
+                <button type="submit" class="btn btn-sm" th:classappend="${aiOn ? 'btn-outline-danger' : 'btn-primary'}"
+                        th:text="${aiOn ? 'Tắt kiểm duyệt AI' : 'Bật kiểm duyệt AI'}"></button>
+              </form>
+              <form method="post" th:action="@{/admin/banned-words/ai-test}" th:if="${aiReady}">
+                <label class="form-label small fw-semibold" for="aiText">Thử một bình luận</label>
+                <div class="input-group">
+                  <input class="form-control" id="aiText" name="text" maxlength="255" required th:value="${aiText}" placeholder="Ví dụ: đ.ồ n.g.u, truyện như rác">
+                  <button type="submit" class="btn btn-light border">Thử</button>
+                </div>
+                <div class="mt-2 small" th:if="${aiVerdict != null}" role="status">
+                  <span class="badge rounded-pill" th:classappend="${aiVerdict.hide() ? 'badge-soft-warning' : 'badge-soft-success'}"
+                        th:text="${aiVerdict.hide() ? 'Sẽ ẩn · ' + aiVerdict.label() : 'Cho hiện · OK'}"></span>
+                  <span class="text-secondary ms-1" th:text="${aiVerdict.reason()}"></span>
+                </div>
+              </form>
+            </div>
+          </div>
         </section>
         <section class="col-lg-7" aria-label="Danh sách từ cấm">
           <div class="card">

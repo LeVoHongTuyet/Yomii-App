@@ -542,7 +542,10 @@ class ProposalFeatureTests {
         var admin = user("boss").roles("ADMIN");
         Long id = entities.createQuery("select c.id from TopupComplaint c where c.username = 'complainer'", Long.class).getSingleResult();
         mvc.perform(get("/admin/complaints").with(admin)).andExpect(status().isOk())
-                .andExpect(model().attribute("openCount", 1L)).andExpect(content().string(containsString(txnRef)));
+                .andExpect(model().attribute("openCount", 1L)).andExpect(content().string(containsString(txnRef)))
+                // Form xử lý phải có CSRF token, thiếu là bấm nút ra trang 403
+                .andExpect(content().string(org.hamcrest.Matchers.matchesRegex(
+                        "(?s).*<form[^>]*/admin/complaints/\\d+/reject[^>]*>\\s*<input type=\"hidden\" name=\"_csrf\".*")));
         mvc.perform(post("/admin/complaints/" + id + "/resolve").with(admin).with(csrf()).param("reason", ""))
                 .andExpect(flash().attribute("formError", containsString("lý do")));
         mvc.perform(post("/admin/complaints/" + id + "/resolve").with(admin).with(csrf()).param("reason", "VNPay đã ghi nhận"))

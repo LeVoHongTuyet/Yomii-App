@@ -25,15 +25,35 @@ public class CheckInService {
 
     public record Day(int day, int coins, boolean done, boolean today) {}
     // streak: chuỗi hiện tại (0 nếu đã đứt); reward: xu của lần điểm danh hôm nay (đã nhận hoặc sắp nhận)
-    public record Status(boolean checkedToday, int streak, int reward, List<Day> week) {}
+    // event: sự kiện nhân xu đang chạy (GA19), null nếu không có; coins trong week đã nhân hệ số
+    public record Status(boolean checkedToday, int streak, int reward, List<Day> week, CoinEventService.Active event) {
+        public Status(boolean checkedToday, int streak, int reward, List<Day> week) {
+            this(checkedToday, streak, reward, week, null);
+        }
+    }
     public record Result(boolean claimed, int coins, long balance, Status status) {}
 
     private final EntityManager entities;
     private final CoinSettings settings;
+    private final CoinEventService events;
 
-    public CheckInService(EntityManager entities, CoinSettings settings) {
+    public CheckInService(EntityManager entities, CoinSettings settings, CoinEventService events) {
         this.entities = entities;
         this.settings = settings;
+        this.events = events;
+    }
+
+    // Mức thưởng 7 ngày, đã nhân hệ số sự kiện nếu đang có
+    private int[] rewards(CoinEventService.Active event) {
+        int[] base = settings.checkinRewards();
+        if (event == null) return base;
+        int[] boosted = new int[base.length];
+        for (int i = 0; i < base.length; i++) boosted[i] = base[i] * event.multiplier();
+        return boosted;
+    }
+
+    private static Status withEvent(Status status, CoinEventService.Active event) {
+        return new Status(status.checkedToday(), status.streak(), status.reward(), status.week(), event);
     }
 
     public static LocalDate today() {
@@ -46,7 +66,28 @@ public class CheckInService {
 
     @Transactional(readOnly = true)
     public Status status(String userId, LocalDate today) {
-        return status(last(userId), today, settings.checkinRewards());
+        CoinEventService.Active event = events.active(LocalDateTime.now());
+        return received(userId, withEvent(status(last(userId), today, rewards(event)), event), today);
+    }
+
+    // Ngày đã điểm danh hiện đúng số xu đã nhận lúc đó (có thể khác mức hiện tại nếu lúc ấy có/không có
+    // sự kiện nhân xu, hoặc admin đã đổi mức thưởng); ngày chưa tới mới hiện mức hiện tại.
+    private Status received(String userId, Status status, LocalDate today) {
+        int lastDone = 0;
+        for (Day d : status.week()) if (d.done()) lastDone = d.day();
+        if (lastDone == 0) return status;
+        LocalDate lastDay = status.checkedToday() ? today : today.minusDays(1);
+        LocalDate first = lastDay.minusDays(lastDone - 1L);
+        java.util.Map<LocalDate, Integer> got = new java.util.HashMap<>();
+        entities.createQuery("select c from CheckIn c where c.user.id = :user and c.day >= :from and c.day <= :to", CheckIn.class)
+                .setParameter("user", userId).setParameter("from", first).setParameter("to", lastDay)
+                .getResultList().forEach(c -> got.put(c.getDay(), c.getCoins()));
+        List<Day> week = status.week().stream().map(d -> {
+            Integer coins = d.done() ? got.get(first.plusDays(d.day() - 1L)) : null;
+            return coins == null ? d : new Day(d.day(), coins, true, d.today());
+        }).toList();
+        int reward = status.checkedToday() && got.containsKey(today) ? got.get(today) : status.reward();
+        return new Status(status.checkedToday(), status.streak(), reward, week, status.event());
     }
 
     @Transactional
@@ -57,11 +98,12 @@ public class CheckInService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Phiên đăng nhập không còn hợp lệ.");
         }
         CheckIn last = last(userId);
+        CoinEventService.Active event = events.active(LocalDateTime.now());
+        int[] rewards = rewards(event);
         if (last != null && last.getDay().equals(today)) {
-            return new Result(false, 0, user.getCoins(), status(last, today, settings.checkinRewards()));
+            return new Result(false, 0, user.getCoins(), received(userId, withEvent(status(last, today, rewards), event), today));
         }
         int streak = last != null && last.getDay().equals(today.minusDays(1)) ? last.getStreak() + 1 : 1;
-        int[] rewards = settings.checkinRewards();
         int coins = reward(rewards, streak);
 
         CheckIn checkIn = new CheckIn();
@@ -78,10 +120,11 @@ public class CheckInService {
         txn.setStatus(CoinTransaction.SUCCESS);
         txn.setCoins((long) coins);
         txn.setBalanceAfter(user.getCoins());
-        txn.setNote("Chuỗi " + streak + " ngày liên tiếp");
+        txn.setNote("Chuỗi " + streak + " ngày liên tiếp"
+                + (event == null ? "" : " · " + event.name() + " x" + event.multiplier()));
         txn.setCompletedAt(LocalDateTime.now());
         entities.persist(txn);
-        return new Result(true, coins, user.getCoins(), status(checkIn, today, rewards));
+        return new Result(true, coins, user.getCoins(), received(userId, withEvent(status(checkIn, today, rewards), event), today));
     }
 
     private CheckIn last(String userId) {

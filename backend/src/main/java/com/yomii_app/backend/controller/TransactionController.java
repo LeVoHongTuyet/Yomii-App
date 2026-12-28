@@ -30,6 +30,8 @@ public class TransactionController {
         TYPES.put(CoinTransaction.CHECKIN, "Điểm danh");
         TYPES.put(CoinTransaction.MISSION, "Nhiệm vụ");
         TYPES.put(CoinTransaction.GIFT, "Mã quà tặng");
+        TYPES.put(CoinTransaction.VIP, "Gói tháng");
+        TYPES.put(CoinTransaction.DONATE, "Ủng hộ truyện");
         STATUSES.put(CoinTransaction.SUCCESS, "Thành công");
         STATUSES.put(CoinTransaction.PENDING, "Đang chờ");
         STATUSES.put(CoinTransaction.FAILED, "Thất bại");
@@ -56,7 +58,7 @@ public class TransactionController {
         Filter filter = new Filter(blank(user), TYPES.containsKey(type) ? type : null,
                 STATUSES.containsKey(status) ? status : null, from, to);
         List<CoinTransaction> list = find(entities, filter, LIMIT);
-        long revenue = list.stream().filter(t -> CoinTransaction.TOPUP.equals(t.getType())
+        long revenue = list.stream().filter(t -> (CoinTransaction.TOPUP.equals(t.getType()) || CoinTransaction.VIP.equals(t.getType()))
                 && CoinTransaction.SUCCESS.equals(t.getStatus())).mapToLong(t -> t.getAmount() == null ? 0 : t.getAmount()).sum();
         model.addAttribute("transactions", list);
         model.addAttribute("filter", filter);

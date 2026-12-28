@@ -27,14 +27,29 @@ public class CoinSettingsController {
     public String save(@RequestParam(required = false) Integer unlockPrice, @RequestParam(required = false) String checkinRewards,
                        @RequestParam(required = false) Integer bundleDiscount, @RequestParam(required = false) Integer missionReadTarget,
                        @RequestParam(required = false) Integer missionRead, @RequestParam(required = false) Integer missionComment,
-                       @RequestParam(required = false) Integer missionRate, RedirectAttributes redirect) {
+                       @RequestParam(required = false) Integer missionRate, @RequestParam(required = false) Integer vipPrice,
+                       @RequestParam(required = false) Integer vipDays, RedirectAttributes redirect) {
         try {
             settings.save(new CoinSettings.Form(unlockPrice, checkinRewards, bundleDiscount, missionReadTarget,
-                    missionRead, missionComment, missionRate));
+                    missionRead, missionComment, missionRate, vipPrice, vipDays));
             redirect.addFlashAttribute("successMessage", "Đã lưu cài đặt xu. App dùng giá trị mới ngay.");
         } catch (IllegalArgumentException e) {
             redirect.addFlashAttribute("formError", e.getMessage());
         }
         return "redirect:/admin/coin-settings";
+    }
+
+    // GA21: ngưỡng cảnh báo bất thường hiện trên Dashboard
+    @PostMapping("/admin/coin-settings/alerts")
+    public String saveAlerts(@RequestParam(required = false) Integer alertTopup, @RequestParam(required = false) Integer alertFreeCoins,
+                             @RequestParam(required = false) Integer alertGiftHour, @RequestParam(required = false) Integer alertComplaints,
+                             RedirectAttributes redirect) {
+        try {
+            settings.saveAlerts(alertTopup, alertFreeCoins, alertGiftHour, alertComplaints);
+            redirect.addFlashAttribute("successMessage", "Đã lưu ngưỡng cảnh báo.");
+        } catch (IllegalArgumentException e) {
+            redirect.addFlashAttribute("formError", e.getMessage());
+        }
+        return "redirect:/admin/coin-settings#alerts";
     }
 }

@@ -74,6 +74,9 @@ public class ProfileActivityController {
     @org.springframework.beans.factory.annotation.Autowired
     private com.yomii_app.backend.community.NoticeService notices;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.yomii_app.backend.ai.AiCommentModerator moderator;
+
     @PostMapping("/api/v1/stories/{storyId}/comments")
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
@@ -108,7 +111,10 @@ public class ProfileActivityController {
         boolean blocked = filter.blocked(comment.getContent());
         comment.setStatus(!blocked);
         comment.setFlagged(blocked);
+        if (blocked) comment.setModerationNote("Có từ cấm");
         entities.persist(comment);
+        // AA1: lọt qua từ cấm thì AI xem lại ở luồng nền sau khi lưu
+        if (!blocked) moderator.reviewLater(comment.getId());
         if (parent != null && !blocked && !parent.getUser().getId().equals(user.getId())) {
             String who = user.getUsername();
             String text = comment.getContent();

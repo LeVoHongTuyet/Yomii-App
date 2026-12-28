@@ -25,15 +25,19 @@ public class MissionService {
     public static final String COMMENT = "COMMENT";
     public static final String RATE = "RATE";
 
-    public record Mission(String key, String title, int progress, int target, int coins, boolean done, boolean claimed) {}
+    // coins đã nhân hệ số sự kiện (GA19); baseCoins là mức thường, bằng coins khi không có sự kiện
+    public record Mission(String key, String title, int progress, int target, int coins, boolean done, boolean claimed,
+                          int baseCoins) {}
     public record ClaimResult(boolean claimed, int coins, long balance, List<Mission> missions) {}
 
     private final EntityManager entities;
     private final CoinSettings settings;
+    private final CoinEventService events;
 
-    public MissionService(EntityManager entities, CoinSettings settings) {
+    public MissionService(EntityManager entities, CoinSettings settings, CoinEventService events) {
         this.entities = entities;
         this.settings = settings;
+        this.events = events;
     }
 
     // Gọi khi người đọc mở một chương; mở lại cùng chương trong ngày thì bỏ qua
@@ -64,19 +68,20 @@ public class MissionService {
                         select m.key from MissionClaim m where m.userId = :user and m.day = :day""", String.class)
                 .setParameter("user", userId).setParameter("day", day).getResultStream().collect(Collectors.toSet());
         int target = settings.missionReadTarget();
+        int factor = events.multiplier(LocalDateTime.now());
         return List.of(
-                mission(READ, "Đọc " + target + " chương", read, target, settings.missionReadCoins(), claimed),
-                mission(COMMENT, "Viết 1 bình luận", comments, 1, settings.missionCommentCoins(), claimed),
-                mission(RATE, "Đánh giá 1 truyện", ratings, 1, settings.missionRateCoins(), claimed));
+                mission(READ, "Đọc " + target + " chương", read, target, settings.missionReadCoins(), factor, claimed),
+                mission(COMMENT, "Viết 1 bình luận", comments, 1, settings.missionCommentCoins(), factor, claimed),
+                mission(RATE, "Đánh giá 1 truyện", ratings, 1, settings.missionRateCoins(), factor, claimed));
     }
 
     static LocalDateTime serverTime(LocalDate vietnamDay) {
         return vietnamDay.atStartOfDay(CheckInService.ZONE).withZoneSameInstant(java.time.ZoneId.systemDefault()).toLocalDateTime();
     }
 
-    private static Mission mission(String key, String title, long count, int target, int coins, Set<String> claimed) {
+    private static Mission mission(String key, String title, long count, int target, int coins, int factor, Set<String> claimed) {
         int progress = (int) Math.min(count, target);
-        return new Mission(key, title, progress, target, coins, progress >= target, claimed.contains(key));
+        return new Mission(key, title, progress, target, coins * factor, progress >= target, claimed.contains(key), coins);
     }
 
     @Transactional
@@ -100,7 +105,8 @@ public class MissionService {
         txn.setStatus(CoinTransaction.SUCCESS);
         txn.setCoins((long) mission.coins());
         txn.setBalanceAfter(user.getCoins());
-        txn.setNote(mission.title());
+        txn.setNote(mission.title() + (mission.coins() > mission.baseCoins()
+                ? " · thưởng x" + (mission.coins() / Math.max(1, mission.baseCoins())) : ""));
         txn.setCompletedAt(LocalDateTime.now());
         entities.persist(txn);
         entities.flush();

@@ -49,8 +49,8 @@ public class ComplaintService {
                 .setParameter("ref", txnRef == null ? "" : txnRef.strip()).setParameter("user", userId)
                 .getResultStream().findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy giao dịch."));
-        if (!CoinTransaction.TOPUP.equals(txn.getType())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chỉ khiếu nại được giao dịch nạp xu.");
+        if (!WalletService.paidType(txn)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chỉ khiếu nại được giao dịch nạp xu hoặc mua gói tháng.");
         }
         if (CoinTransaction.SUCCESS.equals(txn.getStatus())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Giao dịch này đã cộng xu.");
@@ -105,10 +105,9 @@ public class ComplaintService {
         if (user == null) throw new IllegalArgumentException("Tài khoản của giao dịch đã bị xóa.");
         entities.lock(user, LockModeType.PESSIMISTIC_WRITE);
         entities.refresh(user);
-        user.setCoins(user.getCoins() + txn.getCoins());
+        String granted = WalletService.grant(txn, user, LocalDateTime.now());
         txn.setStatus(CoinTransaction.SUCCESS);
         txn.setCompletedAt(LocalDateTime.now());
-        txn.setBalanceAfter(user.getCoins());
         txn.setNote("Khiếu nại #" + complaint.getId() + ": " + note);
         txn.setActor(actor);
         complaint.setStatus(TopupComplaint.APPROVED);
@@ -116,7 +115,7 @@ public class ComplaintService {
         complaint.setHandledBy(actor);
         complaint.setHandledAt(LocalDateTime.now());
         notices.send(user, Notice.PAYMENT, "Khiếu nại nạp xu đã được giải quyết",
-                "+" + txn.getCoins() + " xu cho giao dịch " + txn.getTxnRef() + ". " + note + ". Số dư: " + user.getCoins() + " xu.", null);
+                "Giao dịch " + txn.getTxnRef() + ": " + granted + " " + note + ".", null);
         return complaint;
     }
 

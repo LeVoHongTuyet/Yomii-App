@@ -44,14 +44,16 @@
                         th:classappend="${c.status == 'APPROVED' ? 'badge-soft-success' : (c.status == 'REJECTED' ? 'badge-soft-danger' : 'badge-soft-warning')}"
                         th:text="${c.statusName()}"></span></td>
               <td class="text-end" style="min-width: 260px">
-                <form th:if="${c.status == 'OPEN'}" method="post" class="d-flex flex-column gap-2 mb-0">
+                <form th:if="${c.status == 'OPEN'}" method="post" th:action="@{/admin/complaints/{id}/reject(id=${c.id})}" class="d-flex flex-column gap-2 mb-0">
                   <label class="visually-hidden" th:for="|reason${c.id}|">Lý do</label>
                   <input class="form-control form-control-sm" th:id="|reason${c.id}|" name="reason" maxlength="255" required placeholder="Lý do (người dùng sẽ thấy)">
                   <div class="d-flex gap-2 justify-content-end">
                     <button type="submit" class="btn btn-sm btn-success" th:formaction="@{/admin/complaints/{id}/resolve(id=${c.id})}"
                             onclick="return confirm('Cộng xu cho giao dịch này? Chỉ duyệt khi VNPay đã ghi nhận tiền.')">Cộng xu</button>
                     <button type="submit" class="btn btn-sm btn-outline-danger" th:formaction="@{/admin/complaints/{id}/reject(id=${c.id})}">Từ chối</button>
+                    <button type="button" class="btn btn-sm btn-light border" data-ai-complaint th:attr="data-id=${c.id}" title="AI tóm tắt và gợi ý cách xử lý"><i class="bi bi-stars" aria-hidden="true"></i><span class="ms-1">AI gợi ý</span></button>
                   </div>
+                  <div class="small text-start" data-ai-result role="status"></div>
                 </form>
                 <span th:if="${c.status != 'OPEN'}" class="small text-secondary" th:text="${c.handledAt != null ? #temporals.format(c.handledAt, 'HH:mm dd/MM/yyyy') : ''}"></span>
               </td>

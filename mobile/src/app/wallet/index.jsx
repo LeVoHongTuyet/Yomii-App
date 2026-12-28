@@ -9,6 +9,8 @@ import GiftCodeCard from '../../components/GiftCodeCard';
 import MissionsCard from '../../components/MissionsCard';
 import Status from '../../components/Status';
 import Text from '../../components/ThemedText';
+import VipCard from '../../components/VipCard';
+import * as api from '../../data/api';
 import { useAuth } from '../../hooks/useAuth';
 import { useLoad } from '../../hooks/useLoad';
 import { c as tc } from '../../hooks/useTheme';
@@ -25,12 +27,14 @@ const deep = '#3f0b52';
 
 // TT1 Ví xu + TT2 Nạp xu: số dư, chọn gói, trả qua VNPay, xem lịch sử giao dịch
 export default function Wallet() {
-  const { user, getWallet, startTopup } = useAuth();
+  const { user, getWallet, startTopup, authed } = useAuth();
   const { data, error, loading, reload } = useLoad(getWallet);
+  const loadVip = useCallback(() => (user ? authed(api.getVip).catch(() => null) : Promise.resolve(null)), [user, authed]);
+  const { data: vipOffer, reload: reloadVip } = useLoad(loadVip);
   const [picked, setPicked] = useState(null);
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState('');
-  useFocusEffect(useCallback(() => { if (user) reload(); }, [user, reload]));
+  useFocusEffect(useCallback(() => { if (user) { reload(); reloadVip(); } }, [user, reload, reloadVip]));
 
   if (!user) {
     return (
@@ -86,6 +90,7 @@ export default function Wallet() {
           </Pressable>
         </View>
 
+        <VipCard wallet={data} offer={vipOffer} />
         <CheckInCard onClaimed={reload} />
         <MissionsCard onClaimed={reload} />
         <GiftCodeCard onRedeemed={reload} />

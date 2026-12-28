@@ -31,6 +31,7 @@ public class VnpayReturnController {
         }
         model.addAttribute("status", status);
         model.addAttribute("txn", txn);
+        model.addAttribute("vipUntil", result.vipUntil());
         return "payment/result";
     }
 }

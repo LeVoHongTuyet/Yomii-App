@@ -94,7 +94,8 @@ export function createNarrator(speech, rows, initial, report) {
           ++version;
           if (state.index + 1 === rows.length) {
             clearTimeout(alarm);
-            update({ playing: false, ended: true, length: 0, timer: null });
+            // finished/stopAt: đọc hết chương thật sự (GM26 tự sang chương sau, trừ khi hẹn tắt ở cuối chương)
+            update({ playing: false, ended: true, length: 0, timer: null, finished: true, stopAt: state.timer });
           } else {
             update({ index: state.index + 1, offset: 0, length: 0 });
             speak(version);
@@ -113,7 +114,7 @@ export function createNarrator(speech, rows, initial, report) {
   function move(index, offset, playing, changes = {}) {
     if (!rows[index]) return;
     const token = stop();
-    update({ index, offset, playing, length: 0, ended: false, error: null, ...changes });
+    update({ index, offset, playing, length: 0, ended: false, finished: false, error: null, ...changes });
     stopping.then(async () => {
       if (token !== version || !playing) return;
       await speech.prepare?.();
@@ -127,13 +128,15 @@ export function createNarrator(speech, rows, initial, report) {
     stopping.catch(() => fail(token));
     update({ playing: false });
   }
-  function timer(minutes) {
+  // until: giờ tắt (ms) khi giữ hẹn giờ từ chương trước sang (GM26)
+  function timer(minutes, until) {
     clearTimeout(alarm);
-    update({ timer: minutes });
-    if (minutes > 0) alarm = setTimeout(() => {
-      update({ timer: null });
+    const end = minutes > 0 ? until || Date.now() + minutes * 60000 : null;
+    update({ timer: minutes, until: end });
+    if (end) alarm = setTimeout(() => {
+      update({ timer: null, until: null });
       pause();
-    }, minutes * 60000);
+    }, Math.max(0, end - Date.now()));
   }
   return {
     current: () => state,

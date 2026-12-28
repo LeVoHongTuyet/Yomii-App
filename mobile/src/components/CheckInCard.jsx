@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 import { useAuth } from '../hooks/useAuth';
 import { useLoad } from '../hooks/useLoad';
 import { c as tc } from '../hooks/useTheme';
+import EventChip from './EventChip';
 import Text from './ThemedText';
 
 const purple = '#8200d9';
@@ -57,6 +58,7 @@ export default function CheckInCard({ compact = false, onClaimed }) {
           </Text>
         </View>
       </View>
+      <EventChip multiplier={status.event?.multiplier} name={status.event?.name} />
       <View style={{ flexDirection: 'row', gap: 5 }}>
         {status.week.map((d) => (
           <View key={d.day} accessible accessibilityLabel={`Ngày ${d.day}, ${d.coins} xu${d.done ? ', đã nhận' : d.today ? ', hôm nay' : ''}`}

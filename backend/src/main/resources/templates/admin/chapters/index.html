@@ -57,10 +57,17 @@
                 </div>
             </div>
             <section class="card" aria-label="Danh sách chương truyện" th:if="${selectedStory != null}">
+                <div class="px-3 py-2 border-bottom d-flex flex-wrap align-items-center gap-2" th:if="${selectedStory.hasChapters and not #lists.isEmpty(chapters)}">
+                    <span class="small text-secondary" id="bulkCount" aria-live="polite">Chưa chọn chương nào</span>
+                    <button type="button" class="btn btn-sm btn-outline-primary ms-auto" id="bulkOpen" data-bs-toggle="modal" data-bs-target="#bulkSchedule" disabled>
+                        <i class="bi bi-calendar-week" aria-hidden="true"></i><span class="ms-1">Lên lịch hàng loạt</span></button>
+                </div>
                 <div class="table-responsive">
                     <table class="table align-middle mb-0">
                         <caption class="visually-hidden">Danh sách chương truyện</caption>
                         <thead><tr>
+                            <th scope="col" class="text-center" style="width:2.5rem" th:if="${selectedStory.hasChapters}">
+                                <input class="form-check-input" type="checkbox" id="bulkAll" aria-label="Chọn tất cả chương trên trang này"></th>
                             <th scope="col">Tên chương</th>
                             <th scope="col">Chương</th>
                             <th scope="col">Xuất bản</th>
@@ -68,6 +75,9 @@
                         </tr></thead>
                         <tbody>
                         <tr th:each="chapter : ${chapters}">
+                            <td class="text-center" th:if="${selectedStory.hasChapters}">
+                                <input class="form-check-input" type="checkbox" name="chapterIds" form="bulkScheduleForm" data-bulk-item
+                                       th:value="${chapter.id}" th:attr="aria-label=|Chọn chương ${chapter.chapterNumber}|"></td>
                             <td th:text="${chapter.title}"></td>
                             <td th:text="${chapter.chapterNumber}"></td>
                             <td>
@@ -89,7 +99,7 @@
                             </div></td>
                         </tr>
                         <tr th:if="${#lists.isEmpty(chapters)}">
-                            <td colspan="4" class="text-center text-secondary py-4">Chưa có dữ liệu.</td>
+                            <td th:colspan="${selectedStory.hasChapters ? 5 : 4}" class="text-center text-secondary py-4">Chưa có dữ liệu.</td>
                         </tr>
                         </tbody>
                     </table>
@@ -152,8 +162,52 @@
         </form>
     </div>
 </div>
+<div class="modal fade" id="bulkSchedule" tabindex="-1" aria-labelledby="bulkScheduleTitle" aria-hidden="true" th:if="${selectedStory != null and selectedStory.hasChapters}">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" id="bulkScheduleForm" method="post" th:action="@{/admin/chapters/schedule}">
+            <input type="hidden" name="storyId" th:value="${selectedStory.id}">
+            <input type="hidden" name="page" th:value="${chapterPaging != null ? chapterPaging.number : 0}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="bulkScheduleTitle">Lên lịch hàng loạt</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-secondary" id="bulkSummary"></p>
+                <div class="row g-3">
+                    <div class="col-7">
+                        <label class="form-label" for="bulkStart">Giờ đăng chương đầu</label>
+                        <input class="form-control" id="bulkStart" name="startAt" type="datetime-local" aria-describedby="bulkStartHelp">
+                        <div class="form-text" id="bulkStartHelp">Để trống nếu chỉ đổi đọc sớm. Chương đã đăng sẽ được bỏ qua.</div>
+                    </div>
+                    <div class="col-5">
+                        <label class="form-label" for="bulkInterval">Mỗi chương cách (giờ)</label>
+                        <input class="form-control" id="bulkInterval" name="intervalHours" type="number" min="0" max="720" value="24" aria-describedby="bulkIntervalHelp">
+                        <div class="form-text" id="bulkIntervalHelp">0 là đăng cùng lúc.</div>
+                    </div>
+                    <fieldset class="col-12">
+                        <legend class="form-label fs-6">Đọc sớm</legend>
+                        <div class="form-check"><input class="form-check-input" type="radio" name="early" id="earlyKeep" value="keep" checked>
+                            <label class="form-check-label" for="earlyKeep">Giữ nguyên</label></div>
+                        <div class="form-check"><input class="form-check-input" type="radio" name="early" id="earlyOn" value="on">
+                            <label class="form-check-label" for="earlyOn">Bật đọc sớm, mở miễn phí sau</label>
+                            <input class="form-control form-control-sm d-inline-block mx-1" style="width:5rem" name="freeDays" type="number" min="1" max="90" value="7" aria-label="Số ngày đọc sớm">
+                            <span>ngày kể từ giờ đăng</span></div>
+                        <div class="form-check"><input class="form-check-input" type="radio" name="early" id="earlyOff" value="off">
+                            <label class="form-check-label" for="earlyOff">Tắt đọc sớm</label></div>
+                        <div class="form-text">Giá mở khóa lấy theo trang Cài đặt xu. 5 chương đầu luôn miễn phí.</div>
+                    </fieldset>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-primary">Áp dụng</button>
+            </div>
+        </form>
+    </div>
+</div>
 <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
 <script th:src="@{/js/list-filter.js}" defer></script>
+<script th:src="@{/js/chapter-bulk.js}" defer></script>
 <script th:src="@{/js/novels.js}"></script>
 <script th:src="@{/js/chapter-confirm.js}" defer></script>
 

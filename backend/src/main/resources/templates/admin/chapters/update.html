@@ -33,6 +33,8 @@
                         <label class="form-label" th:for="|editChapterContent${chapter.id}|">Nội dung chương</label>
                         <textarea class="form-control" th:id="|editChapterContent${chapter.id}|" name="content" rows="8" disabled th:text="${form.content}"></textarea>
                         <div class="form-text">Nhập nội dung chữ cho chương truyện chữ. Bản nháp có thể để trống.</div>
+                        <button type="button" class="btn btn-sm btn-light border mt-2" data-ai-chapter th:attr="data-chapter-id=${chapter.id}"><i class="bi bi-spellcheck" aria-hidden="true"></i><span class="ms-1">AI kiểm tra chương</span></button>
+                        <div class="mt-2 small" data-ai-result role="status"></div>
                     </div>
                     <div class="mb-3" th:classappend="${chapter.story != null and not chapter.story.hasChapters} ? 'd-none'">
                         <label class="form-label" th:for="|editChapterpublished${chapter.id}|">Xuất bản</label>

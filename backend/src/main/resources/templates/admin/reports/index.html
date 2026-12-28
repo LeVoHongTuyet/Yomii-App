@@ -69,7 +69,9 @@
                                         <button type="submit" name="hideComment" value="true" class="btn btn-sm btn-outline-danger"
                                                 th:if="${report.comment != null and report.comment.deletedAt == null and report.comment.status == true}"><i class="bi bi-eye-slash" aria-hidden="true"></i><span class="ms-1">Ẩn bình luận</span></button>
                                         <button type="submit" class="btn btn-sm btn-light border" th:formaction="@{/admin/reports/{id}/dismiss(id=${report.id})}"><i class="bi bi-x-lg" aria-hidden="true"></i><span class="ms-1">Bỏ qua</span></button>
+                                        <button type="button" class="btn btn-sm btn-light border" data-ai-report th:attr="data-id=${report.id}" title="AI tóm tắt và gợi ý cách xử lý"><i class="bi bi-stars" aria-hidden="true"></i><span class="ms-1">AI gợi ý</span></button>
                                     </div>
+                                    <div class="small text-start" style="max-width:22rem" data-ai-result role="status"></div>
                                 </form>
                             </td>
                         </tr>

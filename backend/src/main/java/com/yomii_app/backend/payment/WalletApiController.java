@@ -22,12 +22,13 @@ import java.util.Set;
 @RequestMapping("/api/v1")
 public class WalletApiController {
     static final Set<String> TYPES = Set.of(CoinTransaction.TOPUP, CoinTransaction.UNLOCK, CoinTransaction.ADJUST,
-            CoinTransaction.CHECKIN, CoinTransaction.MISSION, CoinTransaction.GIFT);
+            CoinTransaction.CHECKIN, CoinTransaction.MISSION, CoinTransaction.GIFT, CoinTransaction.VIP, CoinTransaction.DONATE);
 
     // coins: số xu nhận nếu nạp bây giờ (đã cộng khuyến mãi); baseCoins: số xu gốc. bonusPercent > 0 thì app hiện nhãn khuyến mãi (GA12)
     public record PackItem(Long id, String name, long price, int coins, int baseCoins, int bonusPercent,
                            java.time.LocalDateTime bonusUntil) {}
-    public record Wallet(long coins, boolean canTopUp, List<PackItem> packs) {}
+    // vip/vipUntil: gói tháng (GM23)
+    public record Wallet(long coins, boolean canTopUp, List<PackItem> packs, boolean vip, LocalDateTime vipUntil) {}
     public record TopupRequest(Long packId, String appReturn) {}
     public record TxnItem(Long id, String type, String status, long coins, Long balanceAfter, Long amount,
                           String txnRef, String title, String note, LocalDateTime createdAt, LocalDateTime completedAt,
@@ -103,7 +104,23 @@ public class WalletApiController {
     @Transactional(readOnly = true)
     public Wallet wallet(Authentication authentication) {
         User user = user(authentication);
-        return new Wallet(user.getCoins(), wallet.gatewayReady(), wallet.activePacks().stream().map(WalletApiController::pack).toList());
+        return new Wallet(user.getCoins(), wallet.gatewayReady(), wallet.activePacks().stream().map(WalletApiController::pack).toList(),
+                user.isVip(), user.getVipUntil());
+    }
+
+    // ---------- GM23: gói tháng ----------
+    public record VipRequest(String appReturn) {}
+
+    @GetMapping("/wallet/vip")
+    public WalletService.VipOffer vip(Authentication authentication) {
+        return wallet.vipOffer(authentication.getName());
+    }
+
+    @PostMapping("/wallet/vip")
+    public WalletService.Checkout buyVip(Authentication authentication, @RequestBody(required = false) VipRequest body,
+                                         HttpServletRequest request) {
+        String returnUrl = ServletUriComponentsBuilder.fromCurrentContextPath().path("/payment/vnpay-return").toUriString();
+        return wallet.startVip(authentication.getName(), body == null ? null : body.appReturn(), returnUrl, request.getRemoteAddr());
     }
 
     @PostMapping("/wallet/topups")
@@ -185,12 +202,14 @@ public class WalletApiController {
             case CoinTransaction.CHECKIN -> "Điểm danh hằng ngày";
             case CoinTransaction.MISSION -> "Nhiệm vụ: " + t.getNote();
             case CoinTransaction.GIFT -> "Mã quà tặng";
+            case CoinTransaction.VIP -> "Mua " + (t.getPackName() == null ? "gói tháng" : t.getPackName().toLowerCase());
+            case CoinTransaction.DONATE -> "Ủng hộ " + (t.getChapterLabel() == null ? "truyện" : t.getChapterLabel());
             default -> t.getCoins() >= 0 ? "Được cộng xu" : "Bị trừ xu";
         };
         var chapter = t.getChapter();
         return new TxnItem(t.getId(), t.getType(), t.getStatus(), t.getCoins(), t.getBalanceAfter(), t.getAmount(),
                 t.getTxnRef(), title, t.getNote(), t.getCreateAt(), t.getCompletedAt(),
-                chapter == null ? null : chapter.getStory().getId(), chapter == null ? null : chapter.getId());
+                chapter == null ? t.getStoryId() : chapter.getStory().getId(), chapter == null ? null : chapter.getId());
     }
 
     private User user(Authentication authentication) {

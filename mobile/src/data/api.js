@@ -17,13 +17,13 @@ function askLocalNetwork() {
   return permission;
 }
 
-async function request(path, { method = 'GET', body, token } = {}) {
+async function request(path, { method = 'GET', body, token, timeout } = {}) {
   await askLocalNetwork();
   // Quá 15 giây không trả lời thì báo lỗi thay vì quay mãi
   const controller = new AbortController();
   // Tải ảnh lên chậm hơn nên chờ lâu hơn
   const form = typeof FormData !== 'undefined' && body instanceof FormData;
-  const timer = setTimeout(() => controller.abort(), form ? 60000 : 15000);
+  const timer = setTimeout(() => controller.abort(), timeout || (form ? 60000 : 15000));
   const headers = {};
   if (body && !form) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -149,6 +149,16 @@ export const followAuthor = (token, name, follow) => (follow
   : request(`/profile/authors?name=${encodeURIComponent(name)}`, { method: 'DELETE', token }));
 // Thành tích (GM19)
 export const getAchievements = (token) => request('/profile/achievements', { token });
+// AI1: tóm tắt vài chương gần nhất tính đến chương đang đọc (AI viết nên chờ lâu hơn)
+export const getRecap = (token, chapterId) => request(`/profile/recap/${chapterId}`, { token, timeout: 45000 });
+// AI2 hỏi đáp, AI5 nhân vật, AI4 giải nghĩa: chỉ dựa trên chương đã đọc tới
+export const askChapter = (token, chapterId, question) =>
+  request(`/ai/chapters/${chapterId}/ask`, { method: 'POST', token, body: { question }, timeout: 45000 });
+export const getCharacters = (token, chapterId) => request(`/ai/chapters/${chapterId}/characters`, { token, timeout: 60000 });
+export const explainTerm = (token, chapterId, term, context) =>
+  request(`/ai/chapters/${chapterId}/explain`, { method: 'POST', token, body: { term, context }, timeout: 30000 });
+// AI3: tìm truyện bằng mô tả
+export const findStories = (token, query) => request('/ai/stories/find', { method: 'POST', token, body: { query }, timeout: 45000 });
 
 export function recordChapterView(token, id) {
   return request(`/chapters/${id}/view`, { method: 'POST', token });
@@ -237,3 +247,26 @@ export const readNotices = (token) => request('/profile/notices/read', { method:
 // GM8: đường dẫn https để chia sẻ truyện (trang công khai của backend, mở app nếu đã cài)
 const SHARE_BASE = process.env.EXPO_PUBLIC_SHARE_URL || BASE_URL.replace(/\/api\/v1\/?$/, '');
 export const storyShareUrl = (id) => `${SHARE_BASE}/s/${id}`;
+export const readingListShareUrl = (code) => `${SHARE_BASE}/l/${code}`;
+
+// GM23: gói tháng VIP (trả qua VNPay như nạp xu)
+export const getVip = (token) => request('/wallet/vip', { token });
+export const startVip = (token, appReturn) => request('/wallet/vip', { method: 'POST', token, body: { appReturn } });
+
+// GM24: tặng xu cho truyện
+export const getSupporters = (token, storyId) => request(`/stories/${storyId}/supporters`, { token });
+export const donate = (token, storyId, coins, message) =>
+  request(`/stories/${storyId}/donations`, { method: 'POST', token, body: { coins, message } });
+
+// GM25: danh sách đọc tự tạo
+export const getReadingLists = (token, storyId) => request('/reading-lists' + (storyId ? `?storyId=${storyId}` : ''), { token });
+export const getReadingList = (token, id) => request(`/reading-lists/${id}`, { token });
+export const getSharedReadingList = (token, code) => request(`/reading-lists/shared/${encodeURIComponent(code)}`, { token });
+export const createReadingList = (token, list) => request('/reading-lists', { method: 'POST', token, body: list });
+export const updateReadingList = (token, id, list) => request(`/reading-lists/${id}`, { method: 'PUT', token, body: list });
+export const deleteReadingList = (token, id) => request(`/reading-lists/${id}`, { method: 'DELETE', token });
+export const setInReadingList = (token, id, storyId, on) =>
+  request(`/reading-lists/${id}/stories/${storyId}`, { method: on ? 'PUT' : 'DELETE', token });
+
+// GM27: huy hiệu hiện cạnh tên
+export const setFeaturedBadge = (token, key) => request('/profile/featured-badge', { method: 'PUT', token, body: { key: key || '' } });

@@ -20,7 +20,7 @@ public class SecurityConfig {
                         // App di động tải ảnh bìa và ảnh trang truyện
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/uploads/**").permitAll()
                         // Trang chia sẻ truyện công khai (GM8)
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/s/*").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/s/*", "/l/*").permitAll()
                         // VNPay đưa trình duyệt người nạp xu quay về (TT2)
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/payment/vnpay-return").permitAll()
                         // Phân quyền (GA7): biên tập viên lo truyện, chương, banner; kiểm duyệt viên lo bình luận, báo cáo.
@@ -29,11 +29,11 @@ public class SecurityConfig {
                         .hasAnyRole("ADMIN", "EDITOR", "MODERATOR")
                         .requestMatchers("/admin/stories*", "/admin/stories/**", "/admin/chapters*", "/admin/chapters/**",
                                 "/admin/pages*", "/admin/pages/**", "/admin/categories*", "/admin/categories/**",
-                                "/admin/banners*", "/admin/banners/**", "/admin/export/stories*",
+                                "/admin/banners*", "/admin/banners/**", "/admin/export/stories*", "/admin/ai/content/**",
                                 "/story/*", "/chapter/*", "/chapterPage/*", "/category/*")
                         .hasAnyRole("ADMIN", "EDITOR")
                         .requestMatchers("/admin/comments*", "/admin/comments/**", "/admin/reports*", "/admin/reports/**",
-                                "/admin/banned-words*", "/admin/banned-words/**",
+                                "/admin/banned-words*", "/admin/banned-words/**", "/admin/ai/reports/**",
                                 "/comment/*")
                         .hasAnyRole("ADMIN", "MODERATOR")
                         .anyRequest().hasRole("ADMIN"))

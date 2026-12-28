@@ -281,10 +281,11 @@ public class ReadingApiService {
         var rows = chapters.findPublishedChapterItems(storyId);
         java.time.LocalDateTime now = java.time.LocalDateTime.now();
         java.util.Set<Long> opened = viewerId == null ? java.util.Set.of() : unlockedChapterIds(viewerId, storyId);
+        boolean vip = vip(viewerId);
         return rows.stream().map(r -> {
             boolean paid = com.yomii_app.backend.entity.Chapter.paidNow(r.number(), r.earlyAccess(), r.freeAt(), now);
             return new ChapterItem(r.id(), r.number(), r.title(), r.createdAt(),
-                    paid ? coinSettings.unlockPrice() : null, paid ? r.freeAt() : null, paid && !opened.contains(r.id()));
+                    paid ? coinSettings.unlockPrice() : null, paid ? r.freeAt() : null, paid && !vip && !opened.contains(r.id()));
         }).toList();
     }
 
@@ -294,7 +295,16 @@ public class ReadingApiService {
                 """, Long.class).setParameter("user", viewerId).setParameter("story", storyId).getResultList());
     }
 
+    // GM23: đang trong hạn gói tháng
+    public boolean vip(String viewerId) {
+        if (viewerId == null) return false;
+        var user = entities.find(com.yomii_app.backend.entity.User.class, viewerId);
+        return user != null && user.getDeletedAt() == null && user.isVip();
+    }
+
+    // Đã mua chương này, hoặc đang có gói tháng
     public boolean unlocked(String viewerId, Long chapterId) {
+        if (vip(viewerId)) return true;
         return viewerId != null && !entities.createQuery(
                         "select u.id from ChapterUnlock u where u.user.id = :user and u.chapter.id = :chapter", Long.class)
                 .setParameter("user", viewerId).setParameter("chapter", chapterId).setMaxResults(1).getResultList().isEmpty();
@@ -378,7 +388,12 @@ public class ReadingApiService {
     // pending = đang chờ kiểm duyệt vì có từ cấm. parentId: bình luận được trả lời (GM15). likes/liked: lượt thích.
     public record ReaderComment(Long id, String username, String name, String avatar, String content,
                                 java.time.LocalDateTime createdAt, boolean hidden, Long parentId, Long chapterId,
-                                int likes, boolean liked, long replies, boolean pending) {}
+                                int likes, boolean liked, long replies, boolean pending,
+                                String badge, String badgeTitle, boolean vip) {}
+
+    // GM27: huy hiệu hiện cạnh tên người bình luận
+    @org.springframework.beans.factory.annotation.Autowired
+    private BadgeService badges;
 
     public ReaderComment readerComment(com.yomii_app.backend.entity.Comment comment) {
         var user = comment.getUser();
@@ -386,17 +401,20 @@ public class ReadingApiService {
                 user.getAvatarImage(), comment.getContent(), comment.getCreateAt(), !Boolean.TRUE.equals(comment.getStatus()),
                 comment.getParent() == null ? null : comment.getParent().getId(),
                 comment.getChapter() == null ? null : comment.getChapter().getId(), comment.getLikeCount(), false, 0,
-                Boolean.TRUE.equals(comment.getFlagged()));
+                Boolean.TRUE.equals(comment.getFlagged()), badges.shownFor(java.util.List.of(user.getId())).get(user.getId()),
+                user.isVip());
     }
 
     private ReaderComment readerComment(Long id, String username, String lastName, String firstName, String avatar,
                                         String content, java.time.LocalDateTime createdAt, boolean hidden, Long parentId,
-                                        Long chapterId, Integer likes, boolean liked, long replies, boolean pending) {
+                                        Long chapterId, Integer likes, boolean liked, long replies, boolean pending,
+                                        BadgeService.Shown badge, boolean vip) {
         String name = java.util.stream.Stream.of(lastName, firstName)
                 .filter(part -> part != null && !part.isBlank()).map(String::strip)
                 .collect(java.util.stream.Collectors.joining(" "));
         return new ReaderComment(id, username, name.isEmpty() ? username : name, absolute(avatar), content, createdAt, hidden,
-                parentId, chapterId, likes == null ? 0 : likes, liked, replies, pending);
+                parentId, chapterId, likes == null ? 0 : likes, liked, replies, pending,
+                badge == null ? null : badge.key(), badge == null ? null : badge.title(), vip);
     }
 
     // Mới nhất trước, chia trang để app tải thêm. size giới hạn 1–50.
@@ -433,6 +451,7 @@ public class ReadingApiService {
         List<Object[]> rows = entities.createQuery("""
                 select c.id, u.username, u.lastName, u.firstName, u.avatarImage, c.content, c.createAt, c.status,
                        c.parent.id, c.chapter.id, c.likeCount, c.flagged,
+                       u.id, u.vipUntil,
                        (select count(r) from Comment r join r.user ru where r.parent = c and r.deletedAt is null
                           and ru.deletedAt is null and (r.status = true or ru.id = :viewer))
                 from Comment c join c.user u
@@ -447,10 +466,13 @@ public class ReadingApiService {
                         select l.comment.id from CommentLike l where l.userId = :viewer and l.comment.id in :ids""", Long.class)
                 .setParameter("viewer", viewerId).setParameter("ids", rows.stream().map(r -> (Long) r[0]).toList())
                 .getResultList());
+        var shown = badges.shownFor(rows.stream().map(r -> (String) r[12]).toList());
+        var now = java.time.LocalDateTime.now();
         return rows.stream()
                 .map(r -> readerComment((Long) r[0], (String) r[1], (String) r[2], (String) r[3], (String) r[4],
                         (String) r[5], (java.time.LocalDateTime) r[6], !Boolean.TRUE.equals(r[7]), (Long) r[8], (Long) r[9],
-                        (Integer) r[10], liked.contains((Long) r[0]), (Long) r[12], Boolean.TRUE.equals(r[11])))
+                        (Integer) r[10], liked.contains((Long) r[0]), (Long) r[14], Boolean.TRUE.equals(r[11]),
+                        shown.get((String) r[12]), r[13] != null && ((java.time.LocalDateTime) r[13]).isAfter(now)))
                 .toList();
     }
 

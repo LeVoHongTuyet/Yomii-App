@@ -180,8 +180,28 @@ public class ReaderSyncController {
     // ---------- GM19: thống kê đọc và huy hiệu ----------
     public record DayCount(LocalDate day, long chapters) {}
     public record Badge(String key, String title, String description, boolean earned, long progress, long target) {}
+    // featured: huy hiệu đang hiện cạnh tên khi bình luận (GM27), null = tự chọn huy hiệu khó nhất
     public record Achievements(long totalChapters, long weekChapters, List<DayCount> week, int streak, int bestStreak,
-                               long comments, List<Badge> badges) {}
+                               long comments, List<Badge> badges, String featured, String shown) {}
+    public record FeaturedBadge(String key) {}
+
+    // GM27: chọn huy hiệu hiện cạnh tên; key rỗng = để app tự chọn
+    @PutMapping("/profile/featured-badge")
+    @Transactional
+    public Achievements featureBadge(Authentication authentication, @RequestBody(required = false) FeaturedBadge body) {
+        User user = user(authentication);
+        String key = body == null || body.key() == null || body.key().isBlank() ? null : body.key().strip();
+        if (key != null) {
+            var def = BadgeService.def(key).orElseThrow(() ->
+                    new ResponseStatusException(HttpStatus.BAD_REQUEST, "Huy hiệu không tồn tại."));
+            Achievements current = achievements(user.getId(), CheckInService.today());
+            boolean earned = current.badges().stream().anyMatch(b -> b.key().equals(def.key()) && b.earned());
+            if (!earned) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bạn chưa đạt huy hiệu này.");
+        }
+        user.setFeaturedBadge(key);
+        entities.flush();
+        return achievements(user.getId(), CheckInService.today());
+    }
 
     @GetMapping("/profile/achievements")
     @Transactional(readOnly = true)
@@ -205,30 +225,23 @@ public class ReaderSyncController {
         List<LocalDate> days = entities.createQuery("""
                         select distinct d.day from DailyRead d where d.userId = :user order by d.day""", LocalDate.class)
                 .setParameter("user", userId).getResultList();
-        int best = 0;
+        int best = BadgeService.bestStreak(days);
+        // Chuỗi hiện tại: đếm lùi từ ngày đọc cuối, chỉ tính nếu ngày đó là hôm nay hoặc hôm qua
         int run = 0;
-        LocalDate previous = null;
-        for (LocalDate day : days) {
-            run = previous != null && previous.plusDays(1).equals(day) ? run + 1 : 1;
-            best = Math.max(best, run);
-            previous = day;
-        }
-        // Chuỗi hiện tại: tính tới hôm nay, hoặc tới hôm qua nếu hôm nay chưa đọc
+        LocalDate previous = days.isEmpty() ? null : days.get(days.size() - 1);
+        for (int i = days.size() - 1; i >= 0 && days.get(i).equals(previous.minusDays(days.size() - 1 - i)); i--) run++;
         int streak = previous != null && (previous.equals(today) || previous.equals(today.minusDays(1))) ? run : 0;
         long comments = entities.createQuery("""
                         select count(c) from Comment c where c.user.id = :user and c.deletedAt is null""", Long.class)
                 .setParameter("user", userId).getSingleResult();
-        List<Badge> badges = List.of(
-                badge("first", "Chương đầu tiên", "Đọc xong 1 chương", total, 1),
-                badge("ch10", "Khởi động", "Đọc 10 chương", total, 10),
-                badge("ch100", "Mọt truyện", "Đọc 100 chương", total, 100),
-                badge("ch500", "Cày không nghỉ", "Đọc 500 chương", total, 500),
-                badge("streak3", "Đều đặn", "Đọc 3 ngày liên tiếp", best, 3),
-                badge("streak7", "Một tuần bền bỉ", "Đọc 7 ngày liên tiếp", best, 7),
-                badge("streak30", "Tháng chăm chỉ", "Đọc 30 ngày liên tiếp", best, 30),
-                badge("comment10", "Hay bình luận", "Viết 10 bình luận", comments, 10));
+        BadgeService.Stats stats = new BadgeService.Stats(total, best, comments);
+        List<Badge> badges = BadgeService.DEFS.stream()
+                .map(d -> badge(d.key(), d.title(), d.description(), stats.value(d.metric()), d.target())).toList();
         long weekTotal = week.stream().mapToLong(DayCount::chapters).sum();
-        return new Achievements(total, weekTotal, week, streak, best, comments, badges);
+        User owner = entities.find(User.class, userId);
+        String featured = owner == null ? null : owner.getFeaturedBadge();
+        BadgeService.Shown shown = BadgeService.shown(featured, stats);
+        return new Achievements(total, weekTotal, week, streak, best, comments, badges, featured, shown == null ? null : shown.key());
     }
 
     private static Badge badge(String key, String title, String description, long value, long target) {

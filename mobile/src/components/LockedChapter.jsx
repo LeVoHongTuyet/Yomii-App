@@ -80,6 +80,12 @@ export default function LockedChapter({ chapter, onUnlocked, go }) {
             {!user ? 'Đăng nhập để mở khóa' : missing > 0 ? 'Nạp xu để mở khóa' : `Mở khóa · ${formatCoins(chapter.price)} xu`}
           </Text>
         </Pressable>
+        {/* GM23: gói tháng mở mọi chương đọc sớm */}
+        <Pressable accessibilityRole="button" onPress={() => router.push(user ? '/wallet' : '/login')}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12 }}>
+          <Ionicons name="diamond-outline" size={18} color={tc('#b7791f')} />
+          <Text style={{ color: tc('#8a5a00'), fontWeight: '800' }}>Đọc miễn phí mọi chương với Gói tháng ›</Text>
+        </Pressable>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
           {chapter.previousChapterId ? (
             <Pressable accessibilityRole="button" onPress={() => go(chapter.previousChapterId)} style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: 'center' }}>

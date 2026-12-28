@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|${list.name} · Yomii|">Yomii</title>
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Yomii">
+    <meta property="og:title" th:content="|${list.name} · ${total} truyện|">
+    <meta property="og:description" th:content="${list.description != null ? list.description : 'Danh sách đọc của ' + owner + ' trên Yomii'}">
+    <meta property="og:url" th:content="${pageUrl}">
+    <meta property="og:image" th:if="${!#lists.isEmpty(covers) and covers[0] != null}" th:content="${covers[0]}">
+    <style>
+        body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #fff9f5; color: #30152f; }
+        main { max-width: 560px; margin: 0 auto; padding: 32px 20px 48px; }
+        .brand { color: #8200d9; font-weight: 800; font-size: 22px; letter-spacing: .5px; text-align: center; }
+        h1 { font-size: 24px; margin: 24px 0 4px; text-align: center; }
+        .owner { color: #85627c; margin: 0 0 12px; text-align: center; }
+        .desc { line-height: 1.6; color: #524959; white-space: pre-line; text-align: center; }
+        ol { list-style: none; padding: 0; margin: 24px 0 0; }
+        li { display: flex; gap: 14px; align-items: center; padding: 10px 0; border-bottom: 1px solid #f1dfe9; }
+        li img, li .ph { width: 54px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 8px; background: #f1dfe9; flex: none; }
+        li b { display: block; }
+        li span { color: #85627c; font-size: 14px; }
+        .cta { text-align: center; }
+        .open { display: inline-block; margin-top: 24px; padding: 14px 28px; border-radius: 999px; background: #8200d9; color: #fff; font-weight: 700; text-decoration: none; }
+        .hint { color: #85627c; font-size: 14px; margin-top: 14px; text-align: center; }
+    </style>
+</head>
+<body>
+<main>
+    <div class="brand">yomii~</div>
+    <h1 th:text="${list.name}">Danh sách</h1>
+    <p class="owner" th:text="|${owner} · ${total} truyện|"></p>
+    <p class="desc" th:if="${list.description != null}" th:text="${list.description}"></p>
+    <ol>
+        <li th:each="s, it : ${stories}">
+            <img th:if="${covers[it.index] != null}" th:src="${covers[it.index]}" alt="">
+            <div class="ph" th:if="${covers[it.index] == null}"></div>
+            <div><b th:text="${s.title}"></b><span th:if="${s.authorName != null}" th:text="${s.authorName}"></span></div>
+        </li>
+    </ol>
+    <p class="hint" th:if="${#lists.isEmpty(stories)}">Danh sách này chưa có truyện.</p>
+    <div class="cta"><a class="open" th:href="${appLink}">Mở trong app Yomii</a></div>
+    <p class="hint">Nếu nút không mở được, hãy cài app Yomii rồi bấm lại đường dẫn này.</p>
+</main>
+<script th:inline="javascript">
+    if (/Android|iPhone|iPad/i.test(navigator.userAgent)) window.location.href = /*[[${appLink}]]*/ 'yomii://';
+</script>
+</body>
+</html>

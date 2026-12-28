@@ -11,6 +11,9 @@ import { Details, Showcase, ink, paper, purple } from '../../components/StorySho
 import { getChapters, getStory, storyShareUrl } from '../../data/api';
 import ReportSheet from '../../components/ReportSheet';
 import BundleUnlock from '../../components/BundleUnlock';
+import ReadingListSheet from '../../components/ReadingListSheet';
+import SupportCard from '../../components/SupportCard';
+import RecapCard from '../../components/RecapCard';
 import { downloadChapters, useDownloadIndex } from '../../hooks/useDownloads';
 import { isDownloaded } from '../../services/downloads';
 import { freeAtText } from '../../services/wallet';
@@ -28,6 +31,8 @@ const hit = { width: 48, height: 48, alignItems: 'center', justifyContent: 'cent
 function Toolbar({ story, compact, download }) {
   const { top } = useSafeAreaInsets();
   const [reporting, setReporting] = useState(null);
+  const [listing, setListing] = useState(false);
+  const closeLists = useCallback(() => setListing(false), []);
   const color = compact ? tc(ink) : tc('#fff');
   const back = () => router.canGoBack() ? router.back() : router.replace('/');
   const share = () => Share.share({
@@ -45,6 +50,10 @@ function Toolbar({ story, compact, download }) {
         disabled={download.busy} onPress={download.onPress}>
         <Ionicons name={download.icon} size={24} color={color} style={{ opacity: download.busy ? 0.5 : 1 }} />
       </Pressable>}
+      {story && <Pressable accessibilityRole="button" accessibilityLabel="Thêm vào danh sách đọc" style={hit}
+        onPress={() => setListing(true)}>
+        <Ionicons name="albums-outline" size={23} color={color} />
+      </Pressable>}
       {story && <Pressable accessibilityRole="button" accessibilityLabel="Báo cáo truyện" style={hit}
         onPress={() => setReporting({ type: 'STORY', id: story.id, label: story.title })}>
         <Ionicons name="flag-outline" size={22} color={color} />
@@ -53,6 +62,7 @@ function Toolbar({ story, compact, download }) {
         <Ionicons name="arrow-redo" size={24} color={color} />
       </Pressable>}
       {story && <ReportSheet target={reporting} onClose={() => setReporting(null)} />}
+      {story && <ReadingListSheet storyId={story.id} visible={listing} onClose={closeLists} />}
     </View>
   );
 }
@@ -207,7 +217,9 @@ function StoryPage({ detail, chapters, onRefresh }) {
   const lockedCount = chapters.filter(c => c.locked).length;
   const chapterRows = !chapters.length ? ['empty']
     : [...(lockedCount >= 2 ? ['bundle'] : []), ...(searchable ? ['search'] : []), ...(found.length ? found : ['none'])];
-  const rows = ['header', 'tabs', ...(showChapters ? chapterRows : ['details'])];
+  // AI1: đã đọc dở truyện chữ thì có thẻ tóm tắt phần đã đọc
+  const recap = !!user && story.type === 'NOVEL' && !!current;
+  const rows = ['header', 'tabs', ...(showChapters ? chapterRows : [...(recap ? ['recap'] : []), 'support', 'details'])];
 
   function render({ item }) {
     if (item === 'header') return (
@@ -234,6 +246,8 @@ function StoryPage({ detail, chapters, onRefresh }) {
     // Thu gọn bình luận từ cuối danh sách thì cuộn về đầu mục bình luận, ngay dưới thanh tab.
     if (item === 'details') return <Details story={story} description={description} width={width}
       onCollapse={y => list.current?.scrollToOffset({ offset: headerHeight.current + y, animated: true })} />;
+    if (item === 'support') return <SupportCard storyId={story.id} title={story.title} />;
+    if (item === 'recap') return <RecapCard key={current.id} chapter={current} readAt={saved?.readAt} />;
     if (item === 'bundle') return <BundleUnlock storyId={story.id} lockedCount={lockedCount} onUnlocked={onRefresh} />;
     if (item === 'empty') return <Text style={{ color: tc(ink), padding: 20 }}>Chưa có chương nào.</Text>;
     if (item === 'none') return <Text style={{ color: tc('#85627c'), padding: 20 }}>Không có chương nào khớp “{query.trim()}”.</Text>;

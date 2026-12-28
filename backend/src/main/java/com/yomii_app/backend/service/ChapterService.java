@@ -304,6 +304,97 @@ public class ChapterService {
         }
     }
 
+    // GA22: lên lịch hàng loạt. Các chương xếp theo số chương; chương đầu đăng lúc startAt, mỗi chương sau cách intervalHours giờ.
+    // early: keep (giữ nguyên), on (bật đọc sớm, mở miễn phí sau freeDays ngày kể từ giờ đăng), off (tắt đọc sớm).
+    // Chương không áp dụng được (đã đăng, chưa có nội dung, thuộc 5 chương miễn phí) thì bỏ qua và báo lại.
+    public static final int BULK_MAX = 200;
+
+    @Transactional
+    public String bulkSchedule(Long storyId, List<Long> chapterIds, LocalDateTime startAt, Integer intervalHours,
+                               String early, Integer freeDays) {
+        if (storyId == null) throw new IllegalArgumentException("Vui lòng chọn truyện.");
+        Story story = storyService.getStory(storyId);
+        if (story.getDeletedAt() != null || !Boolean.TRUE.equals(story.getHasChapters())) {
+            throw new IllegalArgumentException("Truyện này không lên lịch chương hàng loạt được.");
+        }
+        List<Long> ids = chapterIds == null ? List.of() : chapterIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) throw new IllegalArgumentException("Chọn ít nhất một chương.");
+        if (ids.size() > BULK_MAX) throw new IllegalArgumentException("Mỗi lần chọn tối đa " + BULK_MAX + " chương.");
+        String mode = early == null || early.isBlank() ? "keep" : early.strip();
+        if (!List.of("keep", "on", "off").contains(mode)) throw new IllegalArgumentException("Chế độ đọc sớm không hợp lệ.");
+        if (startAt == null && "keep".equals(mode)) {
+            throw new IllegalArgumentException("Chọn giờ đăng hoặc đổi chế độ đọc sớm.");
+        }
+        int interval = intervalHours == null ? 0 : intervalHours;
+        if (interval < 0 || interval > 24 * 30) throw new IllegalArgumentException("Khoảng cách giữa các chương từ 0 đến 720 giờ.");
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime start = startAt == null ? null : startAt.withSecond(0).withNano(0);
+        if (start != null && !start.isAfter(now)) throw new IllegalArgumentException("Giờ đăng phải sau thời điểm hiện tại.");
+        int days = freeDays == null ? 7 : freeDays;
+        if ("on".equals(mode) && (days < 1 || days > 90)) {
+            throw new IllegalArgumentException("Số ngày đọc sớm từ 1 đến 90.");
+        }
+
+        List<Chapter> chapters = chapterRepository.findAllById(ids).stream()
+                .sorted(java.util.Comparator.comparing(Chapter::getChapterNumber, java.util.Comparator.nullsLast(Long::compare)))
+                .toList();
+        if (chapters.size() != ids.size() || chapters.stream().anyMatch(c -> c.getDeletedAt() != null
+                || c.getStory() == null || !storyId.equals(c.getStory().getId()))) {
+            throw new IllegalArgumentException("Có chương không thuộc truyện này hoặc đã nằm trong thùng rác.");
+        }
+        boolean novel = "NOVEL".equals(story.getType());
+        int scheduled = 0;
+        int earlyChanged = 0;
+        List<String> notScheduled = new ArrayList<>();
+        List<String> notEarly = new ArrayList<>();
+        LocalDateTime slot = start;
+        for (Chapter chapter : chapters) {
+            String name = "chương " + chapter.getChapterNumber();
+            if (slot != null) {
+                if (chapter.getPublishedAt() != null || Boolean.TRUE.equals(chapter.getPublished())) {
+                    notScheduled.add(name + " (đã đăng)");
+                } else if (novel && (chapter.getContent() == null || chapter.getContent().isBlank())) {
+                    notScheduled.add(name + " (chưa có nội dung)");
+                } else {
+                    chapter.setPublished(false);
+                    chapter.setScheduledAt(slot);
+                    scheduled++;
+                    slot = slot.plusHours(interval);
+                }
+            }
+            if ("off".equals(mode) && Boolean.TRUE.equals(chapter.getEarlyAccess())) {
+                applyEarlyAccess(chapter, false, null);
+                earlyChanged++;
+            } else if ("on".equals(mode)) {
+                if (chapter.getChapterNumber() != null && chapter.getChapterNumber() <= Chapter.FREE_CHAPTERS) {
+                    notEarly.add(name + " (" + Chapter.FREE_CHAPTERS + " chương đầu luôn miễn phí)");
+                } else {
+                    LocalDateTime base = chapter.getScheduledAt() != null ? chapter.getScheduledAt() : now;
+                    chapter.setEarlyAccess(true);
+                    chapter.setCoinPrice(Chapter.UNLOCK_PRICE);
+                    chapter.setFreeAt(base.plusDays(days).withSecond(0).withNano(0));
+                    earlyChanged++;
+                }
+            }
+        }
+        chapterRepository.saveAll(chapters);
+
+        List<String> parts = new ArrayList<>();
+        java.time.format.DateTimeFormatter format = java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
+        if (start != null) {
+            parts.add(scheduled == 0 ? "Không hẹn được chương nào"
+                    : "Đã hẹn đăng " + scheduled + " chương từ " + start.format(format)
+                    + (interval > 0 && scheduled > 1 ? ", mỗi chương cách " + interval + " giờ" : ""));
+        }
+        if ("on".equals(mode)) parts.add("bật đọc sớm " + earlyChanged + " chương, mở miễn phí sau " + days + " ngày");
+        if ("off".equals(mode)) parts.add("tắt đọc sớm " + earlyChanged + " chương");
+        String message = String.join("; ", parts) + ".";
+        message = Character.toUpperCase(message.charAt(0)) + message.substring(1);
+        if (!notScheduled.isEmpty()) message += " Không hẹn giờ: " + String.join(", ", notScheduled) + ".";
+        if (!notEarly.isEmpty()) message += " Không bật đọc sớm: " + String.join(", ", notEarly) + ".";
+        return message;
+    }
+
     // Hẹn giờ đăng (GA5): chương để nháp, tới giờ ChapterScheduleService tự đăng.
     // Bỏ trống giờ hẹn thì hủy hẹn và giữ trạng thái đã chọn.
     void applySchedule(Chapter chapter, java.time.LocalDateTime scheduledAt) {

@@ -20,7 +20,8 @@ import { useReadingTimer } from '../../hooks/useReadingStats';
 import { c as tc, tw } from '../../hooks/useTheme';
 
 export default function Chapter() {
-  const { id, mark } = useLocalSearchParams();
+  // listen/sleep/until: nghe tiếp (GM26)
+  const { id, mark, listen, sleep, until } = useLocalSearchParams();
   // Mất mạng mà chương đã tải về thì đọc bản trên máy (GM6)
   const fetcher = useCallback(() => getChapter(id).catch(async e => {
     if (e.status) throw e;
@@ -125,8 +126,8 @@ export default function Chapter() {
     </>
   );
 
-  const go = (chapterId) => router.replace({
-    pathname: '/chapter/[id]', params: { id: chapterId, type: chapter.type },
+  const go = (chapterId, extra = {}) => router.replace({
+    pathname: '/chapter/[id]', params: { id: chapterId, type: chapter.type, ...extra },
   });
 
   if (chapter.locked) return <LockedChapter chapter={chapter} onUnlocked={reload} go={go} />;
@@ -136,7 +137,8 @@ export default function Chapter() {
       <View style={{ flex: 1 }}>
         <Stack.Screen options={{ headerShown: false }} />
         {ready ? <NovelReader key={JSON.stringify([userId, chapter.id])} userId={userId}
-          chapter={chapter} scrollProps={tracker?.scrollProps} go={go} jumpToMark={mark === '1'} /> : <Status />}
+          chapter={chapter} scrollProps={tracker?.scrollProps} go={go} jumpToMark={mark === '1'}
+          autoplay={listen === 'next' || listen === 'resume' ? listen : null} sleep={sleep} until={until} /> : <Status />}
       </View>
     );
   }

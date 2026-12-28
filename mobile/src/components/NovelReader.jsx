@@ -1,7 +1,8 @@
 import { downloadLabel } from '../services/downloads';
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Modal, Pressable, Text, TextInput, View, useColorScheme, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getChapters, getStory } from '../data/api';
@@ -12,11 +13,13 @@ import { findChapters } from '../services/readChapters';
 import { useNarration, loadMarked, loadReader, syncBookmarks } from '../hooks/useNarration';
 import { useAuth } from '../hooks/useAuth';
 import { sentences } from '../services/narration';
+import { listenEntry, listenKey, remainingMinutes, shouldAutoNext } from '../services/listening';
 import Status from './Status';
 import ChapterComments from './ChapterComments';
 import AudioPanel, { Action, speed } from './reader/AudioPanel';
 import ReaderContent from './reader/ReaderContent';
 import ReaderSettings from './reader/ReaderSettings';
+import ReaderAssistant from './reader/ReaderAssistant';
 import { resolveTheme } from '../services/readerPrefs';
 
 const light = { paper: '#fff9f5', text: '#30152f', ink: '#480939', accent: '#8200d9',
@@ -59,17 +62,21 @@ function Options({ menu, dismiss, theme, choices, bottom, header, children }) {
   );
 }
 
-function Reader({ initial, chapter, scrollProps, go }) {
+// autoplay (GM26): 'next' = vừa nghe xong chương trước, đọc từ đầu; 'resume' = nghe tiếp chỗ cũ.
+// sleep/until: hẹn giờ tắt mang từ chương trước sang.
+function Reader({ initial, chapter, scrollProps, go, autoplay, sleep, until }) {
   const rows = useMemo(() => sentences(chapter.content), [chapter.content]);
   const { state, session, player, voices, canListen } = useNarration(rows, initial);
   const { top, bottom } = useSafeAreaInsets();
   const [menu, setMenu] = useState(null);
   // GM20: bảng bình luận của chương
   const [talk, setTalk] = useState(false);
+  // AI2/AI4/AI5: trợ lý AI; nhấn giữ một câu thì mở sẵn thẻ giải nghĩa với câu đó
+  const [assist, setAssist] = useState(null);
   const { authed } = useAuth();
   // GM17: đổi dấu trang thì đẩy lên server (đợi lưu trên máy xong)
   const syncMarks = () => setTimeout(() => syncBookmarks(initial.userId, authed), 300);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!autoplay);
   const [scrolled, setScrolled] = useState(false);
   const { height } = useWindowDimensions();
   const [compact, collapse] = useState(height < 600);
@@ -101,15 +108,52 @@ function Reader({ initial, chapter, scrollProps, go }) {
     session.save();
     setOpen(false);
   }
-  function change(id) {
+  function change(id, params) {
     if (!id || id === chapter.id) return;
     close();
-    go(id);
+    go(id, params);
   }
+  // GM26: tự phát khi mở từ "Tiếp tục nghe" hoặc từ chương trước vừa nghe xong
+  const started = useRef(false);
+  useEffect(() => {
+    if (!autoplay || started.current || !voices) return;
+    started.current = true;
+    if (!canListen(() => setMenu('voice'))) return;
+    if (autoplay === 'next') player.jump(0, true);
+    else player.toggle();
+    if (Number(sleep) > 0 && remainingMinutes(until) > 0) player.timer(Number(sleep), Number(until));
+  }, [autoplay, voices, canListen, player, sleep, until]);
+  // Nghe hết chương thì sang chương sau, giữ hẹn giờ tắt đang chạy
+  const advanced = useRef(false);
+  useEffect(() => {
+    if (advanced.current || !shouldAutoNext(state, chapter)) return;
+    const carry = state.stopAt > 0 && remainingMinutes(state.until) > 0 ? { sleep: state.stopAt, until: state.until } : {};
+    // Chạy lại effect thì hẹn lại; chỉ đánh dấu đã chuyển khi thật sự chuyển
+    const timer = setTimeout(() => {
+      advanced.current = true;
+      player.close();
+      session.save();
+      go(chapter.nextChapterId, { listen: 'next', ...carry });
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [state, chapter, player, session, go]);
+  // Ghi chương đang nghe để trang chủ hiện "Tiếp tục nghe"
+  const heard = useRef(false);
+  const storyTitle = title.data?.story?.title;
+  useEffect(() => {
+    if (state.playing) heard.current = true;
+    if (!heard.current) return;
+    const entry = listenEntry({ chapter, storyTitle, rows, state });
+    AsyncStorage.setItem(listenKey(initial.userId), JSON.stringify(entry)).catch(() => {});
+  }, [state.playing, state.index, state.ended, storyTitle, chapter, rows, initial.userId]); // eslint-disable-line react-hooks/exhaustive-deps
   const listen = useCallback(index => {
     if (!canListen(() => setMenu('voice'))) return;
     player.jump(index, true);
   }, [canListen, player]);
+  const explain = useCallback(index => {
+    const around = rows.slice(Math.max(0, index - 1), index + 2).map(r => r.text).join(' ');
+    setAssist({ tab: 'explain', sentence: rows[index]?.text || '', context: around, id: Date.now() });
+  }, [rows]);
   function toggle() {
     if (!canListen(() => setMenu('voice'))) return;
     setOpen(true);
@@ -149,6 +193,7 @@ function Reader({ initial, chapter, scrollProps, go }) {
           {title.data?.story.title || chapter.title || 'Chương ' + chapter.number}
         </Text>
         {!open && scrolled && !!rows.length && <Action name="headset-outline" label="Nghe tiếp" color={theme.accent} onPress={toggle} />}
+        {!!rows.length && <Action name="sparkles-outline" label="Trợ lý AI" color={theme.accent} onPress={() => setAssist({ tab: 'ask', id: Date.now() })} />}
         <Action name={marked ? 'bookmark' : 'bookmark-outline'} label={marked ? 'Bỏ đánh dấu' : 'Đánh dấu chương'}
           color={marked ? theme.accent : theme.ink} onPress={() => { setNote(session.note || ''); setMenu('mark'); }} />
         <Pressable accessibilityRole="button" onPress={() => setMenu('font')} accessibilityLabel="Cài đặt đọc"
@@ -156,7 +201,7 @@ function Reader({ initial, chapter, scrollProps, go }) {
           <Text style={{ color: theme.ink, fontWeight: '700', fontSize: 20 }}>Aa</Text>
         </Pressable>
       </View>
-      <ReaderContent {...{ chapter, session, rows, theme, size, spacing, scrollProps, listen, toggle, open, setScrolled }} />
+      <ReaderContent {...{ chapter, session, rows, theme, size, spacing, scrollProps, listen, toggle, open, setScrolled, explain }} />
       {open ? <AudioPanel {...{ theme, state, player, rows, bottom, compact, collapse, toggle, close }} menu={setMenu} />
         : <View style={[row, { paddingHorizontal: 16, paddingBottom: Math.max(bottom, 8),
           paddingTop: 5, borderTopWidth: 1, borderColor: theme.line }]}>
@@ -177,6 +222,7 @@ function Reader({ initial, chapter, scrollProps, go }) {
           <Text style={{ color: theme.paper, fontWeight: '700', fontSize: 15 }}>{toast.text}</Text>
         </View>
       </View>}
+      <ReaderAssistant visible={!!assist} start={assist} onClose={() => setAssist(null)} {...{ chapter, theme, bottom }} />
       {chapter.storyId ? <ChapterComments chapter={chapter} visible={talk} onClose={() => setTalk(false)} /> : null}
       <Options {...{ menu, theme, bottom }} dismiss={() => { setMenu(null); setQuery(''); }} choices={choices()}
         header={menu === 'chapters' && searchable ? (
@@ -226,6 +272,7 @@ function Reader({ initial, chapter, scrollProps, go }) {
 }
 
 export default function NovelReader({ userId, chapter, jumpToMark, ...props }) {
+  // props: scrollProps, go, autoplay, sleep, until
   const load = useCallback(() => loadReader(userId, chapter, jumpToMark), [userId, chapter, jumpToMark]);
   const { data, error, reload } = useLoad(load);
   if (!data) return <Status error={error} onRetry={reload} />;

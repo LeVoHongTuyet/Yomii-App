@@ -47,6 +47,13 @@ public class Comment {
     // GA14: bị bộ lọc từ cấm ẩn tự động, chờ kiểm duyệt viên xem lại
     private Boolean flagged = false;
 
+    // AA1: lý do bị ẩn (bộ lọc từ cấm hoặc AI), để kiểm duyệt viên xem
+    @jakarta.persistence.Column(length = 255)
+    private String moderationNote;
+
+    public String getModerationNote() { return moderationNote; }
+    public void setModerationNote(String moderationNote) { this.moderationNote = moderationNote; }
+
     public Comment getParent() { return parent; }
     public void setParent(Comment parent) { this.parent = parent; }
     public Chapter getChapter() { return chapter; }

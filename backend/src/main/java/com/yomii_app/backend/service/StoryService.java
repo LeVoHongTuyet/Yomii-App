@@ -346,6 +346,8 @@ public class StoryService {
         entityManager.createQuery("delete from Report r where r.story.id = :id").setParameter("id", storyId).executeUpdate();
         entityManager.createQuery("delete from Rating r where r.story.id = :id").setParameter("id", storyId).executeUpdate();
         entityManager.createQuery("delete from Banner b where b.story.id = :id").setParameter("id", storyId).executeUpdate();
+        // GM25: gỡ truyện khỏi danh sách đọc của người dùng
+        entityManager.createQuery("delete from ReadingListItem i where i.story.id = :id").setParameter("id", storyId).executeUpdate();
         // Thanh toán: lượt mở khóa đi theo chương; giao dịch giữ lại để đối soát
         entityManager.createQuery("delete from ChapterUnlock u where u.chapter.story.id = :id").setParameter("id", storyId).executeUpdate();
         entityManager.createQuery("update CoinTransaction t set t.chapter = null where t.chapter.id in (select c.id from Chapter c where c.story.id = :id)").setParameter("id", storyId).executeUpdate();
