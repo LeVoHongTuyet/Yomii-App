@@ -83,6 +83,25 @@ class AdminAuthenticationTests {
         mvc.perform(get("/admin/dashboard").with(user("reader").roles("USER"))).andExpect(status().isForbidden());
     }
 
+    // Backend khởi động lại thì phiên mất, nhưng cookie ghi nhớ vẫn đăng nhập lại được
+    @Test void rememberMeCookieSurvivesLostSession() throws Exception {
+        var login = mvc.perform(post("/admin/login").with(csrf()).param("username", "test-admin")
+                        .param("password", "correct-password").param("remember", "on"))
+                .andExpect(redirectedUrl("/admin/dashboard")).andReturn();
+        jakarta.servlet.http.Cookie remember = login.getResponse().getCookie("YOMII_ADMIN_REMEMBER");
+        assertNotNull(remember);
+        assertTrue(remember.isHttpOnly());
+        mvc.perform(get("/admin/dashboard").cookie(remember)).andExpect(status().isOk());
+        // Không tick ghi nhớ thì không có cookie
+        var plain = mvc.perform(post("/admin/login").with(csrf()).param("username", "test-admin")
+                .param("password", "correct-password")).andReturn();
+        assertNull(plain.getResponse().getCookie("YOMII_ADMIN_REMEMBER"));
+        // Tài khoản bị khóa thì cookie hết tác dụng
+        User admin = users.findByUsernameIgnoreCaseAndDeletedAtIsNull("test-admin").orElseThrow();
+        admin.setLockedUntil(LocalDateTime.now().plusDays(1)); users.saveAndFlush(admin);
+        mvc.perform(get("/admin/dashboard").cookie(remember)).andExpect(status().is3xxRedirection());
+    }
+
     @Test void adminFormsContainCsrfIncludingMultipartUploads() throws Exception {
         for (String path : new String[]{"/admin/stories", "/admin/pages", "/admin/users", "/admin/categories"}) {
             mvc.perform(get(path).with(user("admin").roles("ADMIN")))

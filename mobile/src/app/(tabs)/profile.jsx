@@ -37,6 +37,8 @@ const shortcuts = themed(() => [
   ['bookmark-outline', 'Dấu trang', tc('#fff1d9'), tc('#b5650d'), '/bookmarks'],
   ['cloud-download-outline', 'Đã tải', tc('#ddf7ee'), tc('#13805f'), '/downloads'],
   ['albums-outline', 'Danh sách', tc('#f3e8ff'), tc('#8200d9'), '/reading-lists'],
+  ['create-outline', 'Viết truyện', tc('#fdeedc'), tc('#c2410c'), '/writer'],
+  ['ribbon-outline', 'Cuộc thi', tc('#fff1d9'), tc('#b5650d'), '/contests'],
 ]);
 
 function WeekCard({ week, weekSeconds, streak }) {
@@ -303,6 +305,15 @@ export default function Profile() {
             <Text style={{ color: tc('#3f0b52'), fontWeight: '800' }}>Nạp xu</Text>
           </View>
         </Pressable>
+
+        {user?.emailVerified === false && (
+          <Pressable accessibilityRole="button" onPress={() => router.push('/verify-email')}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: tc('#fff1dc'), borderWidth: 1, borderColor: tc('#f3d39a') }}>
+            <Ionicons name="mail-unread-outline" size={22} color={tc('#a15c00')} />
+            <Text style={{ flex: 1, color: tc('#6b3d00'), fontWeight: '700' }}>Xác minh email để nhận xu miễn phí và đăng truyện</Text>
+            <Ionicons name="chevron-forward" size={18} color={tc('#a15c00')} />
+          </Pressable>
+        )}
 
         <Text style={p.section}>Thư viện</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>

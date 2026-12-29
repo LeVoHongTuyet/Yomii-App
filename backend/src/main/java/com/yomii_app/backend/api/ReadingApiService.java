@@ -389,7 +389,9 @@ public class ReadingApiService {
     public record ReaderComment(Long id, String username, String name, String avatar, String content,
                                 java.time.LocalDateTime createdAt, boolean hidden, Long parentId, Long chapterId,
                                 int likes, boolean liked, long replies, boolean pending,
-                                String badge, String badgeTitle, boolean vip) {}
+                                String badge, String badgeTitle, boolean vip,
+                                // Người viết là tác giả của truyện (người đọc tự đăng truyện đó)
+                                boolean author) {}
 
     // GM27: huy hiệu hiện cạnh tên người bình luận
     @org.springframework.beans.factory.annotation.Autowired
@@ -402,19 +404,19 @@ public class ReadingApiService {
                 comment.getParent() == null ? null : comment.getParent().getId(),
                 comment.getChapter() == null ? null : comment.getChapter().getId(), comment.getLikeCount(), false, 0,
                 Boolean.TRUE.equals(comment.getFlagged()), badges.shownFor(java.util.List.of(user.getId())).get(user.getId()),
-                user.isVip());
+                user.isVip(), comment.getStory() != null && user.getId().equals(comment.getStory().getOwnerId()));
     }
 
     private ReaderComment readerComment(Long id, String username, String lastName, String firstName, String avatar,
                                         String content, java.time.LocalDateTime createdAt, boolean hidden, Long parentId,
                                         Long chapterId, Integer likes, boolean liked, long replies, boolean pending,
-                                        BadgeService.Shown badge, boolean vip) {
+                                        BadgeService.Shown badge, boolean vip, boolean author) {
         String name = java.util.stream.Stream.of(lastName, firstName)
                 .filter(part -> part != null && !part.isBlank()).map(String::strip)
                 .collect(java.util.stream.Collectors.joining(" "));
         return new ReaderComment(id, username, name.isEmpty() ? username : name, absolute(avatar), content, createdAt, hidden,
                 parentId, chapterId, likes == null ? 0 : likes, liked, replies, pending,
-                badge == null ? null : badge.key(), badge == null ? null : badge.title(), vip);
+                badge == null ? null : badge.key(), badge == null ? null : badge.title(), vip, author);
     }
 
     // Mới nhất trước, chia trang để app tải thêm. size giới hạn 1–50.
@@ -453,10 +455,13 @@ public class ReadingApiService {
                        c.parent.id, c.chapter.id, c.likeCount, c.flagged,
                        u.id, u.vipUntil,
                        (select count(r) from Comment r join r.user ru where r.parent = c and r.deletedAt is null
-                          and ru.deletedAt is null and (r.status = true or ru.id = :viewer))
+                          and ru.deletedAt is null and (r.status = true or ru.id = :viewer)
+                          and ru.id not in (select b2.blockedId from UserBlock b2 where b2.blockerId = :viewer)),
+                       c.story.ownerId
                 from Comment c join c.user u
                 where %s and c.deletedAt is null and u.deletedAt is null
                   and (c.status = true or u.id = :viewer)
+                  and u.id not in (select b.blockedId from UserBlock b where b.blockerId = :viewer)
                 order by c.createAt %s, c.id %s
                 """.formatted(where, oldestFirst ? "asc" : "desc", oldestFirst ? "asc" : "desc"), Object[].class)
                 .setParameter("id", id).setParameter("viewer", viewer)
@@ -472,7 +477,8 @@ public class ReadingApiService {
                 .map(r -> readerComment((Long) r[0], (String) r[1], (String) r[2], (String) r[3], (String) r[4],
                         (String) r[5], (java.time.LocalDateTime) r[6], !Boolean.TRUE.equals(r[7]), (Long) r[8], (Long) r[9],
                         (Integer) r[10], liked.contains((Long) r[0]), (Long) r[14], Boolean.TRUE.equals(r[11]),
-                        shown.get((String) r[12]), r[13] != null && ((java.time.LocalDateTime) r[13]).isAfter(now)))
+                        shown.get((String) r[12]), r[13] != null && ((java.time.LocalDateTime) r[13]).isAfter(now),
+                        r[15] != null && r[15].equals(r[12])))
                 .toList();
     }
 
@@ -501,7 +507,8 @@ public class ReadingApiService {
                 .map(this::item).toList();
         return new StoryItem(story.getId(), story.getTitle(), story.getSlug(), story.getAuthorName(),
                 story.getType(), story.getHasChapters(), absolute(story.getCoverImage()), story.getStatus(),
-                story.getViewCount() == null ? 0 : story.getViewCount(), active, story.getUpdateAt());
+                story.getViewCount() == null ? 0 : story.getViewCount(), active, story.getUpdateAt(),
+                story.getOwnerId() != null);
     }
 
     // Trả địa chỉ đầy đủ để app tải ảnh trực tiếp

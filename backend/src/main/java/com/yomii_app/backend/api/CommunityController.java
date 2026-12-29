@@ -52,10 +52,44 @@ public class CommunityController {
     }
 
     // ---------- GM2: đánh giá ----------
-    public record RatingSummary(double average, long count, Integer mine) {}
+    // reviews: số cảm nhận có chữ; myReview: cảm nhận của người đang xem
+    public record RatingSummary(double average, long count, Integer mine, long reviews, String myReview) {}
+    // review = null thì giữ cảm nhận cũ, chuỗi rỗng thì xóa cảm nhận
     public record RatingRequest(@NotNull(message = "Vui lòng chọn số sao.")
                                 @Min(value = 1, message = "Số sao từ 1 đến 5.")
-                                @Max(value = 5, message = "Số sao từ 1 đến 5.") Integer score) {}
+                                @Max(value = 5, message = "Số sao từ 1 đến 5.") Integer score,
+                                @jakarta.validation.constraints.Size(max = 1000, message = "Cảm nhận tối đa 1000 ký tự.") String review) {}
+    public record ReviewItem(Long id, String username, String name, String avatar, int score, String content,
+                             java.time.LocalDateTime updatedAt, boolean mine) {}
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.yomii_app.backend.community.CommentFilter filter;
+
+    // Cảm nhận mới sửa trước; bỏ người đã xóa tài khoản và người mình đã chặn
+    @GetMapping("/stories/{id}/reviews")
+    @Transactional(readOnly = true)
+    public List<ReviewItem> reviews(@PathVariable Long id, @RequestParam(defaultValue = "0") int page,
+                                    @RequestParam(defaultValue = "10") int size, Authentication authentication) {
+        reading.visibleStory(id);
+        String viewer = ReadingApiController.viewer(authentication);
+        int limit = Math.clamp(size, 1, 30);
+        List<Rating> rows = entities.createQuery("""
+                        select r from Rating r join fetch r.user u
+                        where r.story.id = :id and r.review is not null and u.deletedAt is null
+                          and u.id not in (select b.blockedId from UserBlock b where b.blockerId = :viewer)
+                        order by r.updateAt desc, r.id desc""", Rating.class)
+                .setParameter("id", id).setParameter("viewer", viewer == null ? "" : viewer)
+                .setFirstResult(Math.max(page, 0) * limit).setMaxResults(limit).getResultList();
+        return rows.stream().map(r -> {
+            User u = r.getUser();
+            String name = java.util.stream.Stream.of(u.getLastName(), u.getFirstName())
+                    .filter(p -> p != null && !p.isBlank()).map(String::strip)
+                    .collect(java.util.stream.Collectors.joining(" "));
+            return new ReviewItem(r.getId(), u.getUsername(), name.isEmpty() ? u.getUsername() : name,
+                    reading.absoluteUrl(u.getAvatarImage()), r.getScore(), r.getReview(),
+                    r.getUpdateAt() == null ? r.getCreateAt() : r.getUpdateAt(), u.getId().equals(viewer));
+        }).toList();
+    }
 
     @GetMapping("/stories/{id}/rating")
     @Transactional(readOnly = true)
@@ -80,6 +114,13 @@ public class CommunityController {
             return created;
         });
         rating.setScore(request.score());
+        if (request.review() != null) {
+            String text = request.review().strip();
+            if (!text.isEmpty() && filter.blocked(text)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cảm nhận có từ ngữ không phù hợp, bạn sửa lại nhé.");
+            }
+            rating.setReview(text.isEmpty() ? null : text);
+        }
         ratings.saveAndFlush(rating);
         return summary(id, user.getId());
     }
@@ -101,9 +142,12 @@ public class CommunityController {
         if (row.length == 1 && row[0] instanceof Object[] inner) row = inner;
         double average = row[0] == null ? 0 : ((Number) row[0]).doubleValue();
         long count = row[1] == null ? 0 : ((Number) row[1]).longValue();
-        Integer mine = userId == null ? null
-                : ratings.findByUser_IdAndStory_Id(userId, storyId).map(Rating::getScore).orElse(null);
-        return new RatingSummary(Math.round(average * 10) / 10.0, count, mine);
+        var own = userId == null ? java.util.Optional.<Rating>empty() : ratings.findByUser_IdAndStory_Id(userId, storyId);
+        long reviews = entities.createQuery("""
+                        select count(r) from Rating r where r.story.id = :id and r.review is not null
+                          and r.user.deletedAt is null""", Long.class).setParameter("id", storyId).getSingleResult();
+        return new RatingSummary(Math.round(average * 10) / 10.0, count, own.map(Rating::getScore).orElse(null),
+                reviews, own.map(Rating::getReview).orElse(null));
     }
 
     // ---------- GM3: bảng xếp hạng ----------
@@ -178,7 +222,12 @@ public class CommunityController {
             case "STORY" -> {
                 Story story = reading.visibleStory(request.targetId());
                 // Đã báo cáo và admin chưa xử lý thì không tạo thêm
-                if (reports.existsByReporter_IdAndStory_IdAndCommentIsNullAndStatus(user.getId(), story.getId(), Report.PENDING)) return;
+                boolean open = entities.createQuery("""
+                                select count(r) from Report r where r.reporter.id = :me and r.story.id = :id and r.comment is null
+                                  and r.reviewId is null and r.status = :pending""", Long.class)
+                        .setParameter("me", user.getId()).setParameter("id", story.getId())
+                        .setParameter("pending", Report.PENDING).getSingleResult() > 0;
+                if (open) return;
                 report.setStory(story);
             }
             case "COMMENT" -> {
@@ -192,6 +241,25 @@ public class CommunityController {
                 if (reports.existsByReporter_IdAndComment_IdAndStatus(user.getId(), comment.getId(), Report.PENDING)) return;
                 report.setComment(comment);
                 report.setStory(comment.getStory());
+            }
+            case "REVIEW" -> {
+                Rating rating = entities.find(Rating.class, request.targetId());
+                if (rating == null || rating.getReview() == null || rating.getUser().getDeletedAt() != null) {
+                    throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy cảm nhận.");
+                }
+                reading.visibleStory(rating.getStory().getId());
+                if (user.getId().equals(rating.getUser().getId())) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bạn không thể báo cáo cảm nhận của mình.");
+                }
+                boolean open = entities.createQuery("""
+                                select count(r) from Report r where r.reporter.id = :me and r.reviewId = :id and r.status = :pending""", Long.class)
+                        .setParameter("me", user.getId()).setParameter("id", rating.getId())
+                        .setParameter("pending", Report.PENDING).getSingleResult() > 0;
+                if (open) return;
+                report.setStory(rating.getStory());
+                report.setReviewId(rating.getId());
+                report.setReviewText(rating.getReview());
+                report.setReviewAuthor(rating.getUser().getUsername());
             }
             default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Loại nội dung không hợp lệ.");
         }

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Duyệt chương')}"></head>
+<body>
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+  <aside th:replace="~{fragments/sidebar :: sidebar('writers')}"></aside>
+  <div class="workspace">
+    <header th:replace="~{fragments/header :: header('Duyệt chương', null, null)}"></header>
+    <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+      <a class="small" th:if="${story.review == 'APPROVED'}" th:href="@{/admin/writers}">← Danh sách chờ duyệt</a>
+      <a class="small" th:unless="${story.review == 'APPROVED'}" th:href="@{/admin/writers/stories/{id}(id=${story.id})}">← Quay lại truyện</a>
+      <h1 class="h4 page-heading fw-bold mt-3 mb-1" th:text="|Chương ${chapter.chapterNumber}: ${chapter.title}|"></h1>
+      <div class="text-secondary small mb-3" th:if="${story.type == 'COMIC'}" th:text="|${story.title} · ${story.authorName} · Truyện tranh · ${#lists.size(pages)} trang|"></div>
+      <div class="text-secondary small mb-3" th:unless="${story.type == 'COMIC'}" th:text="|${story.title} · ${story.authorName} · ${chapter.content != null ? #strings.length(chapter.content) : 0} ký tự|"></div>
+      <div class="alert alert-info py-2" role="note" th:if="${chapter.wantedAt != null}"
+           th:text="|Tác giả hẹn đăng lúc ${#temporals.format(chapter.wantedAt, 'HH:mm dd/MM/yyyy')}. Duyệt xong chương chờ tới giờ đó mới hiện.|"></div>
+      <div class="alert alert-info py-2" role="note" th:if="${chapter.scheduledAt != null}"
+           th:text="|Đã duyệt, sẽ tự đăng lúc ${#temporals.format(chapter.scheduledAt, 'HH:mm dd/MM/yyyy')}.|"></div>
+      <div class="alert alert-warning" role="alert" th:if="${flagged}">Chương có từ trong danh sách từ cấm. Xem kỹ trước khi duyệt.</div>
+
+      <section th:if="${chapter.review == 'PENDING' && story.review == 'APPROVED'}" class="card mb-4" aria-labelledby="decideHeading">
+        <div class="card-body">
+          <h2 id="decideHeading" class="h6 fw-bold">Quyết định</h2>
+          <form method="post" th:action="@{/admin/writers/chapters/{id}/reject(id=${chapter.id})}" class="d-flex flex-wrap gap-2 align-items-start mb-0">
+            <label class="visually-hidden" for="note">Lý do trả lại</label>
+            <input class="form-control" style="max-width: 420px" id="note" name="note" maxlength="255" placeholder="Lý do trả lại (tác giả sẽ thấy)">
+            <button type="submit" class="btn btn-outline-danger">Trả lại</button>
+            <button type="submit" class="btn btn-success" th:formaction="@{/admin/writers/chapters/{id}/approve(id=${chapter.id})}">Duyệt và đăng</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="card mb-4 border-danger" aria-labelledby="copyHeading" th:if="${copy != null and copy.flagged()}">
+        <div class="card-body">
+          <h2 id="copyHeading" class="h6 fw-bold text-danger mb-2"><i class="bi bi-files" aria-hidden="true"></i> Có thể chép từ truyện khác</h2>
+          <ul class="mb-0 small">
+            <li th:each="m : ${copy.matches()}" class="mb-1">
+              <span class="fw-semibold" th:text="|${m.storyTitle()} · Chương ${m.chapterNumber()}|"></span>
+              <span class="badge rounded-pill badge-soft-danger ms-1" th:text="|${m.percent()}% câu mẫu trùng|"></span>
+              <div class="text-secondary fst-italic" th:text="|“${m.sample()}”|"></div>
+            </li>
+          </ul>
+        </div>
+      </section>
+      <div class="small text-secondary mb-3" th:if="${copy != null and !copy.flagged() and copy.sampled() >= 3}">
+        <i class="bi bi-check2-circle" aria-hidden="true"></i> Không thấy câu trùng nguyên văn với truyện khác.</div>
+
+      <section class="card mb-4" aria-label="AI kiểm tra" th:if="${story.type != 'COMIC'}">
+        <form class="card-body mb-0" onsubmit="return false">
+          <input type="hidden" name="storyId" th:value="${story.id}">
+          <input type="hidden" name="chapterNumber" th:value="${chapter.chapterNumber}">
+          <textarea class="d-none" name="content" th:text="${chapter.content}" aria-hidden="true" tabindex="-1"></textarea>
+          <div>
+            <button type="button" class="btn btn-sm btn-light border" data-ai-chapter th:attr="data-chapter-id=${chapter.id}">
+              <i class="bi bi-stars" aria-hidden="true"></i><span class="ms-1">AI kiểm tra chương</span></button>
+            <div class="small mt-2" data-ai-result role="status"></div>
+          </div>
+        </form>
+      </section>
+
+      <article class="card" aria-label="Nội dung chương" th:if="${story.type != 'COMIC'}">
+        <div class="card-body" style="max-width: 760px; white-space: pre-wrap; line-height: 1.7" th:text="${chapter.content}"></div>
+      </article>
+      <article class="card" aria-label="Trang ảnh của chương" th:if="${story.type == 'COMIC'}">
+        <div class="card-body d-flex flex-column align-items-center gap-2" style="max-width: 760px">
+          <p class="text-secondary mb-0" th:if="${#lists.isEmpty(pages)}">Chương chưa có trang ảnh.</p>
+          <figure class="mb-0 w-100" th:each="p : ${pages}">
+            <img class="img-fluid rounded border w-100" loading="lazy" th:src="@{${p.imageUrl}}" th:alt="|Trang ${p.pageNumber}|">
+            <figcaption class="small text-secondary text-center" th:text="|Trang ${p.pageNumber}|"></figcaption>
+          </figure>
+        </div>
+      </article>
+      <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

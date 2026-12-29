@@ -28,6 +28,7 @@ export default function CommentItem({ comment, storyId, chapterId, reply = false
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [replyCount, setReplyCount] = useState(comment.replies ?? 0);
+  const [gone, setGone] = useState(false);
   const mine = user && comment.username === user.username;
   const c = comment;
 
@@ -46,6 +47,29 @@ export default function CommentItem({ comment, storyId, chapterId, reply = false
     } finally {
       setLiking(false);
     }
+  }
+
+  // Báo cáo hoặc chặn người viết: chặn rồi thì bình luận của họ không hiện với mình nữa
+  function more() {
+    const who = c.name || c.username;
+    Alert.alert(who, undefined, [
+      { text: 'Báo cáo bình luận', onPress: () => onReport?.(c) },
+      { text: 'Chặn người này', style: 'destructive', onPress: () => {
+        if (!user) return router.push('/login');
+        Alert.alert('Chặn ' + who + '?', 'Bạn sẽ không thấy bình luận, trả lời của người này và không nhận thông báo khi họ trả lời bạn. Bỏ chặn trong Cài đặt.', [
+          { text: 'Hủy', style: 'cancel' },
+          { text: 'Chặn', style: 'destructive', onPress: async () => {
+            try {
+              await authed(api.blockUser, c.username);
+              setGone(true);
+            } catch (e) {
+              Alert.alert('Chưa chặn được', e.message);
+            }
+          } },
+        ]);
+      } },
+      { text: 'Đóng', style: 'cancel' },
+    ]);
   }
 
   async function showReplies() {
@@ -79,6 +103,8 @@ export default function CommentItem({ comment, storyId, chapterId, reply = false
     }
   }
 
+  if (gone) return null;
+
   return (
     <View style={{ gap: 6 }}>
       <View style={[row, { padding: reply ? 10 : 13, borderRadius: 15, backgroundColor: tc(reply ? '#faf1f8' : '#f5e8f3'), gap: 10, alignItems: 'flex-start' }]}>
@@ -88,6 +114,11 @@ export default function CommentItem({ comment, storyId, chapterId, reply = false
         <View style={{ flex: 1 }}>
           <View style={[row, { flexWrap: 'wrap', columnGap: 8, rowGap: 0 }]}>
             <Text accessibilityLabel={commenterLabel(c)} style={{ color: tc('#791075'), fontWeight: '800', flexShrink: 1 }}>{c.name || c.username}</Text>
+            {c.author ? (
+              <View accessibilityLabel="Tác giả của truyện" style={{ paddingHorizontal: 7, paddingVertical: 1, borderRadius: 8, backgroundColor: tc('#fdeedc') }}>
+                <Text style={{ fontSize: 11, fontWeight: '900', color: tc('#c2410c') }}>Tác giả</Text>
+              </View>
+            ) : null}
             <BadgeChip comment={c} />
             {timeAgo(c.createdAt) ? <Text style={{ color: tc('#85627c'), fontSize: 12 }}>{timeAgo(c.createdAt)}</Text> : null}
           </View>
@@ -119,9 +150,9 @@ export default function CommentItem({ comment, storyId, chapterId, reply = false
           )}
         </View>
         {!mine && onReport && (
-          <Pressable accessibilityRole="button" accessibilityLabel={'Báo cáo bình luận của ' + (c.name || c.username)}
-            onPress={() => onReport(c)} hitSlop={6} style={{ width: 40, height: 40, margin: -6, ...center }}>
-            <Ionicons name="flag-outline" size={18} color={tc('#a0869b')} />
+          <Pressable accessibilityRole="button" accessibilityLabel={'Báo cáo hoặc chặn ' + (c.name || c.username)}
+            onPress={more} hitSlop={6} style={{ width: 40, height: 40, margin: -6, ...center }}>
+            <Ionicons name="ellipsis-vertical" size={18} color={tc('#a0869b')} />
           </Pressable>
         )}
         {mine && onDelete && (

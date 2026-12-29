@@ -12,6 +12,16 @@ import java.util.List;
 public class ReadingApiController {
     private final ReadingApiService reading;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private RecommendationService recommendations;
+
+    // Gợi ý theo thói quen đọc; chưa đăng nhập thì là truyện thịnh hành
+    @GetMapping("/recommendations")
+    public List<RecommendationService.Recommendation> recommendations(org.springframework.security.core.Authentication auth,
+                                                                    @RequestParam(defaultValue = "12") int size) {
+        return recommendations.forUser(viewer(auth), size);
+    }
+
     public ReadingApiController(ReadingApiService reading) {
         this.reading = reading;
     }

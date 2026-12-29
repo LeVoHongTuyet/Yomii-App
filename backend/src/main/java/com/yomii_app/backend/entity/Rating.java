@@ -25,6 +25,10 @@ public class Rating {
     @Column(nullable = false)
     private Integer score;
 
+    // Cảm nhận viết kèm số sao, không bắt buộc
+    @Column(length = 1000)
+    private String review;
+
     @CreationTimestamp
     private LocalDateTime createAt;
 
@@ -38,6 +42,8 @@ public class Rating {
     public void setStory(Story story) { this.story = story; }
     public Integer getScore() { return score; }
     public void setScore(Integer score) { this.score = score; }
+    public String getReview() { return review; }
+    public void setReview(String review) { this.review = review; }
     public LocalDateTime getCreateAt() { return createAt; }
     public LocalDateTime getUpdateAt() { return updateAt; }
 }

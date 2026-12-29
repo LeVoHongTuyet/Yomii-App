@@ -1,6 +1,7 @@
 package com.yomii_app.backend.config;
 
 import jakarta.servlet.DispatcherType;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -11,7 +12,9 @@ import org.springframework.security.web.SecurityFilterChain;
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 public class SecurityConfig {
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, com.yomii_app.backend.service.LoginThrottle throttle) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, com.yomii_app.backend.service.LoginThrottle throttle,
+                                            com.yomii_app.backend.service.AuthService users,
+                                            @Value("${app.jwt.secret}") String secret) throws Exception {
         return http
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
@@ -29,7 +32,7 @@ public class SecurityConfig {
                         .hasAnyRole("ADMIN", "EDITOR", "MODERATOR")
                         .requestMatchers("/admin/stories*", "/admin/stories/**", "/admin/chapters*", "/admin/chapters/**",
                                 "/admin/pages*", "/admin/pages/**", "/admin/categories*", "/admin/categories/**",
-                                "/admin/banners*", "/admin/banners/**", "/admin/export/stories*", "/admin/ai/content/**",
+                                "/admin/banners*", "/admin/banners/**", "/admin/export/stories*", "/admin/ai/content/**", "/admin/writers", "/admin/writers/**",
                                 "/story/*", "/chapter/*", "/chapterPage/*", "/category/*")
                         .hasAnyRole("ADMIN", "EDITOR")
                         .requestMatchers("/admin/comments*", "/admin/comments/**", "/admin/reports*", "/admin/reports/**",
@@ -53,10 +56,18 @@ public class SecurityConfig {
                             boolean blocked = throttle.blockedMinutes(username) > 0;
                             response.sendRedirect(request.getContextPath() + "/admin/login?" + (blocked ? "blocked" : "error"));
                         }).permitAll())
+                // Ghi nhớ đăng nhập: cookie ký bằng khóa cố định nên backend khởi động lại (devtools, cập nhật)
+                // vẫn còn đăng nhập. Đổi mật khẩu, khóa tài khoản hoặc đăng xuất là cookie hết hiệu lực.
+                .rememberMe(remember -> remember.key("yomii-admin-remember:" + secret)
+                        .userDetailsService(users)
+                        .rememberMeParameter("remember")
+                        .rememberMeCookieName("YOMII_ADMIN_REMEMBER")
+                        .tokenValiditySeconds(7 * 24 * 3600)
+                        .useSecureCookie(false))
                 .logout(logout -> logout.logoutUrl("/admin/logout")
                         .logoutSuccessUrl("/admin/login?logout")
                         .invalidateHttpSession(true).clearAuthentication(true)
-                        .deleteCookies("JSESSIONID"))
+                        .deleteCookies("JSESSIONID", "YOMII_ADMIN_REMEMBER"))
                 .build();
     }
 }

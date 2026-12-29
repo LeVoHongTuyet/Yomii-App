@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Duyệt truyện')}"></head>
+<body>
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+  <aside th:replace="~{fragments/sidebar :: sidebar('writers')}"></aside>
+  <div class="workspace">
+    <header th:replace="~{fragments/header :: header('Duyệt truyện', null, null)}"></header>
+    <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+      <a class="small" th:href="@{/admin/writers}">← Danh sách chờ duyệt</a>
+      <div class="d-flex flex-wrap gap-4 mt-3 mb-4">
+        <img th:if="${story.coverImage != null}" th:src="@{${story.coverImage}}"
+             alt="" style="width: 120px; height: 168px; object-fit: cover" class="rounded border">
+        <div style="max-width: 640px">
+          <h1 class="h4 page-heading fw-bold mb-1" th:text="${story.title}"></h1>
+          <div class="text-secondary small mb-2" th:text="|Bút danh: ${story.authorName} · ${story.status}|"></div>
+          <div class="mb-2"><span class="badge rounded-pill badge-soft-primary me-1" th:each="c : ${story.categories}" th:text="${c.name}"></span></div>
+          <p class="mb-2" th:text="${story.description}"></p>
+          <div th:if="${story.coverImage != null}">
+            <button type="button" class="btn btn-sm btn-light border" data-ai-cover th:attr="data-story-id=${story.id}">
+              <i class="bi bi-image" aria-hidden="true"></i><span class="ms-1">AI xem ảnh bìa</span></button>
+            <div class="small mt-2" data-ai-result role="status"></div>
+          </div>
+        </div>
+      </div>
+      <div class="alert alert-warning" role="alert" th:if="${flagged}">Tên, mô tả hoặc nội dung có từ trong danh sách từ cấm. Xem kỹ trước khi duyệt.</div>
+
+      <section class="card mb-4" aria-labelledby="chaptersHeading">
+        <div class="card-body pb-0"><h2 id="chaptersHeading" class="h6 fw-bold">Chương</h2></div>
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead><tr><th scope="col">Chương</th><th scope="col">Độ dài</th><th scope="col">Trạng thái</th><th scope="col" class="text-end"></th></tr></thead>
+            <tbody>
+            <tr th:each="c : ${chapters}">
+              <td th:text="|Chương ${c.chapterNumber}: ${c.title}|"></td>
+              <td class="small" th:text="${story.type == 'COMIC' ? 'Trang ảnh' : (c.content != null ? #strings.length(c.content) : 0) + ' ký tự'}"></td>
+              <td><span class="badge rounded-pill"
+                        th:classappend="${c.review == 'PENDING' ? 'badge-soft-warning' : (c.review == 'APPROVED' ? 'badge-soft-success' : 'badge-soft-muted')}"
+                        th:text="${c.review == 'PENDING' ? 'Chờ duyệt' : (c.review == 'APPROVED' ? 'Đã đăng' : (c.review == 'REJECTED' ? 'Bị trả lại' : 'Nháp'))}"></span></td>
+              <td class="text-end"><a class="btn btn-sm btn-light border" th:href="@{/admin/writers/chapters/{id}(id=${c.id})}">Đọc</a></td>
+            </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section th:if="${story.review == 'PENDING'}" class="card" aria-labelledby="decideHeading">
+        <div class="card-body">
+          <h2 id="decideHeading" class="h6 fw-bold">Quyết định</h2>
+          <p class="small text-secondary">Duyệt thì truyện hiện trên app cùng các chương đang chờ duyệt.</p>
+          <form method="post" th:action="@{/admin/writers/stories/{id}/reject(id=${story.id})}" class="d-flex flex-wrap gap-2 align-items-start mb-0">
+            <label class="visually-hidden" for="note">Lý do trả lại</label>
+            <input class="form-control" style="max-width: 420px" id="note" name="note" maxlength="255" placeholder="Lý do trả lại (tác giả sẽ thấy)">
+            <button type="submit" class="btn btn-outline-danger">Trả lại</button>
+            <button type="submit" class="btn btn-success" th:formaction="@{/admin/writers/stories/{id}/approve(id=${story.id})}"
+                    onclick="return confirm('Duyệt và đăng truyện này?')">Duyệt và đăng</button>
+          </form>
+        </div>
+      </section>
+      <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

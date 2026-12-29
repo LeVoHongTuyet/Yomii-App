@@ -77,6 +77,9 @@ public class ProfileActivityController {
     @org.springframework.beans.factory.annotation.Autowired
     private com.yomii_app.backend.ai.AiCommentModerator moderator;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.yomii_app.backend.community.CommentGuard guard;
+
     @PostMapping("/api/v1/stories/{storyId}/comments")
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
@@ -84,6 +87,8 @@ public class ProfileActivityController {
                                                           @Valid @RequestBody NewComment request) {
         var user = activeUser(authentication, LockModeType.NONE);
         var story = reading.visibleStory(storyId);
+        // Chống spam: quá nhiều bình luận trong một phút hoặc gửi lại đúng câu vừa gửi
+        guard.check(user.getId(), request.content());
         var comment = new Comment();
         comment.setUser(user);
         comment.setStory(story);
@@ -115,7 +120,11 @@ public class ProfileActivityController {
         entities.persist(comment);
         // AA1: lọt qua từ cấm thì AI xem lại ở luồng nền sau khi lưu
         if (!blocked) moderator.reviewLater(comment.getId());
-        if (parent != null && !blocked && !parent.getUser().getId().equals(user.getId())) {
+        // Người được trả lời đã chặn người viết thì không báo
+        boolean mutedByParent = parent != null && entities.createQuery("""
+                        select count(b) from UserBlock b where b.blockerId = :owner and b.blockedId = :writer""", Long.class)
+                .setParameter("owner", parent.getUser().getId()).setParameter("writer", user.getId()).getSingleResult() > 0;
+        if (parent != null && !blocked && !mutedByParent && !parent.getUser().getId().equals(user.getId())) {
             String who = user.getUsername();
             String text = comment.getContent();
             notices.send(parent.getUser(), com.yomii_app.backend.entity.Notice.REPLY, who + " đã trả lời bình luận của bạn",

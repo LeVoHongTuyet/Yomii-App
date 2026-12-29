@@ -166,6 +166,7 @@ export function recordChapterView(token, id) {
 
 export const login = (username, password) =>
   request('/auth/login', { method: 'POST', body: { username, password } });
+export const googleLogin = (idToken) => request('/auth/google', { method: 'POST', body: { idToken } });
 
 export const register = (account) => request('/auth/register', { method: 'POST', body: account });
 
@@ -228,8 +229,11 @@ export const deleteAccount = (token, password) =>
 
 // GM2: đánh giá 1–5 sao. Không đăng nhập vẫn xem được điểm trung bình.
 export const getRating = (token, id) => request(`/stories/${id}/rating`, { token });
-export const rateStory = (token, id, score) =>
-  request(`/stories/${id}/rating`, { method: 'PUT', token, body: { score } });
+// review: undefined giữ cảm nhận cũ, '' xóa cảm nhận
+export const rateStory = (token, id, score, review) =>
+  request(`/stories/${id}/rating`, { method: 'PUT', token, body: review === undefined ? { score } : { score, review } });
+export const getReviews = (token, id, page = 0, size = 5) =>
+  request(`/stories/${id}/reviews?page=${page}&size=${size}`, { token });
 export const unrateStory = (token, id) => request(`/stories/${id}/rating`, { method: 'DELETE', token });
 
 // GM3: metric views | favorites | rating; period day | week | month | all
@@ -270,3 +274,69 @@ export const setInReadingList = (token, id, storyId, on) =>
 
 // GM27: huy hiệu hiện cạnh tên
 export const setFeaturedBadge = (token, key) => request('/profile/featured-badge', { method: 'PUT', token, body: { key: key || '' } });
+
+// Người đọc tự đăng truyện chữ (tác giả). Truyện, chương phải được admin duyệt mới hiện.
+export const getWriter = (token) => request('/writer/me', { token });
+export const registerWriter = (token, penName, agreed) =>
+  request('/writer/register', { method: 'POST', token, body: { penName, agreed } });
+export const getWriterStories = (token) => request('/writer/stories', { token });
+export const getWriterStory = (token, id) => request(`/writer/stories/${id}`, { token });
+export const createWriterStory = (token, form) => request('/writer/stories', { method: 'POST', token, body: form });
+export const updateWriterStory = (token, id, form) => request(`/writer/stories/${id}`, { method: 'PUT', token, body: form });
+export const submitWriterStory = (token, id) => request(`/writer/stories/${id}/submit`, { method: 'POST', token });
+export const deleteWriterStory = (token, id) => request(`/writer/stories/${id}`, { method: 'DELETE', token });
+export function uploadWriterCover(token, id, image) {
+  const body = new FormData();
+  body.append('image', new File(image.uri));
+  return request(`/writer/stories/${id}/cover`, { method: 'POST', body, token });
+}
+export const suggestWriterStory = (token, id, form) =>
+  request(`/writer/stories/${id}/suggest`, { method: 'POST', token, body: form, timeout: 60000 });
+export const getWriterChapters = (token, storyId) => request(`/writer/stories/${storyId}/chapters`, { token });
+export const createWriterChapter = (token, storyId, form) =>
+  request(`/writer/stories/${storyId}/chapters`, { method: 'POST', token, body: form });
+export const getWriterChapter = (token, id) => request(`/writer/chapters/${id}`, { token });
+export const updateWriterChapter = (token, id, form) => request(`/writer/chapters/${id}`, { method: 'PUT', token, body: form });
+export const submitWriterChapter = (token, id) => request(`/writer/chapters/${id}/submit`, { method: 'POST', token });
+export const deleteWriterChapter = (token, id) => request(`/writer/chapters/${id}`, { method: 'DELETE', token });
+export const checkWriterChapter = (token, id, content) =>
+  request(`/writer/chapters/${id}/check`, { method: 'POST', token, body: { content }, timeout: 60000 });
+
+// Chặn người dùng trong bình luận
+export const getBlockedUsers = (token) => request('/profile/blocks', { token });
+export const blockUser = (token, username) =>
+  request(`/users/${encodeURIComponent(username)}/block`, { method: 'PUT', token });
+export const unblockUser = (token, username) =>
+  request(`/users/${encodeURIComponent(username)}/block`, { method: 'DELETE', token });
+
+// Xác minh email
+export const getEmailState = (token) => request('/profile/email', { token });
+export const sendEmailCode = (token) => request('/profile/email/send-code', { method: 'POST', token });
+export const verifyEmailCode = (token, code) =>
+  request('/profile/email/verify', { method: 'POST', token, body: { code } });
+export const scheduleWriterChapter = (token, id, publishAt) =>
+  request(`/writer/chapters/${id}/schedule`, { method: 'PUT', token, body: { publishAt } });
+export const getWriterStats = (token, storyId) => request(`/writer/stories/${storyId}/stats`, { token });
+export const getWriterEarnings = (token) => request('/writer/earnings', { token });
+
+// Truyện tranh của tác giả: tải trang ảnh (nhiều ảnh một lần), xóa, đổi thứ tự
+export function uploadWriterPages(token, chapterId, images) {
+  const body = new FormData();
+  images.forEach((image) => body.append('images', new File(image.uri)));
+  return request(`/writer/chapters/${chapterId}/pages`, { method: 'POST', body, token, timeout: 120000 });
+}
+export const deleteWriterPage = (token, pageId) => request(`/writer/pages/${pageId}`, { method: 'DELETE', token });
+export const moveWriterPage = (token, pageId, direction) =>
+  request(`/writer/pages/${pageId}/move?direction=${direction}`, { method: 'POST', token });
+
+// Cuộc thi viết
+export const getContests = () => request('/contests');
+export const getContest = (token, id) => request(`/contests/${id}`, { token });
+export const voteContest = (token, id, entryId) => request(`/contests/${id}/vote`, { method: 'PUT', body: { entryId }, token });
+export const unvoteContest = (token, id) => request(`/contests/${id}/vote`, { method: 'DELETE', token });
+export const getContestStories = (token, id) => request(`/writer/contests/${id}/stories`, { token });
+export const enterContest = (token, id, storyId) => request(`/writer/contests/${id}/entries`, { method: 'POST', body: { storyId }, token });
+export const withdrawContestEntry = (token, entryId) => request(`/writer/contest-entries/${entryId}`, { method: 'DELETE', token });
+
+// Gợi ý theo thói quen đọc: [{ story, reason }]. Không có token thì là truyện thịnh hành
+export const getRecommendations = (token, size = 12) => request(`/recommendations?size=${size}`, { token });

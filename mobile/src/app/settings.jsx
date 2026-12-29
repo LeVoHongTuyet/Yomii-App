@@ -209,9 +209,12 @@ function Main() {
         <Text style={st.section}>Tài khoản</Text>
         <View style={st.group}>
           <Row icon="person-outline" title="Thông tin cá nhân" onPress={() => router.push('/settings?edit=1')} />
+          {user?.emailVerified === false && (
+            <Row icon="mail-unread-outline" title="Xác minh email" value="Chưa xác minh" onPress={() => router.push('/verify-email')} />
+          )}
           <Row
             icon="lock-closed-outline"
-            title="Đổi mật khẩu"
+            title={user?.hasPassword === false ? 'Đặt mật khẩu' : 'Đổi mật khẩu'}
             onPress={() => router.push('/settings?section=password')}
           />
           <NotifyRow />
@@ -220,6 +223,7 @@ function Main() {
         <Text style={st.section}>Trải nghiệm đọc</Text>
         <View style={st.group}>
           <Row icon="book-outline" title="Cài đặt đọc truyện" onPress={() => router.push('/reader-settings')} />
+          <Row icon="ban-outline" title="Người đã chặn" onPress={() => router.push('/blocked')} />
           <ThemeRow />
           <Row
             last
@@ -288,7 +292,9 @@ function EditProfile() {
 }
 
 function ChangePassword() {
-  const { changePassword } = useAuth();
+  const { user, changePassword } = useAuth();
+  // Tài khoản tạo bằng Google chưa có mật khẩu: đặt mật khẩu lần đầu, không hỏi mật khẩu cũ
+  const first = user?.hasPassword === false;
   const secret = useSubmit();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
@@ -297,20 +303,21 @@ function ChangePassword() {
   const savePassword = () =>
     secret.submit(async () => {
       setMessage('');
-      await changePassword(current, next);
+      await changePassword(first ? null : current, next);
       setCurrent('');
       setNext('');
-      setMessage('Đã đổi mật khẩu.');
+      setMessage(first ? 'Đã đặt mật khẩu. Giờ bạn đăng nhập được bằng tên đăng nhập ' + user.username + ' và mật khẩu này.' : 'Đã đổi mật khẩu.');
     });
 
   return (
     <ScrollView contentContainerClassName="gap-4 p-6 pb-12" keyboardShouldPersistTaps="handled">
-      <Stack.Screen options={{ title: 'Đổi mật khẩu' }} />
+      <Stack.Screen options={{ title: first ? 'Đặt mật khẩu' : 'Đổi mật khẩu' }} />
       {message ? <Text {...tw('rounded-xl bg-green-50 p-3 text-green-700')}>{message}</Text> : null}
-      <Input label="Mật khẩu hiện tại" secureTextEntry value={current} onChangeText={setCurrent} />
+      {first ? <Text {...tw('text-gray-600')}>Bạn đang đăng nhập bằng Google. Đặt mật khẩu để đăng nhập được cả bằng tên đăng nhập.</Text>
+        : <Input label="Mật khẩu hiện tại" secureTextEntry value={current} onChangeText={setCurrent} />}
       <Input label="Mật khẩu mới (ít nhất 8 ký tự)" secureTextEntry value={next} onChangeText={setNext} />
       {secret.error ? <Text {...tw('text-red-700')}>{secret.error}</Text> : null}
-      <Button title="Đổi mật khẩu" busy={secret.busy} onPress={savePassword} />
+      <Button title={first ? 'Đặt mật khẩu' : 'Đổi mật khẩu'} busy={secret.busy} onPress={savePassword} />
     </ScrollView>
   );
 }

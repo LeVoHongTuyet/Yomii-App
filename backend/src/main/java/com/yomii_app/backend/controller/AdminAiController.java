@@ -32,6 +32,11 @@ public class AdminAiController {
         return ai.checkChapter(name(principal), form.storyId(), form.chapterId(), form.chapterNumber(), form.content());
     }
 
+    @PostMapping("/admin/ai/content/cover/{id}")
+    public AdminAiService.CoverCheck cover(Principal principal, @PathVariable Long id) {
+        return ai.checkCover(name(principal), id);
+    }
+
     @PostMapping("/admin/ai/reports/{id}")
     public AdminAiService.Advice report(Principal principal, @PathVariable Long id) {
         return ai.adviseReport(name(principal), id);

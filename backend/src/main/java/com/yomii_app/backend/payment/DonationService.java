@@ -40,6 +40,9 @@ public class DonationService {
         this.filter = filter;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private WriterShareService shares;
+
     @Transactional
     public Donated donate(String userId, Long storyId, Integer coins, String message) {
         Story story = reading.visibleStory(storyId);
@@ -73,6 +76,7 @@ public class DonationService {
         txn.setNote(note.isEmpty() ? null : note);
         txn.setCompletedAt(LocalDateTime.now());
         entities.persist(txn);
+        shares.fromDonation(story, user.getId(), coins);
         entities.flush();
         return new Donated(story.getId(), coins, user.getCoins(), total(story.getId()));
     }

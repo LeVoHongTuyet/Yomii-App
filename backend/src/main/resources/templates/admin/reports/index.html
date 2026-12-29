@@ -35,7 +35,7 @@
                                      th:text="${#temporals.format(report.createAt, 'dd/MM/yyyy HH:mm')}"></div>
                             </td>
                             <td>
-                                <span class="badge rounded-pill badge-soft-primary mb-1" th:text="${report.comment != null ? 'Bình luận' : 'Truyện'}"></span>
+                                <span class="badge rounded-pill badge-soft-primary mb-1" th:text="${report.comment != null ? 'Bình luận' : (report.reviewId != null ? 'Cảm nhận' : 'Truyện')}"></span>
                                 <div th:replace="~{fragments/cells :: story(${report.story}, null)}"></div>
                                 <th:block th:if="${report.comment != null}">
                                     <div class="text-clamp-2 mt-1 fst-italic" th:text="|“${report.comment.content}”|"></div>
@@ -44,6 +44,10 @@
                                         <span th:if="${report.comment.deletedAt != null}"> · đã vào thùng rác</span>
                                         <span th:if="${report.comment.deletedAt == null and report.comment.status != true}"> · đang ẩn</span>
                                     </div>
+                                </th:block>
+                                <th:block th:if="${report.reviewId != null}">
+                                    <div class="text-clamp-2 mt-1 fst-italic" th:text="|“${report.reviewText}”|"></div>
+                                    <div class="small text-secondary" th:text="|của ${report.reviewAuthor}|"></div>
                                 </th:block>
                             </td>
                             <td>
@@ -68,6 +72,8 @@
                                         <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-check2" aria-hidden="true"></i><span class="ms-1">Đã xử lý</span></button>
                                         <button type="submit" name="hideComment" value="true" class="btn btn-sm btn-outline-danger"
                                                 th:if="${report.comment != null and report.comment.deletedAt == null and report.comment.status == true}"><i class="bi bi-eye-slash" aria-hidden="true"></i><span class="ms-1">Ẩn bình luận</span></button>
+                                        <button type="submit" name="hideComment" value="true" class="btn btn-sm btn-outline-danger"
+                                                th:if="${report.reviewId != null}"><i class="bi bi-eye-slash" aria-hidden="true"></i><span class="ms-1">Gỡ cảm nhận</span></button>
                                         <button type="submit" class="btn btn-sm btn-light border" th:formaction="@{/admin/reports/{id}/dismiss(id=${report.id})}"><i class="bi bi-x-lg" aria-hidden="true"></i><span class="ms-1">Bỏ qua</span></button>
                                         <button type="button" class="btn btn-sm btn-light border" data-ai-report th:attr="data-id=${report.id}" title="AI tóm tắt và gợi ý cách xử lý"><i class="bi bi-stars" aria-hidden="true"></i><span class="ms-1">AI gợi ý</span></button>
                                     </div>

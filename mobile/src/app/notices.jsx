@@ -46,9 +46,10 @@ export default function Notices() {
           onRefresh={reload}
           refreshing={false}
           renderItem={({ item }) => (
-            <Pressable accessibilityRole="button" disabled={!item.storyId && item.kind !== 'PAYMENT'}
+            <Pressable accessibilityRole="button" disabled={!item.storyId && item.kind !== 'PAYMENT' && item.kind !== 'WRITER'}
               accessibilityLabel={(item.read ? '' : 'Chưa đọc, ') + item.title + '. ' + (item.body || '')}
-              onPress={() => router.push(item.kind === 'PAYMENT' ? '/wallet/history' : '/story/' + item.storyId)}
+              onPress={() => router.push(item.kind === 'PAYMENT' ? '/wallet/history'
+                : item.kind === 'WRITER' ? (item.storyId ? '/writer/story/' + item.storyId : '/writer') : '/story/' + item.storyId)}
               style={{ flexDirection: 'row', gap: 12, padding: 14, borderRadius: 16,
                 backgroundColor: item.read ? tc('#ffffff') : tc('#f3e4ff') }}>
               <View style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: tc('#ead7f6') }}>

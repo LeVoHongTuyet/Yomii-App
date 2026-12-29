@@ -7,6 +7,7 @@ import { useLoad } from '../hooks/useLoad';
 import { c as tc } from '../hooks/useTheme';
 import EventChip from './EventChip';
 import Text from './ThemedText';
+import { offerEmailVerify } from '../services/emailVerify';
 
 const purple = '#8200d9';
 
@@ -39,6 +40,7 @@ export default function CheckInCard({ compact = false, onClaimed }) {
       setMessage(result.claimed ? `+${result.coins} xu! Số dư ${result.balance} xu.` : 'Hôm nay bạn đã điểm danh rồi.');
       if (result.claimed) onClaimed?.(result);
     } catch (e) {
+      offerEmailVerify(e);
       setFailed(true);
       setMessage(e.message);
     } finally {

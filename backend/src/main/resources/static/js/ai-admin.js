@@ -137,6 +137,25 @@
   }
 
   // AA5: báo cáo tuần trên dashboard
+  // AI xem ảnh bìa truyện tác giả gửi duyệt
+  async function cover(button) {
+    const box = button.parentElement.querySelector('[data-ai-result]');
+    await run(button, box, async () => {
+      const result = await post('/admin/ai/content/cover/' + encodeURIComponent(button.dataset.storyId));
+      const tone = { ok: ['text-success', 'Ảnh bìa ổn'], review: ['text-warning-emphasis', 'Nên xem lại'], reject: ['text-danger', 'Nên từ chối'] }[result.verdict]
+        || ['text-warning-emphasis', 'Nên xem lại'];
+      const nodes = [el('div', 'fw-semibold ' + tone[0], tone[1])];
+      if (result.summary) nodes.push(el('div', 'text-secondary', result.summary));
+      if (result.issues?.length) {
+        const list = el('ul', 'mb-0 ps-3');
+        result.issues.forEach((issue) => list.append(el('li', null, issue)));
+        nodes.push(list);
+      }
+      nodes.push(el('div', 'text-secondary fst-italic mt-1', 'AI chỉ gợi ý, bạn vẫn tự quyết định duyệt.'));
+      show(box, nodes);
+    });
+  }
+
   async function weekly(button) {
     const box = button.closest('.card-body').querySelector('[data-ai-result]');
     await run(button, box, async () => {
@@ -152,11 +171,12 @@
   }
 
   document.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-ai-story],[data-ai-chapter],[data-ai-report],[data-ai-complaint],[data-ai-weekly]');
+    const button = event.target.closest('[data-ai-story],[data-ai-chapter],[data-ai-cover],[data-ai-report],[data-ai-complaint],[data-ai-weekly]');
     if (!button || button.disabled) return;
     event.preventDefault();
     if (button.hasAttribute('data-ai-story')) story(button);
     else if (button.hasAttribute('data-ai-chapter')) chapter(button);
+    else if (button.hasAttribute('data-ai-cover')) cover(button);
     else if (button.hasAttribute('data-ai-report')) advise(button, '/admin/ai/reports/');
     else if (button.hasAttribute('data-ai-complaint')) advise(button, '/admin/ai/complaints/');
     else weekly(button);

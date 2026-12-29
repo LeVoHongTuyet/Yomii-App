@@ -29,6 +29,8 @@ export const TXN_TYPES = [
   { key: 'GIFT', label: 'Mã quà' },
   { key: 'VIP', label: 'Gói tháng' },
   { key: 'DONATE', label: 'Ủng hộ' },
+  { key: 'WRITER', label: 'Thu nhập tác giả' },
+  { key: 'CONTEST', label: 'Giải cuộc thi' },
   { key: 'ADJUST', label: 'Điều chỉnh' },
 ];
 
@@ -43,7 +45,8 @@ export function txnIcon(type) {
   return type === 'TOPUP' ? 'add-circle-outline' : type === 'UNLOCK' ? 'lock-open-outline'
     : type === 'CHECKIN' ? 'calendar-outline' : type === 'MISSION' ? 'trophy-outline'
     : type === 'GIFT' ? 'gift-outline' : type === 'VIP' ? 'diamond-outline'
-    : type === 'DONATE' ? 'heart-outline' : 'swap-vertical-outline';
+    : type === 'DONATE' ? 'heart-outline' : type === 'WRITER' ? 'create-outline'
+    : type === 'CONTEST' ? 'ribbon-outline' : 'swap-vertical-outline';
 }
 
 // GA16: nạp xu chưa thành công thì được báo lỗi (khiếu nại)

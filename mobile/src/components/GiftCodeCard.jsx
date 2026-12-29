@@ -5,6 +5,7 @@ import * as api from '../data/api';
 import { useAuth } from '../hooks/useAuth';
 import { c as tc } from '../hooks/useTheme';
 import Text from './ThemedText';
+import { offerEmailVerify } from '../services/emailVerify';
 
 const purple = '#8200d9';
 
@@ -27,6 +28,7 @@ export default function GiftCodeCard({ onRedeemed }) {
       setCode('');
       onRedeemed?.(result);
     } catch (e) {
+      offerEmailVerify(e);
       setFailed(true);
       setMessage(e.message);
     } finally {

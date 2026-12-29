@@ -172,8 +172,8 @@ export function AuthProvider({ children }) {
     return withToken((t) => api.setFavorite(t, id, enabled));
   }
 
-  function rateStory(id, score) {
-    return withToken((t) => (score ? api.rateStory(t, id, score) : api.unrateStory(t, id)));
+  function rateStory(id, score, review) {
+    return withToken((t) => (score ? api.rateStory(t, id, score, review) : api.unrateStory(t, id)));
   }
 
   function reportContent(report) {
@@ -202,9 +202,18 @@ export function AuthProvider({ children }) {
     await save(await api.login(username, password));
   }
 
+  async function loginWithGoogle(idToken) {
+    await save(await api.googleLogin(idToken));
+  }
+
   // Chỉ tạo tài khoản, người dùng tự đăng nhập lại sau đó
   async function register(account) {
     await api.register(account);
+  }
+
+  // Xác minh email xong thì cập nhật hồ sơ lưu trên máy
+  async function markEmailVerified() {
+    if (user) await saveProfile({ ...user, emailVerified: true });
   }
 
   async function updateProfile(profile) {
@@ -237,7 +246,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, ready, sessionError, retrySession, login, register, logout, updateProfile, setProfileImage, changePassword, resetPassword, getActivity,
+      value={{ user, ready, sessionError, retrySession, login, loginWithGoogle, register, logout, updateProfile, markEmailVerified, setProfileImage, changePassword, resetPassword, getActivity,
         setFavorite, recordChapterView, postComment, deleteComment, exchangeLibrary, clearServerVisits, getNewChapters, setPushDevice,
         getRating, getComments, rateStory, getWallet, startTopup, getTopup, getTransactions, unlockChapter, getCheckIn, checkIn, authed, optional, reportContent, getNotices, getUnreadNotices, readNotices, deleteAccount }}
     >

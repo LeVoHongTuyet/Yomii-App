@@ -40,6 +40,14 @@ public class AdminAiService {
             Mô tả tiếng Việt hấp dẫn, không tiết lộ kết truyện, TỐI ĐA 230 ký tự. Chỉ chọn thể loại trong danh sách \
             được đưa (theo id), 1-3 thể loại hợp nhất. Gợi ý thêm 3-5 tag ngắn (chữ thường). Trả về JSON đúng dạng \
             {"description":"...","categoryIds":[1,2],"tags":["..."]}.""";
+    private static final String COVER = """
+            Bạn kiểm duyệt ảnh bìa truyện cho ứng dụng đọc truyện Yomii (người đọc từ 13 tuổi). Xem ảnh và trả JSON: \
+            {"verdict": "ok" | "review" | "reject", "summary": "1 câu tiếng Việt mô tả ảnh", \
+            "issues": ["vấn đề ngắn gọn, tiếng Việt"]}. reject: khỏa thân, tình dục, máu me ghê rợn, ma túy, \
+            biểu tượng thù ghét, thông tin cá nhân (số điện thoại, mã QR lạ), quảng cáo cờ bạc. review: hở hang, bạo lực nhẹ, \
+            ảnh mờ/vỡ, có logo hoặc hình nhân vật nổi tiếng của thương hiệu khác (có thể vi phạm bản quyền), chữ không liên quan. \
+            ok khi không có vấn đề. Chỉ nêu điều thấy được trong ảnh.""";
+
     private static final String CHAPTER = """
             Bạn soát lỗi chương truyện tiếng Việt trước khi đăng. Tìm: lỗi chính tả/gõ sai (nêu từ sai và từ đúng), \
             câu bị lặp hay đứt đoạn, và dấu hiệu dán nhầm (nội dung không khớp mạch truyện so với đoạn cuối chương trước, \
@@ -67,6 +75,7 @@ public class AdminAiService {
     public record ChapterCheck(String summary, List<Issue> issues) {}
     public record Advice(String summary, String action, String actionLabel, String reason, String reply) {}
     public record Weekly(String text, Map<String, String> numbers) {}
+    public record CoverCheck(String verdict, String summary, List<String> issues) {}
 
     private final EntityManager entities;
     private final ChapterRepository chapters;
@@ -225,6 +234,10 @@ public class AdminAiService {
                     .append(" trong truyện \"").append(report.getComment().getStory().getTitle()).append("\"")
                     .append("\nNội dung bình luận: ").append(report.getComment().getContent())
                     .append(Boolean.TRUE.equals(report.getComment().getStatus()) ? "" : "\n(Bình luận đang bị ẩn)");
+        } else if (report.getReviewId() != null) {
+            info.append("\nĐối tượng: cảm nhận của ").append(report.getReviewAuthor())
+                    .append(" về truyện \"").append(report.getStory().getTitle()).append("\"")
+                    .append("\nNội dung cảm nhận: ").append(report.getReviewText());
         } else if (report.getStory() != null) {
             Story story = report.getStory();
             info.append("\nĐối tượng: truyện \"").append(story.getTitle()).append("\" của ").append(story.getAuthorName())
@@ -358,6 +371,44 @@ public class AdminAiService {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI đang bận, thử lại sau nhé.");
         }
     }
+
+    // AI xem ảnh bìa truyện tác giả gửi lên: phù hợp, cần xem lại hay nên từ chối
+    @Transactional(readOnly = true)
+    public CoverCheck checkCover(String actor, Long storyId) {
+        Story story = storyId == null ? null : entities.find(Story.class, storyId);
+        if (story == null || story.getDeletedAt() != null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy truyện.");
+        String url = story.getCoverImage();
+        if (url == null || !url.matches("/uploads/covers/[A-Za-z0-9][A-Za-z0-9._-]*\\.(?i:jpg|jpeg|png)")) {
+            throw bad("Truyện chưa có ảnh bìa tải lên.");
+        }
+        byte[] bytes;
+        try {
+            java.nio.file.Path dir = uploads.getUploadDirectory();
+            java.nio.file.Path file = dir.resolve(url.substring("/uploads/".length())).normalize();
+            if (!file.startsWith(dir)) throw bad("Đường dẫn ảnh không hợp lệ.");
+            bytes = java.nio.file.Files.readAllBytes(file);
+        } catch (java.io.IOException e) {
+            throw bad("Không đọc được ảnh bìa.");
+        }
+        if (bytes.length > 4_000_000) throw bad("Ảnh bìa quá lớn để AI xem.");
+        String mime = url.toLowerCase(Locale.ROOT).endsWith(".png") ? "image/png" : "image/jpeg";
+        String prompt = "Ảnh bìa của truyện \"" + story.getTitle() + "\" (" + ("COMIC".equals(story.getType()) ? "truyện tranh" : "truyện chữ") + ").";
+        Object json = run(actor, () -> gemini.generateJsonWithImage(COVER, prompt, bytes, mime));
+        if (!(json instanceof Map<?, ?> m)) throw aiFailed();
+        String verdict = text(m.get("verdict"), 10).toLowerCase(Locale.ROOT);
+        if (!Set.of("ok", "review", "reject").contains(verdict)) verdict = "review";
+        List<String> issues = new ArrayList<>();
+        if (m.get("issues") instanceof List<?> list) {
+            for (Object item : list) {
+                String s = text(item, 160);
+                if (!s.isEmpty() && issues.size() < 6) issues.add(s);
+            }
+        }
+        return new CoverCheck(verdict, text(m.get("summary"), 300), issues);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.yomii_app.backend.service.FileUploadService uploads;
 
     private static ResponseStatusException aiFailed() {
         return new ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI trả lời sai định dạng, thử lại nhé.");

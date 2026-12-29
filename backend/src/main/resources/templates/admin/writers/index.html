@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Duyệt tác giả')}"></head>
+<body>
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+  <aside th:replace="~{fragments/sidebar :: sidebar('writers')}"></aside>
+  <div class="workspace">
+    <header th:replace="~{fragments/header :: header('Duyệt tác giả', null, null)}"></header>
+    <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div>
+          <h1 class="h4 page-heading fw-bold mb-1">Duyệt tác giả</h1>
+          <p class="text-secondary small mb-0">Truyện và chương người đọc tự đăng chỉ hiện trên app sau khi được duyệt. Trả lại thì ghi lý do để tác giả sửa.</p>
+        </div>
+        <nav class="btn-group" aria-label="Chọn mục">
+          <a class="btn" th:classappend="${tab == 'pending' ? 'btn-primary' : 'btn-light border'}" th:href="@{/admin/writers}" th:text="|Chờ duyệt (${pendingCount})|"></a>
+          <a class="btn" th:classappend="${tab == 'writers' ? 'btn-primary' : 'btn-light border'}" th:href="@{/admin/writers(tab='writers')}">Tác giả</a>
+        </nav>
+      </div>
+      <div class="alert alert-success" role="status" th:if="${successMessage != null}" th:text="${successMessage}"></div>
+      <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
+
+      <th:block th:if="${tab == 'pending'}">
+        <section class="card mb-4" aria-labelledby="storiesHeading">
+          <div class="card-body pb-0"><h2 id="storiesHeading" class="h6 fw-bold" th:text="|Truyện mới (${#lists.size(stories)})|"></h2></div>
+          <div class="table-responsive">
+            <table class="table align-middle mb-0">
+              <thead><tr><th scope="col">Truyện</th><th scope="col">Tác giả</th><th scope="col">Gửi lúc</th><th scope="col" class="text-end">Thao tác</th></tr></thead>
+              <tbody>
+              <tr th:each="s : ${stories}">
+                <td>
+                  <div class="fw-semibold" th:text="${s.title}"></div>
+                  <div class="small text-secondary text-truncate" style="max-width: 420px" th:text="${s.description}"></div>
+                </td>
+                <td th:text="${s.authorName}"></td>
+                <td class="small text-nowrap" th:text="${s.submittedAt != null ? #temporals.format(s.submittedAt, 'HH:mm dd/MM/yyyy') : ''}"></td>
+                <td class="text-end"><a class="btn btn-sm btn-primary" th:href="@{/admin/writers/stories/{id}(id=${s.id})}">Xem và duyệt</a></td>
+              </tr>
+              <tr th:if="${#lists.isEmpty(stories)}"><td colspan="4" class="text-center text-secondary py-4">Không có truyện nào chờ duyệt.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section class="card" aria-labelledby="chaptersHeading">
+          <div class="card-body pb-0"><h2 id="chaptersHeading" class="h6 fw-bold" th:text="|Chương mới của truyện đã đăng (${#lists.size(chapters)})|"></h2></div>
+          <div class="table-responsive">
+            <table class="table align-middle mb-0">
+              <thead><tr><th scope="col">Chương</th><th scope="col">Truyện</th><th scope="col">Tác giả</th><th scope="col">Gửi lúc</th><th scope="col" class="text-end">Thao tác</th></tr></thead>
+              <tbody>
+              <tr th:each="c : ${chapters}">
+                <td class="fw-semibold" th:text="|Chương ${c.chapterNumber}: ${c.title}|"></td>
+                <td th:text="${c.story.title}"></td>
+                <td th:text="${c.story.authorName}"></td>
+                <td class="small text-nowrap"><span th:text="${c.submittedAt != null ? #temporals.format(c.submittedAt, 'HH:mm dd/MM/yyyy') : ''}"></span>
+                  <div class="text-secondary" th:if="${c.wantedAt != null}" th:text="|Hẹn đăng ${#temporals.format(c.wantedAt, 'HH:mm dd/MM')}|"></div></td>
+                <td class="text-end"><a class="btn btn-sm btn-primary" th:href="@{/admin/writers/chapters/{id}(id=${c.id})}">Xem và duyệt</a></td>
+              </tr>
+              <tr th:if="${#lists.isEmpty(chapters)}"><td colspan="5" class="text-center text-secondary py-4">Không có chương nào chờ duyệt.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </th:block>
+
+      <section th:if="${tab == 'writers'}" class="card" aria-label="Danh sách tác giả">
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead><tr><th scope="col">Bút danh</th><th scope="col">Tài khoản</th><th scope="col">Đăng ký lúc</th><th scope="col">Số truyện</th><th scope="col">Trạng thái</th><th scope="col" class="text-end">Thao tác</th></tr></thead>
+            <tbody>
+            <tr th:each="w : ${writers}">
+              <td class="fw-semibold" th:text="${w.penName}"></td>
+              <td th:text="|@${w.username}|"></td>
+              <td class="small text-nowrap" th:text="${w.writerSince != null ? #temporals.format(w.writerSince, 'HH:mm dd/MM/yyyy') : ''}"></td>
+              <td th:text="${storyCounts[w.id] ?: 0}"></td>
+              <td><span class="badge rounded-pill" th:classappend="${w.writerBanned ? 'badge-soft-danger' : 'badge-soft-success'}"
+                        th:text="${w.writerBanned ? 'Đã khóa' : 'Đang hoạt động'}"></span></td>
+              <td class="text-end">
+                <form method="post" th:action="@{/admin/writers/{id}/ban(id=${w.id})}" class="mb-0">
+                  <input type="hidden" name="on" th:value="${!w.writerBanned}">
+                  <button type="submit" class="btn btn-sm" th:classappend="${w.writerBanned ? 'btn-light border' : 'btn-outline-danger'}"
+                          th:text="${w.writerBanned ? 'Mở lại quyền' : 'Khóa quyền tác giả'}"
+                          th:attr="onclick=${w.writerBanned ? null : 'return confirm(''Khóa quyền tác giả? Người này sẽ không đăng hay sửa truyện được nữa.'')'}"></button>
+                </form>
+              </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(writers)}"><td colspan="6" class="text-center text-secondary py-5">Chưa có ai đăng ký làm tác giả.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

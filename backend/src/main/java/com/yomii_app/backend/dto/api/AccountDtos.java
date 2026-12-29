@@ -53,15 +53,19 @@ public final class AccountDtos {
     }
 
     public record PasswordRequest(
-            @NotBlank(message = "Vui lòng nhập mật khẩu hiện tại.") String currentPassword,
+            // Tài khoản Google chưa có mật khẩu thì để trống
+            String currentPassword,
             @NotBlank(message = "Vui lòng nhập mật khẩu mới.")
             @Size(min = 8, max = 72, message = "Mật khẩu từ 8 đến 72 ký tự.") String newPassword) {}
 
     public record Profile(String id, String username, String email, String firstName, String lastName, LocalDate dob,
-                          String avatar, String cover) {
+                          String avatar, String cover, boolean emailVerified,
+                          // hasPassword = false: tài khoản tạo bằng Google, chưa đặt mật khẩu
+                          boolean hasPassword, boolean google) {
         public static Profile of(User user) {
             return new Profile(user.getId(), user.getUsername(), user.getEmail(), user.getFirstName(),
-                    user.getLastName(), user.getDob(), absolute(user.getAvatarImage()), absolute(user.getCoverImage()));
+                    user.getLastName(), user.getDob(), absolute(user.getAvatarImage()), absolute(user.getCoverImage()),
+                    user.isEmailVerified(), user.getPassword() != null, user.getGoogleId() != null);
         }
 
         // Trả địa chỉ đầy đủ để app tải ảnh trực tiếp

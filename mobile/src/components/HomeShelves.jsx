@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Text from './ThemedText';
@@ -62,12 +63,12 @@ function Title({ label, star, onPress }) {
   );
 }
 
-export function Pick({ item, width, open }) {
+export function Pick({ item, width, open, reason }) {
   return (
-    <Pressable accessibilityRole="button" onPress={() => open(item)} style={{ width, gap: 4, marginBottom: 14 }}>
+    <Pressable accessibilityRole="button" accessibilityHint={reason || undefined} onPress={() => open(item)} style={{ width, gap: 4, marginBottom: 14 }}>
       <Cover story={item} style={[s.cover, { width: '100%', aspectRatio: 0.74 }]} />
       <Text numberOfLines={2} style={s.title}>{item.title}</Text>
-      <Text numberOfLines={1} style={s.meta}>{genre(item)}</Text>
+      <Text numberOfLines={reason ? 2 : 1} style={[s.meta, reason ? { color: tc(purple) } : null]}>{reason || genre(item)}</Text>
     </Pressable>
   );
 }
@@ -91,9 +92,21 @@ export function UpdateRow({ item, open, now }) {
   );
 }
 
-export default function HomeShelves({ picks, updates, width, open, show, now }) {
+export default function HomeShelves({ picks: all, updates, width, open, show, now, forYou = [] }) {
+  // Không lặp lại truyện đã có trong "Dành cho bạn"
+  const shown = new Set(forYou.length >= 3 ? forYou.slice(0, 3).map(r => r.story.id) : []);
+  const picks = all.filter(item => !shown.has(item.id));
   return (
     <View style={{ marginBottom: 16 }}>
+      {forYou.length >= 3 ? (
+        <>
+          <Title label="Dành cho bạn" onPress={() => router.push('/for-you')} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {forYou.slice(0, 3).map(r => <Pick key={r.story.id} item={r.story} reason={r.reason} width={(width - 16) / 3} open={open} />)}
+          </View>
+          <View style={{ height: 1, backgroundColor: tc('#eaceed'), marginVertical: 6 }} />
+        </>
+      ) : null}
       <Title label="Có thể bạn sẽ thích" star onPress={() => show('picks')} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {picks.slice(0, 3).map(item => <Pick key={item.id} item={item} width={(width - 16) / 3} open={open} />)}

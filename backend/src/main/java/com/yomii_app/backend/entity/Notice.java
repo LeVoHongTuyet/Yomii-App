@@ -19,6 +19,8 @@ public class Notice {
     // GM15: có người trả lời bình luận; GM18: tác giả đang theo dõi có truyện mới
     public static final String REPLY = "REPLY";
     public static final String AUTHOR = "AUTHOR";
+    // Kết quả duyệt truyện/chương người đọc tự đăng
+    public static final String WRITER = "WRITER";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

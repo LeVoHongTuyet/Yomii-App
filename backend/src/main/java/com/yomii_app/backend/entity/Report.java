@@ -30,6 +30,15 @@ public class Report {
     @JoinColumn(name = "comment_id")
     private Comment comment;
 
+    // Báo cáo một cảm nhận (đánh giá có chữ): id đánh giá và bản chụp nội dung lúc báo cáo
+    private Long reviewId;
+
+    @Column(length = 1000)
+    private String reviewText;
+
+    @Column(length = 100)
+    private String reviewAuthor;
+
     @Column(nullable = false, length = 40)
     private String reason;
 
@@ -61,6 +70,12 @@ public class Report {
     public void setReporter(User reporter) { this.reporter = reporter; }
     public Story getStory() { return story; }
     public void setStory(Story story) { this.story = story; }
+    public Long getReviewId() { return reviewId; }
+    public void setReviewId(Long reviewId) { this.reviewId = reviewId; }
+    public String getReviewText() { return reviewText; }
+    public void setReviewText(String reviewText) { this.reviewText = reviewText; }
+    public String getReviewAuthor() { return reviewAuthor; }
+    public void setReviewAuthor(String reviewAuthor) { this.reviewAuthor = reviewAuthor; }
     public Comment getComment() { return comment; }
     public void setComment(Comment comment) { this.comment = comment; }
     public String getReason() { return reason; }

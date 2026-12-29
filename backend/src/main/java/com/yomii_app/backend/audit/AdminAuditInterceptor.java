@@ -29,14 +29,15 @@ public class AdminAuditInterceptor implements HandlerInterceptor {
             Map.entry("announcements", "Thông báo"), Map.entry("coin-packs", "Gói xu"),
             Map.entry("transactions", "Giao dịch xu"), Map.entry("coin-settings", "Cài đặt xu"),
             Map.entry("gift-codes", "Mã quà tặng"), Map.entry("banned-words", "Từ cấm"),
-            Map.entry("complaints", "Khiếu nại"), Map.entry("coin-events", "Sự kiện xu"));
+            Map.entry("complaints", "Khiếu nại"), Map.entry("coin-events", "Sự kiện xu"),
+            Map.entry("writers", "Tác giả"), Map.entry("contests", "Cuộc thi viết"));
 
     static final Map<String, String> ACTIONS = Map.ofEntries(
             Map.entry("update", "Sửa"), Map.entry("delete", "Chuyển vào thùng rác"), Map.entry("force", "Xóa hẳn"),
             Map.entry("restore", "Khôi phục"), Map.entry("lock", "Khóa"), Map.entry("unlock", "Mở khóa"),
             Map.entry("role", "Đổi vai trò"), Map.entry("resolve", "Xử lý"), Map.entry("dismiss", "Bỏ qua"),
             Map.entry("move", "Đổi thứ tự"), Map.entry("adjust", "Cộng/trừ xu"), Map.entry("toggle", "Bật/tắt"),
-            Map.entry("reject", "Từ chối"), Map.entry("stop", "Kết thúc/hủy"));
+            Map.entry("reject", "Từ chối"), Map.entry("stop", "Kết thúc/hủy"), Map.entry("announce", "Công bố kết quả"));
 
     private final AuditLogRepository logs;
     private final EntityManager entities;
@@ -91,6 +92,23 @@ public class AdminAuditInterceptor implements HandlerInterceptor {
             id = null;
             String[] ids = request.getParameterValues("chapterIds");
             label = (ids == null ? 0 : ids.length) + " chương";
+        }
+        // /admin/writers/stories|chapters/{id}/approve|reject và /admin/writers/{userId}/ban
+        if ("writers".equals(resource)) {
+            boolean chapter = "chapters".equals(id);
+            if ((chapter || "stories".equals(id)) && parts.length >= 5) {
+                String target = parts[3];
+                action = "approve".equals(parts[4]) ? "Duyệt" : "Trả lại";
+                label = writerLabel(chapter, target);
+                if ("reject".equals(parts[4])) label = suffix(label, "— " + request.getParameter("note"));
+                request.setAttribute(PENDING, new Pending(action, chapter ? "Chương" : "Truyện", target, label));
+                return true;
+            }
+            if ("ban".equals(verb)) {
+                var user = entities.find(com.yomii_app.backend.entity.User.class, id);
+                action = "true".equals(request.getParameter("on")) ? "Khóa quyền tác giả" : "Mở lại quyền tác giả";
+                label = user == null ? null : user.getPenName() + " (@" + user.getUsername() + ")";
+            }
         }
         if ("lock".equals(verb)) label = suffix(label, "forever".equals(request.getParameter("duration"))
                 ? "vĩnh viễn" : request.getParameter("duration") + " ngày");
@@ -185,12 +203,29 @@ public class AdminAuditInterceptor implements HandlerInterceptor {
                 var event = entities.find(com.yomii_app.backend.entity.CoinEvent.class, Long.valueOf(id));
                 yield event == null ? null : event.getName();
             }
+            case "contests" -> {
+                var contest = entities.find(com.yomii_app.backend.entity.Contest.class, Long.valueOf(id));
+                yield contest == null ? null : contest.getTitle();
+            }
             case "gift-codes" -> {
                 var gift = entities.find(com.yomii_app.backend.entity.GiftCode.class, Long.valueOf(id));
                 yield gift == null ? null : gift.getCode();
             }
             default -> null;
         };
+    }
+
+    private String writerLabel(boolean chapter, String id) {
+        try {
+            if (chapter) {
+                var c = entities.find(com.yomii_app.backend.entity.Chapter.class, Long.valueOf(id));
+                return c == null ? null : c.getStory().getTitle() + " · chương " + c.getChapterNumber();
+            }
+            var s = entities.find(com.yomii_app.backend.entity.Story.class, Long.valueOf(id));
+            return s == null ? null : s.getTitle();
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     private static String shorten(String text) {

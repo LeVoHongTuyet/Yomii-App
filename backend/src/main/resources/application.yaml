@@ -48,6 +48,9 @@ app:
     # Để trống thì các chức năng AI tự tắt.
     gemini-api-key: ${YOMII_GEMINI_API_KEY:}
     gemini-model: ${YOMII_GEMINI_MODEL:gemini-3.5-flash-lite}
+  google:
+    # Đăng nhập Google: client ID OAuth (web, Android, iOS) cách nhau dấu phẩy. Trống thì tắt.
+    client-ids: ${YOMII_GOOGLE_CLIENT_IDS:}
   vnpay:
     # Nạp xu qua VNPay sandbox (https://sandbox.vnpayment.vn/apis/). Key để trong backend/.env, không commit.
     # Thiếu key thì nút nạp xu báo chưa cấu hình cổng thanh toán.

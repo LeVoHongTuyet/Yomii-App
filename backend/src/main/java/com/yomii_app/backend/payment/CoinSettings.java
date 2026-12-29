@@ -30,6 +30,9 @@ public class CoinSettings {
     public static final String ALERT_COMPLAINTS = "alert.complaints";
     // AA1: kiểm duyệt bình luận bằng AI (1 bật, 0 tắt)
     public static final String AI_MODERATION = "ai.moderation";
+    // % xu tác giả nhận từ xu ủng hộ và xu mở khóa chương truyện của họ
+    public static final String WRITER_SHARE_DONATE = "writer.share.donate";
+    public static final String WRITER_SHARE_UNLOCK = "writer.share.unlock";
 
     static final Map<String, String> DEFAULTS = new LinkedHashMap<>();
     static {
@@ -48,6 +51,8 @@ public class CoinSettings {
         DEFAULTS.put(ALERT_GIFT_HOUR, "50");
         DEFAULTS.put(ALERT_COMPLAINTS, "5");
         DEFAULTS.put(AI_MODERATION, "1");
+        DEFAULTS.put(WRITER_SHARE_DONATE, "70");
+        DEFAULTS.put(WRITER_SHARE_UNLOCK, "50");
     }
 
     private final EntityManager entities;
@@ -90,6 +95,16 @@ public class CoinSettings {
     public int alertComplaints() { return number(ALERT_COMPLAINTS); }
 
     public boolean aiModeration() { return number(AI_MODERATION) == 1; }
+    public int writerShareDonate() { return number(WRITER_SHARE_DONATE); }
+    public int writerShareUnlock() { return number(WRITER_SHARE_UNLOCK); }
+
+    @Transactional
+    public void saveWriterShare(Integer donate, Integer unlock) {
+        Map<String, String> next = new LinkedHashMap<>();
+        next.put(WRITER_SHARE_DONATE, String.valueOf(range(donate, 0, 100, "Phần trăm xu ủng hộ cho tác giả")));
+        next.put(WRITER_SHARE_UNLOCK, String.valueOf(range(unlock, 0, 100, "Phần trăm xu mở khóa cho tác giả")));
+        store(next);
+    }
 
     @Transactional
     public void saveAiModeration(boolean on) {

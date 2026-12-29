@@ -107,6 +107,23 @@
           <button type="submit" class="btn btn-primary mt-3"><i class="bi bi-bell" aria-hidden="true"></i><span class="ms-1">Lưu ngưỡng cảnh báo</span></button>
         </div>
       </form>
+      <form class="card mt-4" id="writer" method="post" th:action="@{/admin/coin-settings/writer}" aria-labelledby="writerTitle">
+        <div class="card-body">
+          <h2 class="h6 fw-bold mb-1" id="writerTitle">Chia xu cho tác giả</h2>
+          <p class="small text-secondary mb-3">Truyện do người dùng tự đăng: tác giả nhận phần trăm này khi người đọc ủng hộ hoặc mở khóa chương. Xu vào ví tác giả, dùng trong app như xu thường.</p>
+          <div class="row g-3">
+            <div class="col-sm-6 col-lg-3">
+              <label class="form-label" for="writerShareDonate">Từ xu ủng hộ (%)</label>
+              <input class="form-control" id="writerShareDonate" name="writerShareDonate" type="number" min="0" max="100" required th:value="${values['writer.share.donate']}">
+            </div>
+            <div class="col-sm-6 col-lg-3">
+              <label class="form-label" for="writerShareUnlock">Từ xu mở khóa chương (%)</label>
+              <input class="form-control" id="writerShareUnlock" name="writerShareUnlock" type="number" min="0" max="100" required th:value="${values['writer.share.unlock']}">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary mt-3"><i class="bi bi-pen" aria-hidden="true"></i><span class="ms-1">Lưu tỉ lệ chia xu</span></button>
+        </div>
+      </form>
       <footer th:replace="~{fragments/footer :: footer}"></footer>
     </main>
   </div>

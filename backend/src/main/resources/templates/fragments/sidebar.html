@@ -22,6 +22,7 @@
         <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'pages' ? 'active' : ''}" th:attr="aria-current=${activePage == 'pages' ? 'page' : null}" th:href="@{/admin/pages}"><i class="bi bi-file-earmark-image" aria-hidden="true"></i> Trang truyện</a>
         <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'categories' ? 'active' : ''}" th:attr="aria-current=${activePage == 'categories' ? 'page' : null}" th:href="@{/admin/categories}"><i class="bi bi-tags" aria-hidden="true"></i> Thể loại</a>
         <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'banners' ? 'active' : ''}" th:attr="aria-current=${activePage == 'banners' ? 'page' : null}" th:href="@{/admin/banners}"><i class="bi bi-images" aria-hidden="true"></i> Banner trang chủ</a>
+        <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'writers' ? 'active' : ''}" th:attr="aria-current=${activePage == 'writers' ? 'page' : null}" th:href="@{/admin/writers}"><i class="bi bi-pen" aria-hidden="true"></i> Duyệt tác giả</a>
         </th:block>
         <th:block sec:authorize="hasAnyRole('ADMIN','MODERATOR')">
         <div class="sidebar-label px-3 mt-3 mb-2">CỘNG ĐỒNG</div>
@@ -41,6 +42,7 @@
         <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'coin-settings' ? 'active' : ''}" th:attr="aria-current=${activePage == 'coin-settings' ? 'page' : null}" th:href="@{/admin/coin-settings}"><i class="bi bi-sliders" aria-hidden="true"></i> Cài đặt xu</a>
         <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'gift-codes' ? 'active' : ''}" th:attr="aria-current=${activePage == 'gift-codes' ? 'page' : null}" th:href="@{/admin/gift-codes}"><i class="bi bi-gift" aria-hidden="true"></i> Mã quà tặng</a>
         <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'coin-events' ? 'active' : ''}" th:attr="aria-current=${activePage == 'coin-events' ? 'page' : null}" th:href="@{/admin/coin-events}"><i class="bi bi-stars" aria-hidden="true"></i> Sự kiện xu</a>
+        <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'contests' ? 'active' : ''}" th:attr="aria-current=${activePage == 'contests' ? 'page' : null}" th:href="@{/admin/contests}"><i class="bi bi-trophy" aria-hidden="true"></i> Cuộc thi viết</a>
         <a class="nav-link d-flex gap-3 align-items-center" th:classappend="${activePage == 'complaints' ? 'active' : ''}" th:attr="aria-current=${activePage == 'complaints' ? 'page' : null}" th:href="@{/admin/complaints}"><i class="bi bi-chat-square-text" aria-hidden="true"></i> Khiếu nại</a>
         </th:block>
       </nav>

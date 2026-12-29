@@ -54,6 +54,19 @@ public class Chapter {
     // Hẹn giờ đăng (GA5): chương để nháp tới giờ này thì tự đăng
     private LocalDateTime scheduledAt;
 
+    // Chương tác giả (người đọc) tự đăng: DRAFT, PENDING, APPROVED, REJECTED; null = admin đăng
+    @Column(length = 12)
+    private String review;
+    private String reviewNote;
+    private LocalDateTime submittedAt;
+
+    public String getReview() { return review; }
+    public void setReview(String review) { this.review = review; }
+    public String getReviewNote() { return reviewNote; }
+    public void setReviewNote(String reviewNote) { this.reviewNote = reviewNote; }
+    public LocalDateTime getSubmittedAt() { return submittedAt; }
+    public void setSubmittedAt(LocalDateTime submittedAt) { this.submittedAt = submittedAt; }
+
     // Đọc sớm (TT3, TT5): trước freeAt phải trả coinPrice xu mới đọc được; tới freeAt thì mở miễn phí
     private Boolean earlyAccess;
     private Integer coinPrice;
@@ -81,6 +94,11 @@ public class Chapter {
                 && freeAt != null && now.isBefore(freeAt);
     }
 
+    // Giờ tác giả muốn đăng (chương tác giả tự đăng); duyệt xong mới thành scheduledAt
+    private LocalDateTime wantedAt;
+
+    public LocalDateTime getWantedAt() { return wantedAt; }
+    public void setWantedAt(LocalDateTime wantedAt) { this.wantedAt = wantedAt; }
     public LocalDateTime getScheduledAt() { return scheduledAt; }
     public void setScheduledAt(LocalDateTime scheduledAt) { this.scheduledAt = scheduledAt; }
 

@@ -231,6 +231,9 @@ public class WalletService {
     // ---------- TT3: mở khóa chương ----------
     public record UnlockResult(Long chapterId, long coins, boolean charged) {}
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private WriterShareService shares;
+
     @Transactional
     public UnlockResult unlock(String userId, Long chapterId) {
         Chapter chapter = reading.visibleChapter(chapterId);
@@ -257,8 +260,10 @@ public class WalletService {
         txn.setBalanceAfter(user.getCoins());
         txn.setChapter(chapter);
         txn.setChapterLabel(chapter.getStory().getTitle() + " · Chương " + chapter.getChapterNumber());
+        txn.setStoryId(chapter.getStory().getId());
         txn.setCompletedAt(LocalDateTime.now());
         entities.persist(txn);
+        shares.fromUnlock(chapter.getStory(), user.getId(), price, "Mở chương " + chapter.getChapterNumber());
         return new UnlockResult(chapterId, user.getCoins(), true);
     }
 
@@ -329,8 +334,10 @@ public class WalletService {
         txn.setChapter(first);
         txn.setChapterLabel(first.getStory().getTitle() + " · Trọn bộ " + locked.size() + " chương"
                 + (discount > 0 ? " (-" + discount + "%)" : ""));
+        txn.setStoryId(first.getStory().getId());
         txn.setCompletedAt(LocalDateTime.now());
         entities.persist(txn);
+        shares.fromUnlock(first.getStory(), user.getId(), price, "Mở trọn bộ");
         return new BundleResult(locked.size(), price, user.getCoins());
     }
 

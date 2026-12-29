@@ -6,7 +6,8 @@ import { Categories, Healing, Rank } from '../../components/HomeExtras';
 import HomeShelves, { pickPageSize, suggestions, useMinute } from '../../components/HomeShelves';
 import { browseRoute } from '../../services/browse';
 import StoryTypes from '../../components/StoryTypes';
-import { getBanners, getCategories } from '../../data/api';
+import { getBanners, getCategories, getRecommendations } from '../../data/api';
+import { useAuth } from '../../hooks/useAuth';
 import CheckInCard from '../../components/CheckInCard';
 import ContinueListening from '../../components/ContinueListening';
 import MissionsCard from '../../components/MissionsCard';
@@ -146,6 +147,11 @@ export default function Home() {
   const navigation = useNavigation();
   const resetHome = useCallback(() => setType(''), []);
   const unread = useUnreadNotices();
+  // Gợi ý theo thói quen đọc (chỉ khi đã đăng nhập)
+  const { user, optional } = useAuth();
+  const uid = user?.id;
+  const loadForYou = useCallback(() => (uid ? optional(getRecommendations, 12) : Promise.resolve([])), [uid, optional]);
+  const { data: recommended, reload: reloadForYou } = useLoad(loadForYou);
 
   useEffect(() => navigation.addListener('tabPress', () => {
     // Chỉ đặt lại khi người dùng bấm lại tab Trang chủ đang mở.
@@ -157,6 +163,7 @@ export default function Home() {
   const { stories, loading, error, refresh } = popular;
   const { history, hideUnavailable } = useHistory();
   const picks = suggestions(popular.stories, history, updates.stories);
+  const forYou = uid ? (recommended || []).filter((r) => !type || r.story.type === type) : [];
   const recent = history.find((row) => !type || row.type === type);
   const chosen = (banners || [])
     .filter((b) => b.story && (!type || b.story.type === type))
@@ -168,6 +175,7 @@ export default function Home() {
     setRefreshing(true);
     reload();
     reloadBanners();
+    reloadForYou();
     await Promise.all([popular.refresh(), updates.refresh()]);
     setRefreshing(false);
   };
@@ -294,7 +302,7 @@ export default function Home() {
             <ActivityIndicator color={tc(purple)} />
           ) : (
             <>
-              {!!stories.length && <HomeShelves {...{ picks, updates, width, open, show, now }} />}
+              {!!stories.length && <HomeShelves {...{ picks, updates, width, open, show, now, forYou }} />}
               <Healing
                 actionLabel={soul ? 'Đọc truyện ' + soul.name : 'Khám phá truyện'}
                 onPress={soul ? () => openCategory(soul) : () => router.navigate('/search')}

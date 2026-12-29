@@ -60,6 +60,7 @@ public class WalletApiController {
 
     @PostMapping("/wallet/missions/{key}/claim")
     public MissionService.ClaimResult claimMission(Authentication authentication, @PathVariable String key) {
+        emailVerify.require(user(authentication));
         return missions.claim(authentication.getName(), key, CheckInService.today());
     }
 
@@ -79,12 +80,16 @@ public class WalletApiController {
         return complaints.mine(authentication.getName());
     }
 
+    // Tài khoản mới chưa xác minh email chưa nhận được xu miễn phí
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.yomii_app.backend.service.EmailVerifyService emailVerify;
+
     // GM14: nhập mã quà tặng
     public record RedeemRequest(String code) {}
 
     @PostMapping("/wallet/gift-codes/redeem")
     public GiftCodeService.Redeemed redeem(Authentication authentication, @RequestBody(required = false) RedeemRequest body) {
-        user(authentication);
+        emailVerify.require(user(authentication));
         return gifts.redeem(authentication.getName(), body == null ? null : body.code());
     }
 
@@ -97,6 +102,7 @@ public class WalletApiController {
 
     @PostMapping("/wallet/checkin")
     public CheckInService.Result checkIn(Authentication authentication) {
+        emailVerify.require(user(authentication));
         return checkIns.checkIn(authentication.getName(), CheckInService.today());
     }
 

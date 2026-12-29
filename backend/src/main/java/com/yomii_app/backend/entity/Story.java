@@ -41,6 +41,23 @@ public class Story {
     private Boolean isPublished;
     private Long viewCount;
 
+    // Truyện người đọc tự đăng: ownerId = id tài khoản tác giả; review như Chapter.review; null = admin đăng
+    @Column(length = 64)
+    private String ownerId;
+    @Column(length = 12)
+    private String review;
+    private String reviewNote;
+    private LocalDateTime submittedAt;
+
+    public String getOwnerId() { return ownerId; }
+    public void setOwnerId(String ownerId) { this.ownerId = ownerId; }
+    public String getReview() { return review; }
+    public void setReview(String review) { this.review = review; }
+    public String getReviewNote() { return reviewNote; }
+    public void setReviewNote(String reviewNote) { this.reviewNote = reviewNote; }
+    public LocalDateTime getSubmittedAt() { return submittedAt; }
+    public void setSubmittedAt(LocalDateTime submittedAt) { this.submittedAt = submittedAt; }
+
     // GM18: đã báo người theo dõi tác giả lúc truyện được công khai lần đầu
     private Boolean authorNotified;
 

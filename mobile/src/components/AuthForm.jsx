@@ -4,7 +4,6 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Pressable,
   ScrollView,
@@ -16,6 +15,7 @@ import {
 import Text from './ThemedText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { c as tc, themed } from '../hooks/useTheme';
+import GoogleButton, { googleConfigured } from './GoogleButton';
 
 const cream = '#fff8e9';
 const headerBottom = '#48065d';
@@ -109,7 +109,7 @@ export function AuthField({ label, icon = 'person-outline', password = false, in
 }
 
 // heading/submitLabel/plain dùng cho màn quên mật khẩu: tiêu đề riêng, ẩn các nút đăng nhập khác
-export default function AuthForm({ children, registering = false, busy, error, notice, onSubmit,
+export default function AuthForm({ children, registering = false, busy, error, notice, onSubmit, onGoogle,
   heading, submitLabel, plain = false, below = null }) {
   const title = heading ?? (registering ? 'Đăng ký' : 'Đăng nhập');
   const { top, bottom } = useSafeAreaInsets();
@@ -199,28 +199,15 @@ export default function AuthForm({ children, registering = false, busy, error, n
             </Pressable>
             {below}
             {plain ? null : (<>
+            {googleConfigured && (<>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginVertical: 17 }}>
               <View style={s.line} />
               <Text style={{ color: tc(muted), fontSize: 16 }}>hoặc</Text>
               <View style={s.line} />
             </View>
-            <Pressable
-              accessibilityRole="button"
-              style={[s.button, { backgroundColor: tc('#ffffff'), borderWidth: 1.2, borderColor: tc(purple) }]}
-              onPress={() =>
-                Alert.alert(
-                  'Đăng nhập với Google',
-                  'Yomii chưa hỗ trợ Google. Bạn có thể đăng nhập bằng tên đăng nhập và mật khẩu.',
-                )
-              }
-            >
-              <Image
-                source={require('../../assets/google-g.png')}
-                style={{ width: 24, height: 24 }}
-                resizeMode="contain"
-              />
-              <Text style={{ fontSize: 17, fontWeight: '800', color: tc('#251937') }}>Tiếp tục với Google</Text>
-            </Pressable>
+            <GoogleButton onSignedIn={onGoogle}
+              style={[s.button, { backgroundColor: tc('#ffffff'), borderWidth: 1.2, borderColor: tc(purple) }]} />
+            </>)}
             <Pressable
               accessibilityRole="link"
               style={{ alignSelf: 'center', minHeight: 48, paddingTop: 18, paddingBottom: 8 }}

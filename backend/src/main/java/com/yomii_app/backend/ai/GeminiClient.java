@@ -50,15 +50,32 @@ public class GeminiClient {
         }
     }
 
+    // Gửi kèm một ảnh (ví dụ ảnh bìa) để AI xem, trả JSON
+    public Object generateJsonWithImage(String system, String prompt, byte[] image, String mimeType) {
+        List<Map<String, Object>> parts = List.of(
+                Map.of("inline_data", Map.of("mime_type", mimeType, "data", java.util.Base64.getEncoder().encodeToString(image))),
+                Map.of("text", prompt));
+        String text = generate(system, parts, true).replaceAll("^```(?:json)?\\s*|\\s*```$", "");
+        try {
+            return JSON.readValue(text, Object.class);
+        } catch (RuntimeException e) {
+            throw new AiException("AI trả lời sai định dạng.");
+        }
+    }
+
     // Trả về chữ model viết ra (bỏ phần "suy nghĩ" nếu có). json=true thì yêu cầu trả đúng JSON.
     public String generate(String system, String prompt, boolean json) {
+        return generate(system, List.of(Map.of("text", prompt)), json);
+    }
+
+    private String generate(String system, List<? extends Map<String, ?>> userParts, boolean json) {
         if (!enabled()) throw new AiException("Chưa cấu hình AI.");
         Map<String, Object> config = new LinkedHashMap<>();
         config.put("temperature", json ? 0 : 0.4);
         if (json) config.put("responseMimeType", "application/json");
         Map<String, Object> body = Map.of(
                 "systemInstruction", Map.of("parts", List.of(Map.of("text", system))),
-                "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", prompt)))),
+                "contents", List.of(Map.of("role", "user", "parts", userParts)),
                 "generationConfig", config);
         Map<?, ?> reply = call(body, true);
         StringBuilder text = new StringBuilder();

@@ -9,6 +9,7 @@ import { c as tc } from '../hooks/useTheme';
 import { missionBoost } from '../services/wallet';
 import EventChip from './EventChip';
 import Text from './ThemedText';
+import { offerEmailVerify } from '../services/emailVerify';
 
 const purple = '#8200d9';
 const ICONS = { READ: 'book-outline', COMMENT: 'chatbubble-ellipses-outline', RATE: 'star-outline' };
@@ -42,6 +43,7 @@ export default function MissionsCard({ compact = false, onClaimed }) {
       setMessage(result.claimed ? `+${result.coins} xu! Số dư ${result.balance} xu.` : 'Bạn đã nhận thưởng nhiệm vụ này.');
       if (result.claimed) onClaimed?.(result);
     } catch (e) {
+      offerEmailVerify(e);
       setFailed(true);
       setMessage(e.message);
     } finally {

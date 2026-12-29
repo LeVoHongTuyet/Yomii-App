@@ -9,7 +9,7 @@ import { c as tc } from '../hooks/useTheme';
 import { reasonsFor } from '../services/community';
 
 // GM4: hộp chọn lý do báo cáo một truyện hoặc một bình luận.
-// target: { type: 'STORY' | 'COMMENT', id, label } — null thì đóng.
+// target: { type: 'STORY' | 'COMMENT' | 'REVIEW', id, label } — null thì đóng.
 export default function ReportSheet({ target, onClose }) {
   const { user, reportContent } = useAuth();
   const { bottom } = useSafeAreaInsets();
@@ -52,7 +52,7 @@ export default function ReportSheet({ target, onClose }) {
           padding: 20, paddingBottom: bottom + 16, gap: 6 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Text style={{ flex: 1, fontSize: 20, fontWeight: '800', color: tc('#480939') }}>
-              {target?.type === 'COMMENT' ? 'Báo cáo bình luận' : 'Báo cáo truyện'}
+              {target?.type === 'COMMENT' ? 'Báo cáo bình luận' : target?.type === 'REVIEW' ? 'Báo cáo cảm nhận' : 'Báo cáo truyện'}
             </Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Đóng" onPress={close} hitSlop={8}
               style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>

@@ -39,6 +39,19 @@ public class CoinSettingsController {
         return "redirect:/admin/coin-settings";
     }
 
+    // Phần xu chia cho tác giả tự đăng truyện
+    @PostMapping("/admin/coin-settings/writer")
+    public String saveWriterShare(@RequestParam(required = false) Integer writerShareDonate,
+                                  @RequestParam(required = false) Integer writerShareUnlock, RedirectAttributes redirect) {
+        try {
+            settings.saveWriterShare(writerShareDonate, writerShareUnlock);
+            redirect.addFlashAttribute("successMessage", "Đã lưu tỉ lệ chia xu cho tác giả.");
+        } catch (IllegalArgumentException e) {
+            redirect.addFlashAttribute("formError", e.getMessage());
+        }
+        return "redirect:/admin/coin-settings#writer";
+    }
+
     // GA21: ngưỡng cảnh báo bất thường hiện trên Dashboard
     @PostMapping("/admin/coin-settings/alerts")
     public String saveAlerts(@RequestParam(required = false) Integer alertTopup, @RequestParam(required = false) Integer alertFreeCoins,

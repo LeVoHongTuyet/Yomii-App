@@ -23,6 +23,10 @@ public class CoinTransaction {
     public static final String VIP = "VIP";
     // GM24: tặng xu cho truyện (coins âm, storyId)
     public static final String DONATE = "DONATE";
+    // Phần xu tác giả nhận khi người đọc ủng hộ hoặc mở khóa chương truyện của họ
+    public static final String WRITER = "WRITER";
+    // Xu thưởng giải cuộc thi viết
+    public static final String CONTEST = "CONTEST";
 
     public static final String PENDING = "PENDING";
     public static final String SUCCESS = "SUCCESS";
@@ -161,6 +165,8 @@ public class CoinTransaction {
             case GIFT -> "Mã quà tặng";
             case VIP -> "Gói tháng";
             case DONATE -> "Ủng hộ truyện";
+            case WRITER -> "Thu nhập tác giả";
+            case CONTEST -> "Giải cuộc thi";
             default -> "Điều chỉnh";
         };
     }

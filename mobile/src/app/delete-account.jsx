@@ -21,6 +21,8 @@ export default function DeleteAccount() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Tài khoản Google chưa đặt mật khẩu thì gõ tên đăng nhập để xác nhận
+  const noPassword = user?.hasPassword === false;
 
   async function remove() {
     setBusy(true);
@@ -36,7 +38,7 @@ export default function DeleteAccount() {
   }
 
   function confirm() {
-    if (!password) return setError('Vui lòng nhập mật khẩu.');
+    if (!password) return setError(noPassword ? 'Vui lòng nhập tên đăng nhập.' : 'Vui lòng nhập mật khẩu.');
     Alert.alert('Xóa tài khoản vĩnh viễn?', 'Bạn sẽ không đăng nhập lại được bằng tài khoản ' + (user?.username || '') + '.', [
       { text: 'Hủy', style: 'cancel' },
       { text: 'Xóa tài khoản', style: 'destructive', onPress: remove },
@@ -65,8 +67,8 @@ export default function DeleteAccount() {
             Dữ liệu được giữ tạm trong thùng rác của quản trị viên rồi xóa hẳn. Nếu xóa nhầm, hãy liên hệ quản trị viên sớm để được khôi phục.
           </Text>
         </View>
-        <Input label="Nhập mật khẩu để xác nhận" value={password} onChangeText={t => { setPassword(t); setError(''); }}
-          secureTextEntry autoCapitalize="none" />
+        <Input label={noPassword ? `Gõ tên đăng nhập (${user?.username}) để xác nhận` : 'Nhập mật khẩu để xác nhận'} value={password}
+          onChangeText={t => { setPassword(t); setError(''); }} secureTextEntry={!noPassword} autoCapitalize="none" />
         {!!error && <Text accessibilityLiveRegion="polite" style={{ color: tc('#d3264f') }}>{error}</Text>}
         <Button title="Xóa tài khoản" busy={busy} onPress={confirm} />
       </ScrollView>

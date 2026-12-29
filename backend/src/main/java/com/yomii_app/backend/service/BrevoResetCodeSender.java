@@ -39,6 +39,38 @@ public class BrevoResetCodeSender implements ResetCodeSender {
     }
 
     @Override
+    public void sendVerification(User user, String code, int validMinutes) {
+        String name = user.getUsername();
+        String text = "Xin chào " + name + ",\n\n"
+                + "Mã xác minh email Yomii của bạn là: " + code + "\n"
+                + "Mã dùng được trong " + validMinutes + " phút.\n\n"
+                + "Nếu bạn không tạo tài khoản Yomii, hãy bỏ qua email này.\n";
+        String html = "<div style=\"font-family:Arial,sans-serif;color:#2b1736;max-width:480px\">"
+                + "<h2 style=\"color:#7014b0\">Xác minh email Yomii</h2>"
+                + "<p>Xin chào " + escape(name) + ",</p>"
+                + "<p>Mã xác minh email của bạn là:</p>"
+                + "<p style=\"font-size:32px;font-weight:bold;letter-spacing:6px;color:#7014b0\">" + code + "</p>"
+                + "<p>Mã dùng được trong " + validMinutes + " phút.</p>"
+                + "<p style=\"color:#765574\">Nếu bạn không tạo tài khoản Yomii, hãy bỏ qua email này.</p></div>";
+        mail(user, "Mã xác minh email Yomii: " + code, text, html);
+    }
+
+    private void mail(User user, String subject, String text, String html) {
+        brevo.post()
+                .header("api-key", apiKey)
+                .contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.APPLICATION_JSON)
+                .body(Map.of(
+                        "sender", Map.of("email", senderEmail, "name", senderName),
+                        "to", List.of(Map.of("email", user.getEmail(), "name", user.getUsername())),
+                        "subject", subject,
+                        "textContent", text,
+                        "htmlContent", html))
+                .retrieve()
+                .toBodilessEntity();
+    }
+
+    @Override
     public void send(User user, String code, int validMinutes) {
         String name = user.getUsername();
         String text = "Xin chào " + name + ",\n\n"

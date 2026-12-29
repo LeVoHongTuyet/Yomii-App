@@ -29,6 +29,9 @@ public class AccountApiController {
     private final com.yomii_app.backend.repository.PushDeviceRepository pushDevices;
     private final com.yomii_app.backend.service.LoginThrottle throttle;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.yomii_app.backend.service.EmailVerifyService emailVerify;
+
     public AccountApiController(UserRepository users, PasswordEncoder passwords, TokenService tokens,
                                 FileUploadService files, com.yomii_app.backend.service.UserService userService,
                                 com.yomii_app.backend.repository.PushDeviceRepository pushDevices,
@@ -61,9 +64,25 @@ public class AccountApiController {
         user.setFirstName(request.firstName());
         user.setLastName(request.lastName());
         user.setDob(request.dob());
+        user.setEmailVerified(false);
         User saved = users.save(user);
+        // Gửi luôn mã xác minh; lỗi gửi thì người dùng bấm gửi lại trong Cài đặt
+        emailVerify.sendQuietly(saved);
         return new RegisterResponse(saved.getId(), saved.getUsername());
     }
+
+    // Đăng nhập Google: app gửi ID token lấy từ Google, máy chủ kiểm tra rồi trả token Yomii
+    public record GoogleRequest(String idToken) {}
+
+    @PostMapping("/auth/google")
+    public Token google(@RequestBody(required = false) GoogleRequest request) {
+        User user = googleLogin.login(request == null ? null : request.idToken());
+        if (user.isLocked()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, user.lockMessage());
+        return tokens.issue(user);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.yomii_app.backend.auth.GoogleLoginService googleLogin;
 
     @PostMapping("/auth/login")
     public Token login(@Valid @RequestBody LoginRequest request) {
@@ -99,10 +118,12 @@ public class AccountApiController {
     @PutMapping("/profile/password")
     public Token changePassword(@Valid @RequestBody PasswordRequest request, Authentication authentication) {
         User user = current(authentication);
-        if (!matches(request.currentPassword(), user.getPassword())) {
+        // Tài khoản tạo bằng Google chưa có mật khẩu: đặt mật khẩu lần đầu không cần mật khẩu cũ
+        boolean firstPassword = user.getPassword() == null;
+        if (!firstPassword && (request.currentPassword() == null || !matches(request.currentPassword(), user.getPassword()))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mật khẩu hiện tại không đúng.");
         }
-        if (request.newPassword().equals(request.currentPassword())) {
+        if (!firstPassword && request.newPassword().equals(request.currentPassword())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mật khẩu mới phải khác mật khẩu hiện tại.");
         }
         user.setPassword(encode(request.newPassword()));
@@ -119,8 +140,13 @@ public class AccountApiController {
     public void deleteAccount(@Valid @RequestBody DeleteAccountRequest request, Authentication authentication) {
         User user = current(authentication);
         if (user.getDeletedAt() != null) return;
-        if (user.getPassword() == null || !matches(request.password(), user.getPassword())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mật khẩu không đúng.");
+        // Tài khoản Google chưa đặt mật khẩu thì xác nhận bằng cách gõ tên đăng nhập
+        boolean confirmed = user.getPassword() == null
+                ? request.password().strip().equalsIgnoreCase(user.getUsername())
+                : matches(request.password(), user.getPassword());
+        if (!confirmed) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    user.getPassword() == null ? "Tên đăng nhập không đúng." : "Mật khẩu không đúng.");
         }
         pushDevices.deleteAll(pushDevices.findByUser_Id(user.getId()));
         userService.deleteUser(user.getId());

@@ -50,9 +50,14 @@ class PasswordResetTests {
         final List<String> codes = new ArrayList<>();
 
         @Bean ResetCodeSender capturingSender() {
-            return (User user, String code, int minutes) -> {
-                if (user.getEmail().startsWith("down")) throw new IllegalStateException("Brevo down");
-                codes.add(user.getEmail() + ":" + code);
+            return new ResetCodeSender() {
+                @Override public void send(User user, String code, int minutes) {
+                    if (user.getEmail().startsWith("down")) throw new IllegalStateException("Brevo down");
+                    codes.add(user.getEmail() + ":" + code);
+                }
+
+                // Mã xác minh email lúc đăng ký không tính vào hộp thư đặt lại mật khẩu
+                @Override public void sendVerification(User user, String code, int minutes) {}
             };
         }
     }

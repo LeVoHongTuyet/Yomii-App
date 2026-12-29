@@ -184,4 +184,31 @@ public class User {
 
     public String getFeaturedBadge() { return featuredBadge; }
     public void setFeaturedBadge(String featuredBadge) { this.featuredBadge = featuredBadge; }
+
+    // Người đọc tự đăng truyện: bút danh (null = chưa là tác giả), lúc đăng ký, bị khóa quyền tác giả
+    @Column(length = 40)
+    private String penName;
+    private LocalDateTime writerSince;
+    private Boolean writerBanned;
+
+    public String getPenName() { return penName; }
+    public void setPenName(String penName) { this.penName = penName; }
+    public LocalDateTime getWriterSince() { return writerSince; }
+    public void setWriterSince(LocalDateTime writerSince) { this.writerSince = writerSince; }
+    public boolean isWriterBanned() { return Boolean.TRUE.equals(writerBanned); }
+    public void setWriterBanned(boolean writerBanned) { this.writerBanned = writerBanned; }
+
+    // false = tài khoản mới chưa xác minh email; null = tài khoản cũ (trước khi có xác minh) hoặc đăng nhập Google, coi như đã xác minh
+    private Boolean emailVerified;
+
+    // Mã tài khoản Google (sub) khi đăng nhập bằng Google
+    @Column(unique = true, length = 64)
+    private String googleId;
+
+    public String getGoogleId() { return googleId; }
+    public void setGoogleId(String googleId) { this.googleId = googleId; }
+
+    public boolean isEmailVerified() { return !Boolean.FALSE.equals(emailVerified); }
+    public void setEmailVerified(Boolean emailVerified) { this.emailVerified = emailVerified; }
+    public boolean isWriter() { return penName != null && !penName.isBlank(); }
 }

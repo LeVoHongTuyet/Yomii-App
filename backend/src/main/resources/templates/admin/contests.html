@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Cuộc thi viết')}"></head>
+<body>
+<a class="skip-link btn btn-primary" href="#mainContent">Đến nội dung chính</a>
+<input type="checkbox" class="visually-hidden" id="sidebarCompact" aria-label="Thu gọn điều hướng">
+<div class="app-shell d-flex min-vh-100">
+  <aside th:replace="~{fragments/sidebar :: sidebar('contests')}"></aside>
+  <div class="workspace">
+    <header th:replace="~{fragments/header :: header('Cuộc thi viết', null, null)}"></header>
+    <main id="mainContent" class="p-3 p-lg-4" tabindex="-1">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div>
+          <h1 class="h4 page-heading fw-bold mb-1">Cuộc thi viết</h1>
+          <p class="text-secondary small mb-0">Tác giả gửi truyện đã được duyệt, bạn đọc bình chọn mỗi người 1 phiếu. Hết hạn bình chọn thì công bố giải và trao xu.</p>
+        </div>
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createContest"><i class="bi bi-plus-lg" aria-hidden="true"></i><span class="ms-1">Tạo cuộc thi</span></button>
+      </div>
+      <div class="alert alert-success" role="status" th:if="${successMessage != null}" th:text="${successMessage}"></div>
+      <div class="alert alert-danger" role="alert" th:if="${formError != null}" th:text="${formError}"></div>
+      <section class="card mb-4" aria-label="Danh sách cuộc thi">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0 story-table">
+            <caption class="visually-hidden">Danh sách cuộc thi</caption>
+            <thead><tr><th scope="col">Cuộc thi</th><th scope="col">Nhận bài</th><th scope="col">Bình chọn tới</th><th scope="col" class="text-end">Bài dự thi</th><th scope="col">Giải (xu)</th><th scope="col">Trạng thái</th><th scope="col" class="text-end">Thao tác</th></tr></thead>
+            <tbody>
+            <tr th:each="c : ${contests}">
+              <td><div class="fw-semibold" th:text="${c.title}"></div><div class="small text-secondary" th:if="${c.theme != null}" th:text="|Chủ đề: ${c.theme}|"></div></td>
+              <td class="small text-nowrap" th:text="|${#temporals.format(c.startAt, 'dd/MM/yyyy')} – ${#temporals.format(c.endAt, 'HH:mm dd/MM/yyyy')}|"></td>
+              <td class="small text-nowrap" th:text="${#temporals.format(c.voteEndAt, 'HH:mm dd/MM/yyyy')}"></td>
+              <td class="text-end" th:text="${counts.getOrDefault(c.id, 0L)}"></td>
+              <td class="small text-nowrap" th:text="|${c.prize1} / ${c.prize2} / ${c.prize3}|"></td>
+              <td><span class="badge rounded-pill"
+                        th:classappend="${c.phase() == 'OPEN' or c.phase() == 'VOTING' ? 'badge-soft-success' : (c.phase() == 'JUDGING' ? 'badge-soft-warning' : 'badge-soft-muted')}"
+                        th:text="${c.phaseName()}"></span></td>
+              <td class="actions text-end"><div class="d-inline-flex gap-1">
+                <a class="btn btn-sm btn-icon btn-outline-secondary" th:href="@{/admin/contests(view=${c.id})}" title="Xem bài dự thi" aria-label="Xem bài dự thi"><i class="bi bi-trophy" aria-hidden="true"></i></a>
+                <form method="post" th:action="@{/admin/contests/{id}/stop(id=${c.id})}" class="mb-0" th:if="${c.announcedAt == null and c.stoppedAt == null}"
+                      onsubmit="return confirm('Hủy cuộc thi này? Bài dự thi và phiếu bầu sẽ không còn hiện trên app.')">
+                  <button type="submit" class="btn btn-sm btn-icon btn-outline-danger" title="Hủy cuộc thi" aria-label="Hủy cuộc thi"><i class="bi bi-x-circle" aria-hidden="true"></i></button>
+                </form>
+              </div></td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(contests)}"><td colspan="7" class="text-center text-secondary py-5">Chưa có cuộc thi nào.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" th:if="${selected != null}" aria-labelledby="entriesTitle">
+        <div class="card-body">
+          <h2 class="h6 fw-bold mb-1" id="entriesTitle" th:text="|Bài dự thi · ${selected.title}|"></h2>
+          <p class="small text-secondary" th:if="${selected.description != null}" th:text="${selected.description}"></p>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-3">
+              <thead><tr><th scope="col">Truyện</th><th scope="col">Tác giả</th><th scope="col" class="text-end">Phiếu</th><th scope="col">Giải</th></tr></thead>
+              <tbody>
+              <tr th:each="e : ${entries}">
+                <td><a th:href="@{/admin/writers/stories/{id}(id=${e.storyId()})}" th:text="${e.title()}"></a></td>
+                <td th:text="|${e.author()} (@${e.authorUsername()})|"></td>
+                <td class="text-end fw-semibold" th:text="${e.votes()}"></td>
+                <td><span class="badge rounded-pill badge-soft-warning" th:if="${e.place() != null}" th:text="|Giải ${e.place()}|"></span></td>
+              </tr>
+              <tr th:if="${#lists.isEmpty(entries)}"><td colspan="4" class="text-center text-secondary py-4">Chưa có bài dự thi.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <form method="post" th:action="@{/admin/contests/{id}/announce(id=${selected.id})}" class="row g-2 align-items-end"
+                th:if="${selected.announcedAt == null and selected.stoppedAt == null and !#lists.isEmpty(entries)}"
+                onsubmit="return confirm('Công bố kết quả và trao xu? Không sửa lại được.')">
+            <div class="col-12 small text-secondary">Gợi ý sẵn theo số phiếu, bạn có thể đổi. Công bố được sau hạn nhận bài; nên đợi hết hạn bình chọn.</div>
+            <div class="col-md-3" th:each="place, s : ${ {'first','second','third'} }">
+              <label class="form-label small" th:for="${place}" th:text="|Giải ${s.count} (${selected.prize(s.count)} xu)|"></label>
+              <select class="form-select form-select-sm" th:id="${place}" th:name="${place}">
+                <option value="">— Không trao —</option>
+                <option th:each="e, i : ${entries}" th:value="${e.id()}" th:text="|${e.title()} · ${e.votes()} phiếu|" th:selected="${i.index == s.index}"></option>
+              </select>
+            </div>
+            <div class="col-md-3"><button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-trophy" aria-hidden="true"></i> Công bố kết quả</button></div>
+          </form>
+        </div>
+      </section>
+      <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </main>
+  </div>
+</div>
+
+<div class="modal fade" id="createContest" tabindex="-1" aria-labelledby="createContestTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <form class="modal-content" method="post" th:action="@{/admin/contests}">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="createContestTitle">Tạo cuộc thi viết</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body row g-3">
+        <div class="col-md-7"><label class="form-label" for="ctTitle">Tên cuộc thi</label>
+          <input class="form-control" id="ctTitle" name="title" maxlength="150" required placeholder="Ví dụ: Cuộc thi truyện ngắn mùa hè"></div>
+        <div class="col-md-5"><label class="form-label" for="ctTheme">Chủ đề</label>
+          <input class="form-control" id="ctTheme" name="theme" maxlength="200" placeholder="Ví dụ: Mùa hè đầu tiên"></div>
+        <div class="col-12"><label class="form-label" for="ctDesc">Thể lệ</label>
+          <textarea class="form-control" id="ctDesc" name="description" rows="3" maxlength="2000"></textarea></div>
+        <div class="col-md-4"><label class="form-label" for="ctStart">Bắt đầu nhận bài</label>
+          <input class="form-control" id="ctStart" name="startAt" type="datetime-local" required></div>
+        <div class="col-md-4"><label class="form-label" for="ctEnd">Hạn nhận bài</label>
+          <input class="form-control" id="ctEnd" name="endAt" type="datetime-local" required></div>
+        <div class="col-md-4"><label class="form-label" for="ctVote">Hạn bình chọn</label>
+          <input class="form-control" id="ctVote" name="voteEndAt" type="datetime-local" aria-describedby="ctVoteHelp">
+          <div class="form-text" id="ctVoteHelp">Để trống: 7 ngày sau hạn nhận bài.</div></div>
+        <div class="col-4"><label class="form-label" for="ctP1">Giải nhất (xu)</label><input class="form-control" id="ctP1" name="prize1" type="number" min="0" max="1000000" value="500"></div>
+        <div class="col-4"><label class="form-label" for="ctP2">Giải nhì (xu)</label><input class="form-control" id="ctP2" name="prize2" type="number" min="0" max="1000000" value="300"></div>
+        <div class="col-4"><label class="form-label" for="ctP3">Giải ba (xu)</label><input class="form-control" id="ctP3" name="prize3" type="number" min="0" max="1000000" value="100"></div>
+        <div class="col-12 form-check ms-2">
+          <input class="form-check-input" type="checkbox" id="ctNew" name="newStoriesOnly" value="true" checked>
+          <label class="form-check-label" for="ctNew">Chỉ nhận truyện mới tạo từ ngày bắt đầu</label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+        <button type="submit" class="btn btn-primary">Tạo cuộc thi</button>
+      </div>
+    </form>
+  </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

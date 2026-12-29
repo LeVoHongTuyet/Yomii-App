@@ -10,7 +10,7 @@ export const REPORT_REASONS = {
 };
 
 export function reasonsFor(type) {
-  const keys = type === 'COMMENT'
+  const keys = type === 'COMMENT' || type === 'REVIEW'
     ? ['OFFENSIVE', 'SPAM', 'SPOILER', 'OTHER']
     : ['COPYRIGHT', 'OFFENSIVE', 'WRONG_INFO', 'SPAM', 'OTHER'];
   return keys.map(key => ({ key, label: REPORT_REASONS[key] }));
@@ -57,6 +57,7 @@ export function rankValue(metric, item) {
 export const NOTICE_ICONS = {
   CHAPTER: 'book-outline',
   PAYMENT: 'wallet-outline',
+  WRITER: 'create-outline',
   COMMENT_HIDDEN: 'eye-off-outline',
   REPORT: 'flag-outline',
   ANNOUNCE: 'megaphone-outline',

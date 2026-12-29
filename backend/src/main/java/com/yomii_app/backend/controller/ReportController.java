@@ -35,6 +35,9 @@ public class ReportController {
     private final CommentService commentService;
     private final NoticeService notices;
 
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entities;
+
     public ReportController(ReportRepository reports, CommentRepository comments, CommentService commentService,
                             NoticeService notices) {
         this.reports = reports;
@@ -69,10 +72,22 @@ public class ReportController {
             comments.save(comment);
             commentService.notifyHidden(comment);
         }
-        close(report, Report.RESOLVED, actor(principal), resolution(resolution, hideComment && comment != null
-                ? "Đã ẩn bình luận." : null));
-        redirect.addFlashAttribute("successMessage", hideComment && comment != null
-                ? "Đã ẩn bình luận và đóng báo cáo." : "Đã đánh dấu báo cáo là đã xử lý.");
+        // Cảm nhận vi phạm: xóa phần chữ, giữ số sao; báo cho người viết
+        boolean review = report.getReviewId() != null;
+        if (hideComment && review) {
+            var rating = entities.find(com.yomii_app.backend.entity.Rating.class, report.getReviewId());
+            if (rating != null && rating.getReview() != null) {
+                rating.setReview(null);
+                notices.send(rating.getUser(), Notice.REPORT, "Cảm nhận của bạn đã bị gỡ",
+                        "Cảm nhận về truyện \"" + rating.getStory().getTitle() + "\" vi phạm quy định cộng đồng nên đã bị gỡ. Số sao bạn chấm vẫn giữ.",
+                        rating.getStory().getId());
+            }
+        }
+        boolean hidden = hideComment && (comment != null || review);
+        close(report, Report.RESOLVED, actor(principal), resolution(resolution, hidden
+                ? (review ? "Đã gỡ cảm nhận." : "Đã ẩn bình luận.") : null));
+        redirect.addFlashAttribute("successMessage", hidden
+                ? (review ? "Đã gỡ cảm nhận và đóng báo cáo." : "Đã ẩn bình luận và đóng báo cáo.") : "Đã đánh dấu báo cáo là đã xử lý.");
         return "redirect:/admin/reports";
     }
 
@@ -107,13 +122,16 @@ public class ReportController {
         for (Report same : reports.listForAdmin()) {
             boolean sameTarget = report.getComment() != null
                     ? same.getComment() != null && same.getComment().getId().equals(report.getComment().getId())
-                    : same.getComment() == null && same.getStory().getId().equals(report.getStory().getId());
+                    : report.getReviewId() != null
+                    ? report.getReviewId().equals(same.getReviewId())
+                    : same.getComment() == null && same.getReviewId() == null && same.getStory().getId().equals(report.getStory().getId());
             if (!sameTarget || !Report.PENDING.equals(same.getStatus())) continue;
             same.setStatus(status);
             same.setHandledAt(now);
             same.setHandledBy(actor);
             same.setResolution(resolution);
-            String what = same.getComment() != null ? "bình luận" : "truyện \"" + same.getStory().getTitle() + "\"";
+            String what = same.getComment() != null ? "bình luận" : same.getReviewId() != null ? "cảm nhận"
+                    : "truyện \"" + same.getStory().getTitle() + "\"";
             notices.send(same.getReporter(), Notice.REPORT,
                     Report.RESOLVED.equals(status) ? "Báo cáo của bạn đã được xử lý" : "Báo cáo của bạn đã được xem xét",
                     Report.RESOLVED.equals(status)

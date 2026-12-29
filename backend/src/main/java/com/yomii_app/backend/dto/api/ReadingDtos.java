@@ -12,7 +12,9 @@ public final class ReadingDtos {
 
     public record StoryItem(Long id, String title, String slug, String authorName, String type,
                             boolean hasChapters, String coverImage, String status, long viewCount,
-                            List<CategoryItem> categories, LocalDateTime updatedAt) {}
+                            List<CategoryItem> categories, LocalDateTime updatedAt,
+                            // Truyện do người đọc tự đăng (tác giả Yomii), không phải admin đăng
+                            boolean byWriter) {}
 
     public record StoryDetail(StoryItem story, String description, int chapterCount) {}
 

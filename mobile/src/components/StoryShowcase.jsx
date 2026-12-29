@@ -4,9 +4,11 @@ import { router } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Alert, Image, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Text from './ThemedText';
+import * as api from '../data/api';
 import { getStories } from '../data/api';
 import ReportSheet from './ReportSheet';
 import CommentItem from './CommentItem';
+import { timeAgo } from '../services/timeAgo';
 import { ratingText, starIcons } from '../services/community';
 import { useLoad } from '../hooks/useLoad';
 import { useAuth } from '../hooks/useAuth';
@@ -73,6 +75,14 @@ export function Showcase({ story, book }) {
             <Text numberOfLines={1} style={{ color: tc(ink), flexShrink: 1, fontWeight: '600', textDecorationLine: 'underline' }}>{story.authorName}</Text>
           </Pressable>
         )}
+        {story.byWriter ? (
+          // Truyện do người đọc tự đăng, đã qua kiểm duyệt
+          <View accessibilityLabel="Truyện do tác giả Yomii tự đăng"
+            style={[row, { gap: 3, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, backgroundColor: tc('#fdeedc') }]}>
+            <Ionicons name="create-outline" size={13} color={tc('#c2410c')} />
+            <Text style={{ fontSize: 12, fontWeight: '800', color: tc('#c2410c') }}>Tác giả Yomii</Text>
+          </View>
+        ) : null}
         <Ionicons name="ellipse" size={10} color={tc('#49cda0')} />
         <Text style={{ color: tc('#785174') }}>{story.status}</Text>
       </View>
@@ -295,13 +305,34 @@ function Recommendations({ story, width }) {
 }
 
 // GM2: điểm trung bình và chấm sao. Bấm lại đúng số sao đang chọn để bỏ đánh giá.
+// Chấm sao rồi thì viết thêm cảm nhận; bên dưới là cảm nhận của người khác.
+const REVIEW_PAGE = 5;
+
 function RatingBlock({ id }) {
-  const { user, getRating, rateStory } = useAuth();
+  const { user, getRating, rateStory, optional } = useAuth();
   const load = useCallback(() => getRating(id), [getRating, id]);
   const { data, error, reload } = useLoad(load);
   const [summary, setSummary] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const [draft, setDraft] = useState('');
+  const firstReviews = useCallback(() => optional(api.getReviews, id, 0, REVIEW_PAGE), [optional, id]);
+  const { data: firstPage, reload: reloadReviews } = useLoad(firstReviews);
+  // Các trang tải thêm gắn với trang đầu; trang đầu tải lại thì bỏ các trang thêm
+  const [extra, setExtra] = useState(null);
+  const reviews = extra?.base === firstPage ? extra.items : firstPage;
+  const more = extra?.base === firstPage ? extra.more : (firstPage?.length === REVIEW_PAGE);
+  const [reporting, setReporting] = useState(null);
   const current = summary?.base === data ? summary.value : data;
+
+  async function loadMoreReviews() {
+    try {
+      const list = await optional(api.getReviews, id, Math.ceil(reviews.length / REVIEW_PAGE), REVIEW_PAGE);
+      setExtra({ base: firstPage, items: [...reviews, ...list.filter((r) => !reviews.some((o) => o.id === r.id))], more: list.length === REVIEW_PAGE });
+    } catch (e) {
+      Alert.alert('Chưa tải được cảm nhận', e.message);
+    }
+  }
 
   async function choose(score) {
     if (!user) return router.push('/login');
@@ -309,11 +340,35 @@ function RatingBlock({ id }) {
     try {
       const value = await rateStory(id, current?.mine === score ? 0 : score);
       setSummary({ base: data, value });
+      if (!value.mine) {
+        setWriting(false);
+        reloadReviews();
+      }
     } catch (e) {
       Alert.alert('Chưa lưu được đánh giá', e.message);
     } finally {
       setBusy(false);
     }
+  }
+
+  async function saveReview() {
+    if (!current?.mine || busy) return;
+    setBusy(true);
+    try {
+      const value = await rateStory(id, current.mine, draft.trim());
+      setSummary({ base: data, value });
+      setWriting(false);
+      reloadReviews();
+    } catch (e) {
+      Alert.alert('Chưa lưu được cảm nhận', e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function startWriting() {
+    setDraft(current?.myReview || '');
+    setWriting(true);
   }
 
   return (
@@ -341,6 +396,83 @@ function RatingBlock({ id }) {
       <Text style={{ textAlign: 'center', color: tc('#85627c'), fontSize: 13 }}>
         {!user ? 'Đăng nhập để chấm điểm truyện này' : current?.mine ? `Bạn chấm ${current.mine} sao · bấm lại để bỏ` : 'Chạm vào sao để chấm điểm'}
       </Text>
+
+      {!!current?.mine && !writing && (
+        <View style={{ gap: 6, alignItems: 'center' }}>
+          {!!current.myReview && (
+            <Text numberOfLines={3} style={{ alignSelf: 'stretch', color: tc(ink), fontStyle: 'italic', padding: 12, borderRadius: 14, backgroundColor: tc('#f5e8f3') }}>
+              “{current.myReview}”
+            </Text>
+          )}
+          <Pressable accessibilityRole="button" onPress={startWriting}
+            style={[row, pill, { borderColor: tc('#dcc6ea'), justifyContent: 'center' }]}>
+            <Ionicons name="create-outline" size={17} color={tc(purple)} />
+            <Text style={{ color: tc(purple), fontWeight: '800' }}>{current.myReview ? 'Sửa cảm nhận' : 'Viết cảm nhận'}</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {writing && (
+        <View style={{ gap: 8 }}>
+          <TextInput accessibilityLabel="Cảm nhận của bạn về truyện" placeholder="Truyện có gì hay, có gì chưa ổn? Tránh tiết lộ nội dung nhé."
+            placeholderTextColor={tc('#85627c')} value={draft} onChangeText={setDraft} maxLength={1000} multiline editable={!busy}
+            style={{ minHeight: 96, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: tc('#e4cdde'),
+              backgroundColor: tc('#fff'), color: tc(ink), textAlignVertical: 'top' }} />
+          <View style={[row, { justifyContent: 'space-between' }]}>
+            <Text style={{ color: tc('#85627c'), fontSize: 12 }}>{draft.length}/1000</Text>
+            <View style={[row, { gap: 8 }]}>
+              <Pressable accessibilityRole="button" onPress={() => setWriting(false)} style={{ minHeight: 40, paddingHorizontal: 14, justifyContent: 'center' }}>
+                <Text style={{ color: tc('#85627c'), fontWeight: '700' }}>Hủy</Text>
+              </Pressable>
+              {!!current?.myReview && (
+                <Pressable accessibilityRole="button" disabled={busy} onPress={() => { setDraft(''); }} style={{ minHeight: 40, paddingHorizontal: 10, justifyContent: 'center' }}>
+                  <Text style={{ color: tc('#9f2340'), fontWeight: '700' }}>Xóa chữ</Text>
+                </Pressable>
+              )}
+              <Pressable accessibilityRole="button" disabled={busy || (!draft.trim() && !current?.myReview)} onPress={saveReview}
+                style={{ minHeight: 40, paddingHorizontal: 16, borderRadius: 20, justifyContent: 'center',
+                  backgroundColor: busy || (!draft.trim() && !current?.myReview) ? tc('#85627c') : tc(purple) }}>
+                <Text style={{ color: '#fff', fontWeight: '800' }}>{busy ? 'Đang lưu…' : 'Lưu cảm nhận'}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      )}
+
+      {!!reviews?.length && (
+        <View style={{ gap: 8, marginTop: 6 }}>
+          <Text style={{ fontWeight: '800', color: tc(ink) }}>Cảm nhận của bạn đọc ({current?.reviews ?? reviews.length})</Text>
+          {reviews.map((r) => (
+            <View key={r.id} style={{ padding: 12, borderRadius: 14, backgroundColor: tc('#faf1f8'), gap: 4 }}>
+              <View style={[row, { gap: 8 }]}>
+                {r.avatar ? <Image source={{ uri: r.avatar }} style={{ width: 28, height: 28, borderRadius: 14 }} />
+                  : <Ionicons name="person-circle" size={28} color={tc('#b577bf')} />}
+                <Text numberOfLines={1} style={{ flexShrink: 1, fontWeight: '800', color: tc('#791075') }}>{r.name}</Text>
+                <View style={row} accessible accessibilityLabel={r.score + ' sao'}>
+                  {[1, 2, 3, 4, 5].map((n) => <Ionicons key={n} name={n <= r.score ? 'star' : 'star-outline'} size={12} color={tc('#e3a21a')} />)}
+                </View>
+                <View style={{ flex: 1 }} />
+                {!r.mine && (
+                  <Pressable accessibilityRole="button" accessibilityLabel={'Báo cáo cảm nhận của ' + r.name} hitSlop={6}
+                    onPress={() => (user ? setReporting({ type: 'REVIEW', id: r.id, label: '“' + r.content + '”' }) : router.push('/login'))}
+                    style={{ width: 32, height: 32, ...center }}>
+                    <Ionicons name="flag-outline" size={16} color={tc('#a0869b')} />
+                  </Pressable>
+                )}
+              </View>
+              <Text style={{ color: tc(ink), lineHeight: 21 }}>{r.content}</Text>
+              {timeAgo(r.updatedAt) ? <Text style={{ color: tc('#85627c'), fontSize: 12 }}>{timeAgo(r.updatedAt)}</Text> : null}
+            </View>
+          ))}
+          {more && (
+            <Pressable accessibilityRole="button" onPress={loadMoreReviews}
+              style={{ alignSelf: 'center', minHeight: 40, justifyContent: 'center', paddingHorizontal: 12 }}>
+              <Text style={{ color: tc(purple), fontWeight: '800' }}>Xem thêm cảm nhận</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
+      <ReportSheet target={reporting} onClose={() => setReporting(null)} />
     </View>
   );
 }

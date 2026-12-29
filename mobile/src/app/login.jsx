@@ -39,6 +39,7 @@ export default function Login() {
       error={error}
       notice={params.registered ? 'Đăng ký thành công! Hãy đăng nhập để tiếp tục.' : null}
       onSubmit={onLogin}
+      onGoogle={() => (params.fromStory && router.canGoBack() ? router.back() : router.dismissTo('/profile'))}
     >
       <AuthField
         label="Tên đăng nhập"
