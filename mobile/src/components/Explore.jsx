@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Animated, Image, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
 import { getStories } from '../data/api';
 import { bentoLayout, compactNumber, highlightParts } from '../services/explore';
@@ -19,15 +19,22 @@ export const c = {
 export const openStory = (story) => router.push(`/story/${story.id}`);
 
 // Phần đầu tím đậm: lời chào, ô tìm kiếm, từ khóa gợi ý. children: hàng nút bên dưới ô tìm.
-export function Hero({ top, greeting, title, value, onChangeText, onSubmit, onBack, onClear, onFilter, inputRef, children }) {
+// stretch (từ useStretchHeader): cho nền tím giãn ra khi kéo quá đầu trang.
+export function Hero({ top, greeting, title, value, onChangeText, onSubmit, onBack, onClear, onFilter, inputRef, stretch, children }) {
   const tm = useTheme();
   const s = useThemed(sBase);
+  const [height, setHeight] = useState(300);
   return (
-    <View style={[s.hero, { paddingTop: top + 14 }]}>
-      <View style={[s.bubble, { width: 140, height: 140, right: -36, top: -36, backgroundColor: tm.bg(c.moon) }]} />
+    <View onLayout={(e) => setHeight(e.nativeEvent.layout.height)} style={[s.hero, { paddingTop: top + 14 }]}>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.heroBg, stretch && { transform: stretch(height) }]}>
+        <View style={[s.bubble, { width: 140, height: 140, right: -36, top: -36, backgroundColor: tm.bg(c.moon) }]} />
+        {title ? <>
+          {/* Linh vật nằm đọc sách cạnh câu chào, cùng kiểu với banner Tủ truyện */}
+          <Image source={require('../../assets/story-mascot.png')} resizeMode="contain"
+            style={{ position: 'absolute', right: 6, top: top + 22, width: 128, height: 86 }} />
+        </> : null}
+      </Animated.View>
       {title ? <>
-        <View style={[s.bubble, { width: 46, height: 46, right: 44, top: top + 50, backgroundColor: tm.bg(c.sun) }]} />
-        <Ionicons name="sparkles" size={18} color={tm.fg(c.sun)} style={{ position: 'absolute', right: 26, top: top + 28 }} />
         <Text style={s.greeting}>{greeting}</Text>
         <Text style={s.title}>{title}</Text>
       </> : null}
@@ -306,7 +313,8 @@ export function GridResult({ story, keyword, width, onPress }) {
 
 const sBase = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
-  hero: { backgroundColor: c.night, paddingHorizontal: 16, paddingBottom: 20, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, overflow: 'hidden' },
+  hero: { paddingHorizontal: 16, paddingBottom: 20 },
+  heroBg: { backgroundColor: c.night, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, overflow: 'hidden' },
   bubble: { position: 'absolute', borderRadius: 999 },
   greeting: { color: c.lilac, fontSize: 12.5 },
   title: { color: '#fff', fontSize: 29, fontWeight: '900', lineHeight: 34, marginTop: 2, marginBottom: 14 },

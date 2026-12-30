@@ -95,6 +95,25 @@ class ApiTests {
                 .andExpect(status().isUnauthorized());
     }
 
+    @Test void checkInRewardsCoinsOncePerDay() throws Exception {
+        String token = register();
+        int today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).getDayOfWeek().getValue() - 1;
+        int reward = java.util.List.of(10, 10, 10, 10, 10, 15, 30).get(today);
+        mvc.perform(get("/api/v1/profile").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.coins").value(0))
+                .andExpect(jsonPath("$.vipUntil").doesNotExist())
+                .andExpect(jsonPath("$.checkIn.done").value(false)).andExpect(jsonPath("$.checkIn.today").value(today));
+        mvc.perform(post("/api/v1/profile/check-in").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.coins").value(reward))
+                .andExpect(jsonPath("$.checkIn.done").value(true))
+                .andExpect(jsonPath("$.checkIn.days[" + today + "]").value(true));
+        mvc.perform(post("/api/v1/profile/check-in").header("Authorization", token))
+                .andExpect(status().isConflict());
+        mvc.perform(get("/api/v1/profile").header("Authorization", token))
+                .andExpect(jsonPath("$.coins").value(reward));
+        mvc.perform(post("/api/v1/profile/check-in")).andExpect(status().isUnauthorized());
+    }
+
     @Test void profileUpdateKeepsOmittedFieldsAndClearsExplicitNulls() throws Exception {
         String token = register();
         String profile = "/api/v1/profile";

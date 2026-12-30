@@ -4,6 +4,8 @@ import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Categories, Healing, Rank } from '../../components/HomeExtras';
 import HomeShelves, { Pick, pickPageSize, suggestions, UpdateRow, useMinute } from '../../components/HomeShelves';
+import ShakingBell from '../../components/ShakingBell';
+import { useAuth } from '../../hooks/useAuth';
 import StoryTypes from '../../components/StoryTypes';
 import { getCategories } from '../../data/api';
 import { bannerStories } from '../../services/featured';
@@ -146,6 +148,13 @@ export default function Home() {
   const [section, setSection] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const latest = section === 'updates';
+  const { unread, refreshUnread } = useAuth();
+  // Mỗi lần quay lại trang chủ thì hỏi lại số thông báo chưa đọc (vd. vừa nạp xu xong)
+  useFocusEffect(
+    useCallback(() => {
+      refreshUnread();
+    }, [refreshUnread]),
+  );
   const now = useMinute();
   const navigation = useNavigation();
   const resetHome = useCallback(() => {
@@ -216,11 +225,15 @@ export default function Home() {
                   style={s.icon}
                   onPress={toggleLatest}
                 >
-                  <Ionicons
-                    name={latest ? 'sparkles' : 'sparkles-outline'}
-                    color={latest ? purple : tm.fg('black')}
-                    size={26}
-                  />
+                  <Ionicons name={latest ? 'flash' : 'flash-outline'} size={26} color={latest ? purple : tm.fg('black')} />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={unread ? `Thông báo, ${unread} chưa đọc` : 'Thông báo'}
+                  style={s.icon}
+                  onPress={() => router.push('/notifications')}
+                >
+                  <ShakingBell still={!unread} dot={unread > 0} color={tm.fg('black')} />
                 </Pressable>
               </View>
             </View>

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator, Alert, FlatList, Image, Modal, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions,
 } from 'react-native';
@@ -66,7 +66,6 @@ function Banner({ children, name, count, width, search, filter, filtered }) {
         height: height + 66, overflow: 'hidden', borderBottomRightRadius: 19 }}>
         <Image source={require('../../../assets/library-mascot.png')} resizeMode="contain"
           style={{ position: 'absolute', right: -6, bottom: -10, width: '100%', height: '105%' }} />
-        <Ionicons name="star" color={tm.fg('#ba6ae0')} size={14} style={{ position: 'absolute', top: '41%', right: 7 }} />
       </View>
       </View>
       {children}
@@ -140,7 +139,17 @@ export default function Library() {
   const tabSpace = useTabBarSpace();
   const { user } = useAuth();
   const { shelves, loading, error, favoriteError, clearViewed, refresh } = useLibrary();
-  const [tab, setTab] = useState(0);
+  const { tab: openTab } = useLocalSearchParams();
+  const [tab, setTab] = useState(() => (Number(openTab) >= 0 && Number(openTab) <= 3 ? Number(openTab) : 0));
+  // Mở thẳng một tab, vd. /library?tab=3 từ trang Hồ sơ. Xoá tham số để lần sau quay lại tab không bị nhảy
+  const [seenTab, setSeenTab] = useState(openTab);
+  if (openTab !== seenTab) {
+    setSeenTab(openTab);
+    if (Number(openTab) >= 0 && Number(openTab) <= 3) setTab(Number(openTab));
+  }
+  useEffect(() => {
+    if (openTab !== undefined) router.setParams({ tab: undefined });
+  }, [openTab]);
   const [gridMode, setGrid] = useState(true);
   const viewing = tab === 1;
   const grid = gridMode && !viewing;

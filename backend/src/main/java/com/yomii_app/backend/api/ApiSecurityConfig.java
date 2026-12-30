@@ -67,7 +67,7 @@ public class ApiSecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login",
                                 "/api/v1/auth/password-reset", "/api/v1/auth/password-reset/*").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/categories", "/api/v1/stories",
+                        .requestMatchers(HttpMethod.GET, "/api/v1/categories", "/api/v1/coin-packages", "/api/v1/stories",
                                 "/api/v1/stories/**", "/api/v1/chapters/**", "/api/v1/comments/*/replies").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(server -> server
