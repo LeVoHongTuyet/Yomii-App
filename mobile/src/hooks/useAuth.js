@@ -29,6 +29,23 @@ export function AuthProvider({ children }) {
     if (!token) return Promise.resolve(null);
     return changes ? api.syncLibraryHistory(token, changes) : api.getLibraryHistory(token);
   }, [token]);
+  // Số thông báo chưa đọc (chấm đỏ trên chuông). Khách thì luôn 0.
+  const [unreadCount, setUnread] = useState(0);
+  const unread = token ? unreadCount : 0;
+  const refreshUnread = useCallback(async () => {
+    if (!token) return;
+    try {
+      setUnread((await api.getUnreadNotifications(token)).unread);
+    } catch (e) {
+      console.warn('đọc thông báo lỗi', e);
+    }
+  }, [token]);
+  useEffect(() => {
+    if (!token) return;
+    api.getUnreadNotifications(token)
+      .then((r) => setUnread(r.unread))
+      .catch((e) => console.warn('đọc thông báo lỗi', e));
+  }, [token]);
   const clearServerVisits = useCallback(() => (
     token ? api.clearLibraryVisits(token) : Promise.resolve(null)
   ), [token]);
@@ -166,6 +183,35 @@ export function AuthProvider({ children }) {
     await api.register(account);
   }
 
+  // Lấy lại hồ sơ (số xu, điểm danh) từ server; không đổi gì thì giữ nguyên để màn không vẽ lại
+  async function refreshProfile() {
+    const profile = await withToken((t) => api.getProfile(t));
+    if (JSON.stringify(profile) !== JSON.stringify(user)) await saveProfile(profile);
+  }
+
+  async function checkIn() {
+    await saveProfile(await withToken((t) => api.checkIn(t)));
+  }
+
+  // Thanh toán đang là giả lập: server cộng xu ngay, trả hồ sơ mới và phiếu giao dịch
+  async function topUp(packageId, method) {
+    const result = await withToken((t) => api.topUp(t, packageId, method));
+    await saveProfile(result.profile);
+    refreshUnread();
+    return result.receipt;
+  }
+
+  async function getNotifications() {
+    const result = await withToken((t) => api.getNotifications(t));
+    setUnread(result.unread);
+    return result.items;
+  }
+
+  async function markNotificationsRead() {
+    setUnread(0);
+    await withToken((t) => api.markNotificationsRead(t));
+  }
+
   async function updateProfile(profile) {
     await saveProfile(await withToken((t) => api.updateProfile(t, profile)));
   }
@@ -191,9 +237,9 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, ready, sessionError, retrySession, login, register, logout, updateProfile, setProfileImage, changePassword, getActivity,
+      value={{ user, ready, sessionError, retrySession, login, register, logout, updateProfile, refreshProfile, checkIn, setProfileImage, changePassword, getActivity,
         setFavorite, recordChapterView, getComments, getReplies, postComment, deleteComment, likeComment, reportComment,
-        exchangeLibrary, clearServerVisits }}
+        exchangeLibrary, clearServerVisits, unread, refreshUnread, topUp, getNotifications, markNotificationsRead }}
     >
       {children}
     </AuthContext.Provider>

@@ -142,10 +142,11 @@ function Main() {
             </>
           ) : (
             <>
-              {/* Chưa có ảnh bìa: trang trí trăng và sao */}
-              <Ionicons name="moon" size={34} color="#b98af0" style={{ position: 'absolute', top: 14, right: 96 }} />
-              <Ionicons name="star" size={16} color="#a36ee6" style={{ position: 'absolute', top: 18, right: 58 }} />
-              <Ionicons name="star" size={13} color="#a36ee6" style={{ position: 'absolute', top: 54, right: 140 }} />
+              {/* Chưa có ảnh bìa: vòng tròn mờ trang trí */}
+              <View pointerEvents="none" style={{ position: 'absolute', width: 120, height: 120, borderRadius: 60, right: -30, top: -40,
+                backgroundColor: '#ffffff', opacity: t.dark ? 0.06 : 0.45 }} />
+              <View pointerEvents="none" style={{ position: 'absolute', width: 54, height: 54, borderRadius: 27, right: 84, bottom: -18,
+                backgroundColor: '#ffffff', opacity: t.dark ? 0.05 : 0.35 }} />
             </>
           )}
 

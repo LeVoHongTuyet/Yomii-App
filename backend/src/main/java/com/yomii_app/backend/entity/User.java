@@ -51,6 +51,25 @@ public class User {
     private String lastName;
     private LocalDate dob;
 
+    // Ví xu và VIP. Cột mới được phép trống để tài khoản cũ vẫn đọc được: trống nghĩa là 0 xu, không VIP
+    private Integer coins;
+    private LocalDate vipUntil;
+    // Điểm danh: thứ Hai của tuần đang tính và các ngày đã điểm danh trong tuần (bit 0 = thứ Hai)
+    private LocalDate checkInWeek;
+    private Integer checkInMask;
+
+    public int getCoins() { return coins == null ? 0 : coins; }
+    public void setCoins(int coins) { this.coins = coins; }
+
+    public LocalDate getVipUntil() { return vipUntil; }
+    public void setVipUntil(LocalDate vipUntil) { this.vipUntil = vipUntil; }
+
+    public LocalDate getCheckInWeek() { return checkInWeek; }
+    public void setCheckInWeek(LocalDate checkInWeek) { this.checkInWeek = checkInWeek; }
+
+    public int getCheckInMask() { return checkInMask == null ? 0 : checkInMask; }
+    public void setCheckInMask(int checkInMask) { this.checkInMask = checkInMask; }
+
     public String getId() {
         return id;
     }

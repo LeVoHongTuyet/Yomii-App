@@ -1,6 +1,7 @@
 package com.yomii_app.backend.api;
 
 import com.yomii_app.backend.dto.api.AccountDtos.*;
+import static com.yomii_app.backend.dto.api.AccountDtos.*;
 import com.yomii_app.backend.dto.auth.RegisterRequest;
 import com.yomii_app.backend.dto.response.RegisterResponse;
 import com.yomii_app.backend.entity.User;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -75,6 +77,25 @@ public class AccountApiController {
     public Profile updateProfile(@Valid @RequestBody ProfileRequest request, Authentication authentication) {
         User user = current(authentication);
         request.applyTo(user);
+        return Profile.of(users.save(user));
+    }
+
+    // Điểm danh mỗi ngày một lần, nhận số xu theo thứ trong tuần
+    @PostMapping("/profile/check-in")
+    @Transactional
+    public Profile checkIn(Authentication authentication) {
+        User user = users.findLockedById(authentication.getName())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập lại."));
+        LocalDate today = LocalDate.now(ZONE);
+        LocalDate week = weekStart(today);
+        int mask = week.equals(user.getCheckInWeek()) ? user.getCheckInMask() : 0;
+        int day = today.getDayOfWeek().getValue() - 1;
+        if ((mask & (1 << day)) != 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Hôm nay bạn đã điểm danh rồi.");
+        }
+        user.setCheckInWeek(week);
+        user.setCheckInMask(mask | (1 << day));
+        user.setCoins(user.getCoins() + CHECK_IN_REWARDS.get(day));
         return Profile.of(users.save(user));
     }
 
