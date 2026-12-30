@@ -38,6 +38,9 @@ function AppStack() {
         <Stack.Screen name="register" options={{ title: 'Đăng ký', headerShown: false }} />
         <Stack.Screen name="forgot-password" options={{ title: 'Quên mật khẩu', headerShown: false }} />
         <Stack.Screen name="story/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="top-up" options={{ headerShown: false }} />
+        <Stack.Screen name="top-up-success" options={{ headerShown: false, gestureEnabled: false, animation: 'fade' }} />
+        <Stack.Screen name="notifications" options={{ title: 'Thông báo' }} />
         <Stack.Screen name="comments/[id]" options={{ title: 'Bình luận', contentStyle: { backgroundColor: t.bg('#fffcf8') } }} />
         <Stack.Screen
           name="chapter/[id]"

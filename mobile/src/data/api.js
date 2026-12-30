@@ -150,10 +150,22 @@ export const getActivity = (token) => request('/profile/activity', { token });
 export const updateProfile = (token, profile) =>
   request('/profile', { method: 'PUT', body: profile, token });
 
+// Điểm danh hôm nay, server cộng xu và trả hồ sơ mới
+export const checkIn = (token) => request('/profile/check-in', { method: 'POST', token });
+
 export const changePassword = (token, currentPassword, newPassword) =>
   request('/profile/password', { method: 'PUT', body: { currentPassword, newPassword }, token });
 
 export const getCategories = () => request('/categories');
+
+// Ví xu và thông báo
+export const getCoinPackages = () => request('/coin-packages');
+export const topUp = (token, packageId, method) =>
+  request('/profile/coins/top-up', { method: 'POST', token, body: { packageId, method } });
+export const getNotifications = (token) => request('/profile/notifications', { token });
+export const getUnreadNotifications = (token) => request('/profile/notifications/unread', { token });
+export const markNotificationsRead = (token) =>
+  request('/profile/notifications/read', { method: 'POST', token });
 
 // kind: 'avatar' hoặc 'cover'. image.uri là đường dẫn file ảnh trên máy.
 // fetch của Expo không nhận kiểu { uri, name, type } cũ của React Native, phải gửi File của expo-file-system.

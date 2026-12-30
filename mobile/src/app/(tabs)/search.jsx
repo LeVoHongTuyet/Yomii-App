@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Animated, FlatList, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -10,6 +10,7 @@ import { getCategories, getStories } from '../../data/api';
 import { useAuth } from '../../hooks/useAuth';
 import { useLoad } from '../../hooks/useLoad';
 import { useStories } from '../../hooks/useStories';
+import { useStretchHeader } from '../../hooks/useStretchHeader';
 import { rememberSearch } from '../../services/explore';
 import * as storage from '../../services/storage';
 import { useTabBarSpace } from '../../components/FloatingTabBar';
@@ -33,6 +34,7 @@ export default function Explore() {
   const tabSpace = useTabBarSpace();
   const { top } = useSafeAreaInsets();
   const { user } = useAuth();
+  const header = useStretchHeader();
   const [text, setText] = useState('');
   const [keyword, setKeyword] = useState('');
   // browsing: đang xem danh sách kết quả (có từ khóa, hoặc bấm "Đọc theo kiểu" / "Xem hết")
@@ -91,9 +93,9 @@ export default function Explore() {
 
   const name = user?.firstName || user?.username;
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: tm.bg(c.paper) }} contentContainerStyle={{ paddingBottom: tabSpace }}
-      keyboardShouldPersistTaps="handled">
-      <Hero top={top} greeting={name ? `Xin chào, ${name}` : 'Xin chào, bạn nhỏ'} title={'Hôm nay\nđọc gì nhỉ?'}
+    <Animated.ScrollView style={{ flex: 1, backgroundColor: tm.bg(c.paper) }} contentContainerStyle={{ paddingBottom: tabSpace }}
+      keyboardShouldPersistTaps="handled" scrollEventThrottle={16} onScroll={header.onScroll}>
+      <Hero top={top} stretch={header.stretch} greeting={name ? `Xin chào, ${name}` : 'Xin chào, bạn nhỏ'} title={'Hôm nay\nđọc gì nhỉ?'}
         value={text} onChangeText={setText} onClear={() => setText('')} onFilter={() => browse(0)} inputRef={input}>
         <KeywordPills label={recent.length ? 'Gần đây:' : 'Hay tìm:'} words={(recent.length ? recent : SUGGESTED).slice(0, 4)} onPick={search} />
       </Hero>
@@ -106,7 +108,7 @@ export default function Explore() {
         <Heading title="Đọc theo kiểu" />
         <ReadingKinds onPick={(t) => browse(t)} />
       </View>
-    </ScrollView>
+    </Animated.ScrollView>
   );
 }
 

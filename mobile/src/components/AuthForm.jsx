@@ -25,25 +25,7 @@ const muted = '#645073';
 export function Stars() {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      {[
-        [10, 39, 18, cream],
-        [15, 74, 22, '#c88aff'],
-        [88, 26, 21, '#c88aff'],
-        [82, 60, 20, cream],
-      ].map(([x, y, size, color]) => (
-        <Ionicons
-          key={x}
-          name="star"
-          size={size}
-          color={color}
-          style={{
-            position: 'absolute',
-            left: x + '%',
-            top: y + '%',
-            transform: [{ rotate: x < 50 ? '-14deg' : '12deg' }],
-          }}
-        />
-      ))}
+      {/* Họa tiết chấm bi ở hai góc header */}
       {[false, true].map((bottom) => (
         <View
           key={String(bottom)}
